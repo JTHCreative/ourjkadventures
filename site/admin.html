@@ -155,7 +155,7 @@
 
       <section class="card clean admin-card" aria-labelledby="admin-codes-title">
         <h2 class="admin-title" id="admin-codes-title">code cards</h2>
-        <p class="caption">the little card that goes with every pin we sell. each card has its own code: the first three letters say which pin, the rest is random. the buyer types it in (or scans the card) at ourjkadventures.com/register and the pin joins their collection, once, for one account. make a batch here, download it, and send the file to whoever prints the cards: it has each code and the link its QR code should open. a card only ever goes out with a pin.</p>
+        <p class="caption">the little card that goes with every pin we sell. each card has its own code: the first three letters say which pin, the rest is random. the buyer types it in (or scans the card) at ourjkadventures.com/register and the pin joins their collection, once, for one account. make a batch here, download it, and send the file to whoever prints the cards: it has each code and the link its QR code should open. the large pins are numbered out of 50: each of their cards also carries its pin's number, so card 7 of 50 goes with pin 7 of 50. a card only ever goes out with a pin.</p>
         <form class="admin-codes-form" data-codes-form>
           <div class="field">
             <label for="codes-pin">which pin?</label>
@@ -169,6 +169,7 @@
             <label for="codes-count">how many cards?</label>
             <input id="codes-count" type="number" inputmode="numeric" min="1" max="200" value="50" data-codes-count>
           </div>
+          <p class="caption admin-codes-free" data-codes-numbered role="status" hidden></p>
           <label class="gift-tick admin-codes-free"><input type="checkbox" data-codes-free> <span>these go with pins on us (the reward at ten pins): they join a collection without adding a step</span></label>
           <button class="jka-btn jka-btn--sm" type="submit">make the codes</button>
         </form>

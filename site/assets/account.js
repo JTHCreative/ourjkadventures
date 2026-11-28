@@ -331,6 +331,8 @@ const CODE_WORDS = {
   limit: 'that\'s a lot of tries. give it an hour, then try again.',
   resting: 'we could not register it just now. try again in a moment, or write to us at ' + CONTACT_EMAIL + '.'
 };
+// "large aussie pin, no. 7 of 50": a numbered pin says which one it is
+function pinSays(pin) { return (pin.size && pin.size !== 'standard' ? pin.size + ' ' : '') + pin.name + ' pin' + (pin.number ? ', no. ' + pin.number + ' of ' + pin.of + ',' : ''); }
 function countWords(n) { return n === 1 ? 'that\'s 1 pin on your collector\'s path.' : 'that\'s ' + n + ' pins on your collector\'s path.'; }
 
 // One try at registering what's in the box. Returns the server's answer once the pin is theirs ("registered" or
@@ -407,8 +409,8 @@ async function registerPage() {
     img.src = 'assets/img/pins/' + out.pin.slug + '.webp';
     img.hidden = false;
     $('[data-done-line]').textContent = out.status === 'yours'
-      ? 'this ' + out.pin.name + ' pin is already in your collection.'
-      : 'your ' + out.pin.name + ' pin is in your collection. thank you!';
+      ? 'this ' + pinSays(out.pin) + ' is already in your collection.'
+      : 'your ' + pinSays(out.pin) + ' is in your collection. thank you!';
     const count = $('[data-done-count]');
     // a card that came with a pin on us joins the collection without adding a step
     count.textContent = out.status !== 'registered' ? '' : out.full ? 'you\'ve already walked all ten steps of the path, so this one is just for your board.'
@@ -582,8 +584,8 @@ async function collectionPage() {
     });
     if (!out) return;
     box.set('');
-    if (out.status === 'yours') { fkit.say('this ' + out.pin.name + ' pin is already in your collection.', true); return; }
-    fkit.say('your ' + out.pin.name + ' pin is in your collection. thank you! you\'ll find it under the board, ready to put up.' + (REACHED_WORDS[out.reached] ? ' ' + REACHED_WORDS[out.reached] : ''), true);
+    if (out.status === 'yours') { fkit.say('this ' + pinSays(out.pin) + ' is already in your collection.', true); return; }
+    fkit.say('your ' + pinSays(out.pin) + ' is in your collection. thank you! you\'ll find it under the board, ready to put up.' + (REACHED_WORDS[out.reached] ? ' ' + REACHED_WORDS[out.reached] : ''), true);
     try {
       const now = await read();
       paintPath(now.charges, now.rewards);

@@ -17,6 +17,14 @@ Think of it like a raffle ticket stub: it proves a real pin left our hands.
 
 You can download a batch again at any time.
 
+## Numbered pins (the large pins, out of 50)
+1. Pick the pin and "large". The form says how many of its 50 numbers are left.
+2. Each card gets the next free number by itself. The batch in the list says which ("numbered 1 to 25"), and
+   the file has a **number** column ("7 of 50").
+3. Print the number on the card, and put card 7 with pin 7.
+4. You can't make more cards than there are numbers left. If a card is lost, cancel it (below): that frees its
+   number, and the next card you make for that pin takes it.
+
 ## Print the cards
 1. Give the file to whoever prints the cards, or use a design tool that fills a design in from a spreadsheet
    (Canva calls this "bulk create"; most printers call it "variable data").

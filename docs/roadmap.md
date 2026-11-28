@@ -87,6 +87,7 @@ Stage 1, code cards:
 - [x] "code cards" on `/admin`: make a batch, download it for the printer, look a card up, cancel a lost one
 - [x] `/register`: the page the card's QR code opens, with the code filled in. Signed out, it offers google, the create-account fields or sign in on the spot. Confirmed email needed
 - [x] "register a pin" box and the count on `/account`
+- [x] Numbered pins (2026-11-28): the large pins' cards each carry their pin's number out of 50 (`numbered` in `products.json`)
 - [ ] Owner: print the first cards (`setup/code-cards.md`)
 - [ ] Flag accounts registering more than 20 cards a day
 

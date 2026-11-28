@@ -1160,3 +1160,17 @@ builds by moving and turning pins, with the Collector's Path as part of the same
   exists and the visitor is signed in, so ordinary visits don't load the sign-in code. Pins only, and no price
   goes to search engines while it's on.
 - **Stock for a pin on us stays manual (owner, 2026-11-28).**
+
+## Large pins are numbered out of 50 (2026-11-28)
+The owner asked for the code cards of the large pins to also say which pin out of 50 each one is. Standard pins
+aren't numbered.
+- **The number lives on the card's record, not in the code.** Codes stay 8 characters, so nothing changes for
+  typing or for cards already printed, and a number can't be guessed from a code or the other way round.
+- **Numbers are handed out in order, by themselves.** A batch takes the lowest numbers that have no working card.
+  No box to type a starting number into, so there's nothing to get wrong; the batch says which numbers it got.
+- **One working card per number.** A small note per number that Firestore refuses to make twice. A lost card is
+  cancelled, which frees its number, and the next card made picks it up.
+- **Which sizes are numbered, and out of how many, is in `products.json`** (`"numbered": { "large": 50 }`), so a
+  new numbered pin needs no code change.
+- **Cards for pins on us are numbered too** when the pin is: every large pin has a number, however it was given.
+

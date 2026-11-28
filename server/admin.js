@@ -344,7 +344,7 @@ export async function admin(request, env, fetchFn = fetch) {
       if (request.method === 'GET') return json(await codeCards(env, url.origin, fetchFn));
       if (request.method !== 'POST') return json({ error: 'method' }, 405);
       const out = await makeBatch(env, url.origin, await readJson(request), user.email, fetchFn);
-      if (out.error) return json({ error: out.error }, out.status);
+      if (out.error) return json({ error: out.error, ...(out.left !== undefined ? { left: out.left, of: out.of } : {}) }, out.status);
       return json({ ...(await codeCards(env, url.origin, fetchFn)), made: out.made });
     }
     if (route === 'collectors') {

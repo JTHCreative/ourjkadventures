@@ -9,6 +9,7 @@
     {
       "slug": "aussie",
       "code": "AUS",
+      "numbered": { "large": 50 },
       "name": "aussie",
       "kind": "pin",
       "series": "pup-club",
@@ -130,6 +131,7 @@
     {
       "slug": "pomeranian",
       "code": "POM",
+      "numbered": { "large": 50 },
       "name": "pomeranian",
       "kind": "pin",
       "series": "pup-club",

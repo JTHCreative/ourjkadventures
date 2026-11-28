@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../site/_worker.js';
 import { _resetCaches } from '../server/firebase.js';
-import { cleanCode, cleanPlace, rewardChanges, codePins, randomTail, LETTERS, TRIES_PER_HOUR, BATCH_MAX } from '../server/codes.js';
+import { cleanCode, cleanPlace, rewardChanges, numberRanges, codePins, randomTail, LETTERS, TRIES_PER_HOUR, BATCH_MAX } from '../server/codes.js';
 import { fakeWorld, sign, env as baseEnv } from './helpers.mjs';
 import { inside, tidyTurn, landing } from '../site/assets/collection.js';
 
@@ -275,4 +275,48 @@ test('a card for a pin on us joins the collection without adding a step', async 
   assert.ok(s.g.docs['users/juniper/collection/' + run.codes[0].code]);
   assert.equal(s.str('users/juniper', 'charges'), undefined);
   assert.equal((await s.asOwner('POST', '/api/admin/codes', { slug: 'corgi', count: 1, free: 'yes' })).status, 400);
+});
+
+test('large pins are numbered out of 50: each card carries its number, and no two working cards share one', async () => {
+  const s = setup();
+  assert.equal(numberRanges([1, 2, 3, 7, 9, 10]), '1-3, 7, 9-10');
+  const batch = async (id) => (await (await s.asOwner('GET', '/api/admin/codes/batch?id=' + id)).json());
+  const first = await (await s.asOwner('POST', '/api/admin/codes', { slug: 'aussie', size: 'large', count: 3 })).json();
+  assert.equal(first.batches[0].numbers, '1-3');
+  assert.equal(first.numbersLeft['aussie:large'], 47);
+  assert.equal(first.numbersLeft['pomeranian:large'], 50);
+  const run = await batch(first.made);
+  assert.equal(run.batch.of, 50);
+  assert.deepEqual(run.codes.map((c) => c.number), [1, 2, 3]);
+
+  // registering shows the number, and it stays with the pin in the collection
+  const r = await s.register(run.codes[1].code, { sub: 'juniper' });
+  assert.deepEqual(r.pin, { slug: 'aussie', size: 'large', name: 'aussie', number: 2, of: 50 });
+  const mine = await (await s.call('GET', '/api/collection', { token: await sign({ sub: 'juniper' }) })).json();
+  assert.deepEqual([mine.pins[0].number, mine.pins[0].of], [2, 50]);
+
+  // a lost card is cancelled: its number goes to the next card made, and the old card can't come back over it
+  const card = async (body) => { const x = await s.asOwner('POST', '/api/admin/codes/card', body); return { http: x.status, ...(await x.json()) }; };
+  assert.equal((await card({ code: run.codes[0].code })).card.pin.number, 1);
+  assert.equal((await card({ code: run.codes[0].code, cancelled: true })).card.status, 'cancelled');
+  const second = await (await s.asOwner('POST', '/api/admin/codes', { slug: 'aussie', size: 'large', count: 2 })).json();
+  assert.equal(second.batches[0].numbers, '1, 4');
+  assert.equal((await card({ code: run.codes[0].code, cancelled: false })).http, 409);
+  assert.equal((await card({ code: run.codes[0].code })).card.status, 'cancelled');
+  // a cancelled card whose number is still free can be put back
+  const two = (await batch(second.made)).codes;
+  await card({ code: two[1].code, cancelled: true });
+  assert.equal((await card({ code: two[1].code, cancelled: false })).card.status, 'open');
+
+  // only 50 numbers: asking for more than are left is refused, and nothing is made
+  const tooMany = await s.asOwner('POST', '/api/admin/codes', { slug: 'aussie', size: 'large', count: 47 });
+  assert.equal(tooMany.status, 409);
+  assert.deepEqual(await tooMany.json(), { error: 'numbers', left: 46, of: 50 });
+  assert.equal((await s.asOwner('POST', '/api/admin/codes', { slug: 'aussie', size: 'large', count: 46 })).status, 200);
+  assert.equal((await s.asOwner('POST', '/api/admin/codes', { slug: 'aussie', size: 'large', count: 1 })).status, 409);
+
+  // standard pins aren't numbered
+  const std = await s.print('aussie', 2);
+  assert.equal(std.list.batches[0].numbers, undefined);
+  assert.equal((await s.register(std.codes[0], { sub: 'juniper' })).pin.number, undefined);
 });

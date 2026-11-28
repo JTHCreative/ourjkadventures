@@ -32,6 +32,21 @@ your collection"; another account hears that the card has been registered.
   the code out of the address straight away.
 - Typed codes are forgiving: capitals or not, with or without a dash or spaces.
 
+### Numbered pins
+Some sizes are made in a numbered run: `"numbered": { "large": 50 }` on the pin in `products.json` (today the
+large aussie and large pomeranian, 50 each). Standard pins aren't numbered.
+- Each card for a numbered size carries its pin's number (`number` on the code). A batch takes the lowest
+  numbers with no working card yet, in order, and says which ("numbered 1 to 25"). The download has a "number"
+  column ("7 of 50"): card 7 goes with pin 7.
+- No two working cards for the same pin and size share a number: `code_numbers/<slug>_<size>_<n>` is made with
+  the card and Firestore won't make it twice. A batch asking for more numbers than are left is refused.
+- Cancelling a card frees its number for the next card made. A cancelled card can only be put back while its
+  number is still free.
+- Registering shows it ("your large aussie pin, no. 7 of 50, is in your collection") and the number stays with
+  the pin in the collection (`number` on `users/<uid>/collection/<CODE>`), on the pin board's labels and on
+  `/admin`'s card look-up.
+- The code itself doesn't change shape: the number lives on the card's record, not in the 8 characters.
+
 ### Registering (`/register`, and the box on `/account`)
 1. The code goes in the box (typed, or from the QR code). The page says which pin the first three
    letters belong to ("an aussie pin!").
@@ -95,6 +110,10 @@ codes/{CODE}                  // one per card
   claimedBy?: uid, claimedAt?
   cancelled?: boolean
   free?: boolean             // the card for a pin on us: joins the collection, adds no step
+  number?: number            // a numbered pin's own number, 1 to 50
+
+code_numbers/{slug}_{size}_{n}  // a number taken by one working card
+  pin, number, code
 
 users/{uid}/redemptions/{squareOrderId}  // a pin on us that was used: key, at
 users/{uid}/locks/free_pin    // held while one pay press uses the pin on us: at

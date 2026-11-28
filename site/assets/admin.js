@@ -1366,11 +1366,23 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function codesCsv(run) {
-  const lines = ['code,pin,size,link for the qr code,status,goes with'];
-  run.codes.forEach((c) => lines.push([c.code, run.batch.name, run.batch.size, REGISTER_LINK + c.code, c.status === 'open' ? 'not registered' : c.status, run.batch.free ? 'a pin on us' : 'a pin sold'].join(',')));
+  // a numbered pin's cards say which pin each one goes with: "7 of 50"
+  const lines = ['code,pin,size,link for the qr code,status,goes with,number'];
+  run.codes.forEach((c) => lines.push([c.code, run.batch.name, run.batch.size, REGISTER_LINK + c.code, c.status === 'open' ? 'not registered' : c.status, run.batch.free ? 'a pin on us' : 'a pin sold', c.number ? c.number + ' of ' + run.batch.of : ''].join(',')));
   return lines.join('\n') + '\n';
 }
 let codePinList = [];
+let codeNumbersLeft = {};
+function paintCodeNumbers() {
+  const pin = codePinList.find((p) => p.slug === $('[data-codes-pin]').value);
+  const size = $('[data-codes-size]').value;
+  const of = pin && pin.numbered ? pin.numbered[size] : 0;
+  const note = $('[data-codes-numbered]');
+  note.hidden = !of;
+  if (!of) return;
+  const left = codeNumbersLeft[pin.slug + ':' + size];
+  note.textContent = 'this one is numbered out of ' + of + '. each card gets the next free number, and ' + (left === undefined ? 'the batch says which' : left === 0 ? 'every number has a card already' : left + (left === 1 ? ' number is' : ' numbers are') + ' left') + '.';
+}
 function paintCodeSizes() {
   const pin = codePinList.find((p) => p.slug === $('[data-codes-pin]').value);
   const sizes = (pin && pin.sizes) || ['standard'];
@@ -1378,17 +1390,20 @@ function paintCodeSizes() {
   sel.textContent = '';
   sizes.forEach((sz) => { const o = el('option', null, sz); o.value = sz; sel.appendChild(o); });
   $('[data-codes-size-field]').hidden = sizes.length < 2;
+  paintCodeNumbers();
 }
 function paintCodes(data, said) {
   const state = $('[data-codes-state]');
   const box = $('[data-codes-list]');
   const pinSel = $('[data-codes-pin]');
   codePinList = data.pins || [];
+  codeNumbersLeft = data.numbersLeft || {};
   if (!pinSel.options.length) {
     codePinList.forEach((p) => { const o = el('option', null, p.name + ' (' + p.prefix.toLowerCase() + ')'); o.value = p.slug; pinSel.appendChild(o); });
     paintCodeSizes();
   }
   $('[data-codes-count]').max = data.max || 200;
+  paintCodeNumbers();
   box.textContent = '';
   const runs = data.batches || [];
   state.textContent = said || (!runs.length ? 'no batches yet.' : runs.length === 1 ? 'one batch.' : runs.length + ' batches, newest first.');
@@ -1399,7 +1414,7 @@ function paintCodes(data, said) {
     const day = requestDay(b.at);
     if (day) head.appendChild(el('span', 'caption', day));
     item.appendChild(head);
-    item.appendChild(el('p', 'body-sm', (b.count === 1 ? '1 card' : b.count + ' cards') + ', ' + (b.claimed || 0) + ' registered.'));
+    item.appendChild(el('p', 'body-sm', (b.count === 1 ? '1 card' : b.count + ' cards') + ', ' + (b.claimed || 0) + ' registered.' + (b.numbers ? ' numbered ' + b.numbers.replace(/-/g, ' to ') + '.' : '')));
     const dl = el('button', 'link-btn', 'download for printing');
     dl.type = 'button';
     dl.setAttribute('aria-label', 'download the ' + sizeWords(b) + ' batch from ' + day);
@@ -1426,7 +1441,7 @@ function paintCard(card, said) {
   const item = el('article', 'admin-request');
   const head = el('p', 'admin-request-head');
   head.appendChild(el('strong', null, card.code));
-  head.appendChild(el('span', 'caption', sizeWords({ name: card.pin.name, size: card.pin.size }) + (card.free ? ' · for a pin on us' : '')));
+  head.appendChild(el('span', 'caption', sizeWords({ name: card.pin.name, size: card.pin.size }) + (card.pin.number ? ' · no. ' + card.pin.number + ' of ' + card.pin.of : '') + (card.free ? ' · for a pin on us' : '')));
   item.appendChild(head);
   item.appendChild(el('p', 'body-sm admin-request-about', words));
   if (card.status !== 'registered') {
@@ -1439,7 +1454,7 @@ function paintCard(card, said) {
       try { paintCard((await api('POST', '/api/admin/codes/card', { code: card.code, cancelled: cancel })).card); } catch (e) {
         b.disabled = false;
         paintCard(card);
-        box.appendChild(el('p', 'body-sm', "that didn't save. try again in a moment."));
+        box.appendChild(el('p', 'body-sm', e.data && e.data.error === 'number taken' ? 'another card has its number now, so this one stays cancelled.' : "that didn't save. try again in a moment."));
       }
     });
     item.appendChild(b);
@@ -1448,6 +1463,7 @@ function paintCard(card, said) {
 }
 function wireCodes() {
   $('[data-codes-pin]').addEventListener('change', paintCodeSizes);
+  $('[data-codes-size]').addEventListener('change', paintCodeNumbers);
   $('[data-codes-form]').addEventListener('submit', async (e) => {
     e.preventDefault();
     const state = $('[data-codes-state]');
@@ -1459,7 +1475,12 @@ function wireCodes() {
     state.textContent = 'one moment.';
     try {
       paintCodes(await api('POST', '/api/admin/codes', { slug: $('[data-codes-pin]').value, size: $('[data-codes-size]').value, count, free: $('[data-codes-free]').checked }), 'made ' + (count === 1 ? '1 code' : count + ' codes') + '. the new batch is at the top: download it for printing.');
-    } catch (err) { state.textContent = "that didn't work. try again in a moment."; }
+    } catch (err) {
+      const d = err.data || {};
+      state.textContent = d.error === 'numbers'
+        ? (d.left ? 'this pin is numbered out of ' + d.of + ', and only ' + d.left + (d.left === 1 ? ' number is' : ' numbers are') + ' left. make ' + d.left + ' or fewer.' : 'every one of the ' + d.of + ' numbers already has a card. cancel a lost card to free its number.')
+        : "that didn't work. try again in a moment.";
+    }
     btn.disabled = false;
   });
   $('[data-card-form]').addEventListener('submit', async (e) => {
