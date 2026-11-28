@@ -1393,7 +1393,87 @@ function paintCodeSizes() {
   $('[data-codes-size-field]').hidden = sizes.length < 2;
   paintCodeNumbers();
 }
+/* the table inside each batch: every card, whether it's been registered, when and by whom. while a table is open it
+   asks the server every few seconds for the batch's tally (one small read) and reads the whole table again only when
+   that number has changed, so it stays up to date without anyone pressing refresh */
+const TABLE_CHECK_MS = 8000;
+const openTables = new Set();      // batch ids whose tables are open, so they stay open when the list is redrawn
+const tableTimers = new Map();
+function stopTables() { tableTimers.forEach((t) => clearInterval(t)); tableTimers.clear(); }
+function codeTable(b) {
+  const fold = el('details', 'code-table-fold');
+  const sum = el('summary', null, 'see the cards');
+  sum.setAttribute('aria-label', 'see the cards in the ' + sizeWords(b) + ' batch from ' + requestDay(b.at));
+  const body = el('div', 'code-table-body');
+  const note = el('p', 'caption', 'one moment.');
+  note.setAttribute('role', 'status');
+  const wrap = el('div', 'code-table-wrap');
+  // the box scrolls, so the keyboard needs to be able to land on it
+  wrap.tabIndex = 0;
+  wrap.setAttribute('role', 'region');
+  wrap.setAttribute('aria-label', 'the cards in this batch');
+  body.append(note, wrap);
+  fold.append(sum, body);
+  let seen = null;       // the tally the table was last drawn from
+  const draw = (run) => {
+    seen = run.batch.claimed;
+    const numbered = run.codes.some((c) => c.number);
+    const table = el('table', 'code-table');
+    const cap = el('caption', 'sr-only', 'the cards in this batch');
+    const head = el('tr');
+    // code, pin, size and whether it's registered first, like the spreadsheet; then the pin's number (large pins),
+    // and when and by whom
+    ['code', 'pin', 'size', 'status'].concat(numbered ? ['no.'] : [], ['registered on', 'by']).forEach((h) => { const th = el('th', null, h); th.scope = 'col'; head.appendChild(th); });
+    const thead = el('thead'); thead.appendChild(head);
+    const tbody = el('tbody');
+    run.codes.forEach((c) => {
+      const tr = el('tr', 'is-' + c.status);
+      const code = el('th', 'code-table-code', c.code); code.scope = 'row';
+      tr.appendChild(code);
+      tr.appendChild(el('td', null, run.batch.name));
+      tr.appendChild(el('td', null, run.batch.size));
+      tr.appendChild(el('td', 'code-table-status', c.status === 'open' ? 'not registered' : c.status));
+      if (numbered) tr.appendChild(el('td', null, c.number ? c.number + ' of ' + run.batch.of : ''));
+      tr.appendChild(el('td', null, c.status === 'registered' ? requestDay(c.at) : ''));
+      tr.appendChild(el('td', 'notify-email', c.email || ''));
+      tbody.appendChild(tr);
+    });
+    table.append(cap, thead, tbody);
+    wrap.textContent = '';
+    wrap.appendChild(table);
+    const done = run.codes.filter((c) => c.status === 'registered').length;
+    // on a narrow screen the table is wider than its box: say so, since the status column starts out of sight
+    note.textContent = done + ' of ' + run.codes.length + ' registered. this table keeps itself up to date while it\'s open.'
+      + (wrap.scrollWidth > wrap.clientWidth + 4 ? ' swipe it sideways to see the rest.' : '');
+  };
+  const load = async () => {
+    try { draw(await api('GET', '/api/admin/codes/batch?id=' + encodeURIComponent(b.id))); } catch (e) { note.textContent = RESTING; }
+  };
+  const check = async () => {
+    if (document.hidden) return;
+    try {
+      const now = await api('GET', '/api/admin/codes/batch?id=' + encodeURIComponent(b.id) + '&count=1');
+      if (now.batch.claimed !== seen) await load();
+    } catch (e) { /* a missed check is fine: the next one asks again */ }
+  };
+  const start = () => {
+    openTables.add(b.id);
+    load();
+    clearInterval(tableTimers.get(b.id));
+    tableTimers.set(b.id, setInterval(check, TABLE_CHECK_MS));
+  };
+  fold.addEventListener('toggle', () => {
+    if (fold.open) { start(); return; }
+    openTables.delete(b.id);
+    clearInterval(tableTimers.get(b.id));
+    tableTimers.delete(b.id);
+  });
+  if (openTables.has(b.id)) fold.open = true;
+  return fold;
+}
+
 function paintCodes(data, said) {
+  stopTables();
   const state = $('[data-codes-state]');
   const box = $('[data-codes-list]');
   const pinSel = $('[data-codes-pin]');
@@ -1448,6 +1528,7 @@ function paintCodes(data, said) {
       });
       item.appendChild(rm);
     }
+    item.appendChild(codeTable(b));
     box.appendChild(item);
   });
 }

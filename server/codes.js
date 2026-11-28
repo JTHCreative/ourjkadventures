@@ -336,17 +336,28 @@ function cardView(code, card) {
   };
 }
 
-// every card in one print run, for the spreadsheet: { batch, codes: [{ code, status, at }] } or { error, status }
-export async function batchCodes(env, origin, id, fetchFn = fetch) {
+// every card in one print run, for the spreadsheet and the owner's table:
+// { batch, codes: [{ code, status, at, number?, email? }] } or { error, status }
+export async function batchCodes(env, origin, id, fetchFn = fetch, countOnly = false) {
   if (typeof id !== 'string' || !/^[0-9a-f]{20}$/.test(id)) return { error: 'id', status: 400 };
   const b = await firestoreGet(env, 'code_batches/' + id, fetchFn);
   if (!b) return { error: 'no such batch', status: 404 };
+  // just the tally: one small read, so the page's open table can ask every few seconds whether anything changed
+  // (like glancing at the counter on a turnstile before going to look at the whole list)
+  if (countOnly) return { batch: { id, count: b.count || 0, claimed: b.claimed || 0 } };
   const pins = codePins(await siteProducts(env, origin));
   const rows = await firestoreQuery(env, 'codes', { batch: id }, BATCH_MAX, fetchFn);
   const codes = rows.map((r) => cardView(r.id, r)).sort((a, b2) => (a.number || 0) - (b2.number || 0) || a.code.localeCompare(b2.code));
   const run = pins.find((x) => x.slug === b.slug);
   const of = (run && run.numbered[b.size]) || 0;
-  return { batch: { id, ...pinView(pins, b.slug, b.size), count: b.count || 0, free: b.free === true, ...(of ? { of } : {}), at: b.createdAt ? new Date(b.createdAt).toISOString() : '' }, codes };
+  // who registered each one: the account's email, for the owner's table. one look-up per person, not per card
+  const uids = [...new Set(rows.map((r) => r.claimedBy).filter(Boolean))];
+  const emails = {};
+  await Promise.all(uids.map(async (uid) => {
+    try { const who = await firestoreGet(env, userPath(uid), fetchFn); emails[uid] = (who && who.email) || ''; } catch (e) { emails[uid] = ''; }
+  }));
+  rows.forEach((r) => { const c = codes.find((x) => x.code === r.id); if (c && r.claimedBy) c.email = emails[r.claimedBy] || ''; });
+  return { batch: { id, ...pinView(pins, b.slug, b.size), count: b.count || 0, claimed: b.claimed || 0, free: b.free === true, ...(of ? { of } : {}), at: b.createdAt ? new Date(b.createdAt).toISOString() : '' }, codes };
 }
 
 // Remove a print run: every card in it that nobody has registered is deleted and stops working (a numbered card's

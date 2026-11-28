@@ -17,6 +17,12 @@ Think of it like a raffle ticket stub: it proves a real pin left our hands.
 
 You can download a batch again at any time.
 
+## Seeing which cards are registered
+1. On `/admin`, "code cards", press "see the cards" on a batch.
+2. A table opens with every card in it: its code, pin, size and whether it's been registered, then when and by
+   which email. Registered cards are tinted.
+3. Leave it open and it keeps itself up to date: a card registered just now shows within a few seconds.
+
 ## Numbered pins (the large pins, out of 50)
 1. Pick the pin and "large". The form says how many of its 50 numbers are left.
 2. Each card gets the next free number by itself. The batch in the list says which ("numbered 1 to 25"), and

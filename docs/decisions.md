@@ -1204,3 +1204,17 @@ pages bar.
   on the server before it's saved): names are only ever shown as
   text, and an icon is only ever one of ours.
 
+## The cards in a batch, as a table that keeps itself up to date (2026-11-28)
+The owner was opening the downloaded spreadsheet to see which codes exist, and asked for the table on the site,
+showing whether each code has been registered as it happens.
+- **Each batch opens into a table** ("see the cards"): code, pin, size and status first, the way the spreadsheet
+  has them, then the pin's number for large pins, the day it was registered and by which email.
+- **Up to date without pressing anything, cheaply.** Reading every card every few seconds would use up Firestore's
+  free daily reads within hours for a 200-card batch. So an open table asks only for the batch's tally (one small
+  read every 8 seconds, like glancing at a turnstile's counter) and reads the cards again only when that number
+  has moved. It stops asking when the table is closed or the tab is in the background. A registration shows
+  within about 8 seconds.
+- **Not a live connection.** Firestore can push changes to a browser, but our rules let no browser read it, and
+  that's worth more than shaving a few seconds off.
+- The download stays: it's still what goes to the card printer.
+

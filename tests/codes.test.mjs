@@ -356,3 +356,21 @@ test('removing a batch: unregistered cards stop working, registered ones stay, a
   const next = await (await s.asOwner('POST', '/api/admin/codes', { slug: 'aussie', size: 'large', count: 2 })).json();
   assert.equal(next.batches[0].numbers, '3-4');
 });
+
+test('the owner\'s table: every card in a batch, who registered it, and a quick tally to check for changes', async () => {
+  const s = setup();
+  const { id, codes } = await s.print('pug', 3);
+  s.g.docs['users/juniper'] = { email: { stringValue: 'juniper@example.com' } };
+  const table = async (extra = '') => (await (await s.asOwner('GET', '/api/admin/codes/batch?id=' + id + extra)).json());
+  assert.deepEqual((await table('&count=1')).batch, { id, count: 3, claimed: 0 });
+  assert.equal((await table('&count=1')).codes, undefined);
+  await s.register(codes[1], { sub: 'juniper' });
+  assert.deepEqual((await table('&count=1')).batch, { id, count: 3, claimed: 1 });
+  const full = await table();
+  assert.equal(full.batch.claimed, 1);
+  const row = full.codes.find((c) => c.code === codes[1]);
+  assert.deepEqual([row.status, row.email, /^\d{4}-/.test(row.at)], ['registered', 'juniper@example.com', true]);
+  assert.deepEqual(full.codes.filter((c) => c.code !== codes[1]).map((c) => [c.status, c.email]), [['open', undefined], ['open', undefined]]);
+  // only the owner sees any of it
+  assert.equal((await s.call('GET', '/api/admin/codes/batch?id=' + id + '&count=1', { token: await sign({ sub: 'juniper' }) })).status, 403);
+});

@@ -47,7 +47,8 @@
 //   GET, POST /api/admin/menu      the owner's menu groups on /admin, kept with their account (server/admin-menu.js)
 //   GET  /api/admin/collectors     who has reached 3, 6 and 10 on the collector's path (server/codes.js)
 //   DELETE /api/admin/codes { id }  remove a print run: its unregistered cards stop working, registered ones stay
-//   GET  /api/admin/codes/batch?id=  one print run's codes, for the spreadsheet
+//   GET  /api/admin/codes/batch?id=  one print run's codes, for the spreadsheet and the table on /admin (who registered
+//                                    each, and when). with &count=1, only how many are registered: the open table's quick check
 //   POST /api/admin/codes/card { code }  look a card up; with cancelled: true | false, cancel it or put it back
 //   GET  /api/admin/instagram  does the key in cloudflare open @ourjkadventures, and how many reels (never the key)
 //
@@ -368,7 +369,7 @@ export async function admin(request, env, fetchFn = fetch) {
     }
     if (route === 'codes/batch') {
       if (request.method !== 'GET') return json({ error: 'method' }, 405);
-      const out = await batchCodes(env, url.origin, url.searchParams.get('id'), fetchFn);
+      const out = await batchCodes(env, url.origin, url.searchParams.get('id'), fetchFn, url.searchParams.get('count') === '1');
       return out.error ? json({ error: out.error }, out.status) : json(out);
     }
     if (route === 'codes/card') {
