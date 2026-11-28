@@ -1393,6 +1393,22 @@ function paintCodeSizes() {
   $('[data-codes-size-field]').hidden = sizes.length < 2;
   paintCodeNumbers();
 }
+// the owner's undo for a card registered by mistake or by the wrong person: asks first, then tells the server.
+// true when it's done
+async function unregisterCard(code, email, button) {
+  const whose = email ? email + "'s" : "its owner's";
+  if (!confirm('un-register ' + code + '? the pin comes out of ' + whose + ' collection and off their count on the collector\'s path, and the card can be registered again by anyone who has it. nothing is sent to them.')) return false;
+  button.disabled = true;
+  try {
+    await api('POST', '/api/admin/codes/card', { code, unregister: true });
+    return true;
+  } catch (e) {
+    button.disabled = false;
+    button.textContent = e.status === 409 ? 'not registered any more' : "that didn't work. try again";
+    return false;
+  }
+}
+
 /* the table inside each batch: every card, whether it's been registered, when and by whom. while a table is open it
    asks the server every few seconds for the batch's tally (one small read) and reads the whole table again only when
    that number has changed, so it stays up to date without anyone pressing refresh */
@@ -1424,6 +1440,11 @@ function codeTable(b) {
     // code, pin, size and whether it's registered first, like the spreadsheet; then the pin's number (large pins),
     // and when and by whom
     ['code', 'pin', 'size', 'status'].concat(numbered ? ['no.'] : [], ['registered on', 'by']).forEach((h) => { const th = el('th', null, h); th.scope = 'col'; head.appendChild(th); });
+    // the last column: "un-register", on registered cards only
+    const undoHead = el('th');
+    undoHead.scope = 'col';
+    undoHead.appendChild(el('span', 'sr-only', 'un-register'));
+    head.appendChild(undoHead);
     const thead = el('thead'); thead.appendChild(head);
     const tbody = el('tbody');
     run.codes.forEach((c) => {
@@ -1436,6 +1457,19 @@ function codeTable(b) {
       if (numbered) tr.appendChild(el('td', null, c.number ? c.number + ' of ' + run.batch.of : ''));
       tr.appendChild(el('td', null, c.status === 'registered' ? requestDay(c.at) : ''));
       tr.appendChild(el('td', 'notify-email', c.email || ''));
+      const last = el('td');
+      if (c.status === 'registered') {
+        const undo = el('button', 'link-btn', 'un-register');
+        undo.type = 'button';
+        undo.setAttribute('aria-label', 'un-register ' + c.code);
+        undo.addEventListener('click', async () => {
+          if (!(await unregisterCard(c.code, c.email, undo))) return;
+          // the batch's own line ("3 cards, 1 registered") changes too: redraw the list. open tables stay open
+          loadCodes();
+        });
+        last.appendChild(undo);
+      }
+      tr.appendChild(last);
       tbody.appendChild(tr);
     });
     table.append(cap, thead, tbody);
@@ -1546,6 +1580,16 @@ function paintCard(card, said) {
   head.appendChild(el('span', 'caption', sizeWords({ name: card.pin.name, size: card.pin.size }) + (card.pin.number ? ' · no. ' + card.pin.number + ' of ' + card.pin.of : '') + (card.free ? ' · for a pin on us' : '')));
   item.appendChild(head);
   item.appendChild(el('p', 'body-sm admin-request-about', words));
+  if (card.status === 'registered') {
+    const undo = el('button', 'link-btn', 'un-register this card');
+    undo.type = 'button';
+    undo.addEventListener('click', async () => {
+      if (!(await unregisterCard(card.code, card.email, undo))) return;
+      try { paintCard((await api('POST', '/api/admin/codes/card', { code: card.code })).card); } catch (e) {}
+      loadCodes();
+    });
+    item.appendChild(undo);
+  }
   if (card.status !== 'registered') {
     const cancel = card.status === 'open';
     const b = el('button', 'link-btn', cancel ? 'cancel this card' : 'put this card back');

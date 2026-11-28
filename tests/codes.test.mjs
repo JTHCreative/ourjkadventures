@@ -374,3 +374,53 @@ test('the owner\'s table: every card in a batch, who registered it, and a quick 
   // only the owner sees any of it
   assert.equal((await s.call('GET', '/api/admin/codes/batch?id=' + id + '&count=1', { token: await sign({ sub: 'juniper' }) })).status, 403);
 });
+
+test('un-registering a card: the pin leaves the collection, the count is redone, and the card can be used again', async () => {
+  const s = setup();
+  const { id, codes } = await s.print('corgi', 4);
+  s.g.docs['users/juniper'] = { email: { stringValue: 'juniper@example.com' } };
+  for (const c of codes.slice(0, 3)) await s.register(c, { sub: 'juniper' });
+  assert.equal(s.g.docs['users/juniper'].earlyAccess.booleanValue, true);
+  const undo = async (code, token) => { const r = token ? await s.call('POST', '/api/admin/codes/card', { token, body: { code, unregister: true } }) : await s.asOwner('POST', '/api/admin/codes/card', { code, unregister: true }); return { http: r.status, ...(await r.json()) }; };
+  // only the owner, and only a registered card
+  assert.equal((await undo(codes[0], await sign({ sub: 'juniper' }))).http, 403);
+  assert.equal((await undo(codes[3])).http, 409);
+  assert.equal((await undo('COR22222')).http, 404);
+
+  const out = await undo(codes[0]);
+  assert.deepEqual([out.http, out.card.status, out.card.email], [200, 'open', '']);
+  assert.equal(s.g.docs['users/juniper/collection/' + codes[0]], undefined);
+  assert.equal(s.g.docs['code_claims/' + codes[0]], undefined);
+  assert.equal(s.str('users/juniper', 'charges'), 2);
+  assert.equal(s.str('users/juniper', 'lifetimeCharges'), 2);
+  assert.equal(s.str('code_batches/' + id, 'claimed'), 2);
+  // a first look already given stays given
+  assert.equal(s.g.docs['users/juniper'].earlyAccess.booleanValue, true);
+  const mine = await (await s.call('GET', '/api/collection', { token: await sign({ sub: 'juniper' }) })).json();
+  assert.deepEqual([mine.pins.length, mine.charges], [2, 2]);
+  // twice is refused, and the card works again for someone else
+  assert.equal((await undo(codes[0])).http, 409);
+  const again = await s.register(codes[0], { sub: 'maple' });
+  assert.deepEqual([again.status, again.charges], ['registered', 1]);
+  assert.equal((await s.register(codes[0], { sub: 'juniper' })).status, 'taken');
+});
+
+test('un-registering at ten: the count comes down, and a pin on us that was waiting stops waiting', async () => {
+  const s = setup();
+  const { codes } = await s.print('beagle', 11);
+  for (const c of codes) await s.register(c, { sub: 'juniper' });
+  assert.deepEqual([s.str('users/juniper', 'charges'), s.str('users/juniper', 'lifetimeCharges')], [10, 11]);
+  const undo = async (code) => (await s.asOwner('POST', '/api/admin/codes/card', { code, unregister: true })).status;
+  // eleven pins, one comes off: still ten on the path
+  assert.equal(await undo(codes[10]), 200);
+  assert.deepEqual([s.str('users/juniper', 'charges'), s.str('users/juniper', 'lifetimeCharges')], [10, 10]);
+  assert.equal(s.g.docs['users/juniper'].freePinAvailable.booleanValue, true);
+  assert.equal(await undo(codes[9]), 200);
+  assert.equal(s.str('users/juniper', 'charges'), 9);
+  assert.equal(s.g.docs['users/juniper'].freePinAvailable.booleanValue, false);
+  // an account that was deleted since: the card is simply freed
+  await s.register(codes[9], { sub: 'ghost' });
+  delete s.g.docs['users/ghost'];
+  assert.equal(await undo(codes[9]), 200);
+  assert.equal((await s.register(codes[9], { sub: 'maple' })).status, 'registered');
+});

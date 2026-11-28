@@ -1226,3 +1226,18 @@ box is gone from `/admin`; one kind of card, nothing to remember when packing. T
 marked this way. **If the path ever starts again after ten, come back to this:** an ordinary card packed with a
 free pin would then count toward the next round, which `pricing-and-loyalty.md` says it shouldn't.
 
+## The owner can un-register a card (2026-11-28)
+Asked for by the owner, as a button on the cards table: a card registered by mistake, by the wrong person, or
+during testing had no way back.
+- **It undoes the registration fully.** The pin leaves that account's collection and pin board, the card is "not
+  registered" again and works for whoever has it.
+- **The count is recounted, not just lowered by one.** While the path stops at ten and never starts again, someone's
+  count is simply how many counting pins they have, up to ten. Recounting from the pins they still have can't go
+  wrong the way "take one off" can (someone with eleven pins is still at ten after losing one).
+- **Rewards already given aren't taken back.** A first look and a little extra stay; a pin on us already sent stays
+  sent. One that was only waiting stops waiting if they fall below ten.
+- **Owner only, and it asks first**, naming the code and the account. Nothing is emailed to the collector: if it's
+  their pin and they'll notice, the owner should tell them.
+- **If the path ever starts again after ten, recounting has to change** with it: the count would no longer equal
+  the number of pins.
+
