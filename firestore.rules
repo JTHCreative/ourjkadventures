@@ -20,6 +20,7 @@ service cloud.firestore {
     // pin_request_ips_<mode>) are server only too.
     // code cards (codes, code_claims, code_batches, code_tries, code_numbers) and each person's registered pins
     // (users/<uid>/collection) are server only too: a pin is only ever added to a collection by the server.
+    // the owner's menu groups on /admin (admin_menus/<uid>) are server only as well.
     // so are the rewards on an account (earlyAccess, pendingGift6, freePinAvailable) and the notes of a pin on us
     // being used (users/<uid>/redemptions, users/<uid>/locks).
 

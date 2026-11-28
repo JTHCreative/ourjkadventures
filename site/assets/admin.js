@@ -1981,7 +1981,12 @@ function wireSections() {
   const pageOrder = [...buttons.keys()];
   putInOrder(list, readMenuOrder());
   // the groups bar above the pages (assets/admin-menu.js): picking a group shows only its pages
-  const groups = mountGroups({ nav: list.closest('.admin-menu'), list, said: $('[data-menu-said]'), show: (id) => show(id, false) });
+  const groups = mountGroups({
+    nav: list.closest('.admin-menu'), list, said: $('[data-menu-said]'), show: (id) => show(id, false),
+    // kept with the owner's account, so every device shows the same groups
+    load: () => api('GET', '/api/admin/menu'),
+    store: (list2) => api('POST', '/api/admin/menu', { groups: list2 })
+  });
   let start = decodeURIComponent(location.hash.slice(1));
   if (!buttons.has(start)) { try { start = localStorage.getItem(SECTION_KEY) || ''; } catch (e) { start = ''; } }
   if (!buttons.has(start)) start = list.querySelector('li').dataset.section;

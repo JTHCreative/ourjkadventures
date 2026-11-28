@@ -1,7 +1,8 @@
 /* j+k adventures: the admin page's menu groups (admin.html). The owner can sort the menu's pages into groups, like
    folders on a phone's home screen: a bar of groups sits above the bar of pages, and picking a group shows only
    its pages. Groups are made, renamed, given an icon and filled while the menu is in rearrange mode (the arrows
-   icon). They're kept in this browser (localStorage), like the menu's order: nothing is sent to the server.
+   icon). They're kept with the owner's account (/api/admin/menu, server/admin-menu.js), so a phone and a laptop
+   show the same groups; a copy in this browser (localStorage) draws them at once while the server answers.
 
    The 20 icons are from Lucide (lucide.dev), version 0.460.0, copied in here so nothing extra is loaded.
    ISC License. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT).
@@ -79,8 +80,10 @@ function iconEl(name) {
 const read = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
 
-// o: { nav, list, said, show(pageId) }. nav is the menu card, list the <ul> of page buttons (each <li> has
-// data-section and an .admin-menu-btn), said a quiet status line for screen readers, show opens a page.
+// o: { nav, list, said, show(pageId), load(), store(groups) }. nav is the menu card, list the <ul> of page buttons
+// (each <li> has data-section and an .admin-menu-btn), said a quiet status line for screen readers, show opens a
+// page. load() reads the account's groups ({ saved, groups }), store(groups) saves them there; both may fail, and
+// the page then carries on with this browser's copy.
 export function mountGroups(o) {
   const { nav, list, said } = o;
   const pageLis = () => [...list.children];
@@ -94,7 +97,17 @@ export function mountGroups(o) {
 
   const groupOf = (pageId) => groups.find((g) => g.pages.includes(pageId)) || null;
   const byId = (id) => groups.find((g) => g.id === id) || null;
-  const save = () => write(GROUPS_KEY, JSON.stringify(groups));
+  // every change is kept in this browser straight away, and sent to the account a breath after the last one
+  let sendTimer = null;
+  const send = async () => {
+    try { await o.store(groups); } catch (e) { said.textContent = 'your groups are saved on this device, but we couldn\'t save them to your account just now.'; }
+  };
+  const save = () => {
+    write(GROUPS_KEY, JSON.stringify(groups));
+    if (!o.store) return;
+    clearTimeout(sendTimer);
+    sendTimer = setTimeout(send, 600);
+  };
 
   /* ---------- the bar and the editing bits, built once ---------- */
   const bar = el('div', 'admin-groups');
@@ -313,6 +326,20 @@ export function mountGroups(o) {
   }
 
   paint();
+  // the account's groups, once the server answers: they win over this browser's copy. an account with none saved
+  // yet takes this browser's groups, so groups made before they were kept with the account aren't lost
+  if (o.load) {
+    Promise.resolve().then(o.load).then((got) => {
+      if (!got || arranging) return;
+      if (got.saved) {
+        groups = cleanGroups(got.groups, pageLis().map((li) => li.dataset.section));
+        write(GROUPS_KEY, JSON.stringify(groups));
+        paint();
+        const open = pageLis().find((li) => li.querySelector('.is-current'));
+        if (open && open.hidden) { current = (groupOf(open.dataset.section) || { id: 'all' }).id; write(GROUP_KEY, current); paint(); }
+      } else if (groups.length) send();
+    }).catch(() => {});
+  }
   return {
     // rearrange mode on or off
     setArranging(on) {

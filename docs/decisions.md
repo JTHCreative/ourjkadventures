@@ -1196,9 +1196,11 @@ pages bar.
 - **A page is in one group at most**, and ungrouped pages still show under "all". Up to 8 groups.
 - **Icons are Lucide's** (ISC licence), 20 of them copied into `site/assets/admin-menu.js` as plain drawings.
   Nothing is loaded from Lucide when the page runs, so it's no new dependency to keep up with.
-- **Kept in that browser** (`jka_admin_menu_groups`), like the menu's order. Nothing about it is the shop's
-  business, so nothing goes to the server. The cost: a phone and a laptop each keep their own groups. Saving
-  them to the owner's account is the next step if that grates.
-- Whatever is read back from the browser is checked before use (`cleanGroups`): names are only ever shown as
+- **Kept with the owner's account** (`admin_menus/<uid>` in Firestore, `/api/admin/menu`), at the owner's ask, so a
+  phone and a laptop show the same groups. Each owner email has its own. A copy in the browser
+  (`jka_admin_menu_groups`) draws the bar at once while the server answers, and the account's copy wins when it
+  arrives. Which group is open, and the order of the pages, are still per browser.
+- Whatever is read back, from the browser or the server, is checked before use (`cleanGroups`, and `tidyGroups`
+  on the server before it's saved): names are only ever shown as
   text, and an icon is only ever one of ours.
 

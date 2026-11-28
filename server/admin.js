@@ -44,6 +44,7 @@
 //   DELETE /api/admin/pin-requests { id }  take one off the list
 //   GET  /api/admin/codes          code cards (server/codes.js): the pins that have them and every print run
 //   POST /api/admin/codes { slug, size, count, free? }  make a print run of new codes (free: cards for pins on us)
+//   GET, POST /api/admin/menu      the owner's menu groups on /admin, kept with their account (server/admin-menu.js)
 //   GET  /api/admin/collectors     who has reached 3, 6 and 10 on the collector's path (server/codes.js)
 //   DELETE /api/admin/codes { id }  remove a print run: its unregistered cards stop working, registered ones stay
 //   GET  /api/admin/codes/batch?id=  one print run's codes, for the spreadsheet
@@ -67,6 +68,7 @@ import { giftList, giftDone } from './ship-to.js';
 import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHistory } from './shipped.js';
 import { emailConfigured } from './email.js';
 import { listRequests, removeRequest } from './pin-requests.js';
+import { readMenu, saveMenu } from './admin-menu.js';
 import { codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, collectors } from './codes.js';
 import { heardReport, PERIODS } from './heard-report.js';
 
@@ -352,6 +354,13 @@ export async function admin(request, env, fetchFn = fetch) {
       const out = await makeBatch(env, url.origin, await readJson(request), user.email, fetchFn);
       if (out.error) return json({ error: out.error, ...(out.left !== undefined ? { left: out.left, of: out.of } : {}) }, out.status);
       return json({ ...(await codeCards(env, url.origin, fetchFn)), made: out.made });
+    }
+    // the owner's menu groups on this page, kept with their account (server/admin-menu.js)
+    if (route === 'menu') {
+      if (request.method === 'GET') return json(await readMenu(env, user.sub, fetchFn));
+      if (request.method !== 'POST') return json({ error: 'method' }, 405);
+      const out = await saveMenu(env, user.sub, await readJson(request), fetchFn);
+      return out.error ? json({ error: out.error }, out.status) : json(out);
     }
     if (route === 'collectors') {
       if (request.method !== 'GET') return json({ error: 'method' }, 405);
