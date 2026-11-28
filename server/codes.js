@@ -21,14 +21,15 @@
 //        where they've put their pins. x and y are the pin's middle, as a share of the board's width and height
 //        (0 to 1), so the board looks the same on a phone and a desk. r is the turn in degrees, z which pin is on
 //        top. Only pins already in their collection can be moved: the board never adds or removes a pin.
-//   (owner, through server/admin.js) codeCards, makeBatch, batchCodes, lookUp, setCancelled, collectors
+//   (owner, through server/admin.js) codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, collectors
 //
 // Firestore, server only (firestore.rules blocks browsers):
-//   codes/{CODE}                     { slug, size, batch, createdAt, claimedBy?, claimedAt?, cancelled?, free? }
+//   codes/{CODE}                     { slug, size, batch, createdAt, claimedBy?, claimedAt?, cancelled?, free?, number? }
 //                                    free: the card for a pin on us. it joins the collection without a step
 //   code_claims/{CODE}               { uid, at }   made once, by whoever registers the card first. this is the lock:
 //                                                  Firestore refuses to make it twice, so two people can't both win
-//   code_batches/{id}                { slug, size, count, claimed, createdAt, createdBy }   one print run
+//   code_batches/{id}                { slug, size, count, claimed, createdAt, createdBy, numbers? }   one print run
+//   code_numbers/{slug}_{size}_{n}   { pin, number, code }   a numbered pin's number, taken by one working card
 //   code_tries/{uid}_{hour}          { count }     wrong guesses by one account in one hour
 //   users/{uid}/collection/{CODE}    { slug, size, at, on?, x?, y?, r?, z? }   the pins someone has registered, kept
 //                                    for good, and where each sits on their board
@@ -100,7 +101,21 @@ export function cleanCode(s) {
 // the pins that have code cards: [{ slug, name, prefix, sizes }]
 export function codePins(products) {
   return (products.items || []).filter((p) => p.kind === 'pin' && typeof p.code === 'string' && /^[A-Z]{3}$/.test(p.code))
-    .map((p) => ({ slug: p.slug, name: p.slug === 'golden' ? 'goldie' : p.name, prefix: p.code, sizes: p.sizes || ['standard'] }));
+    .map((p) => ({ slug: p.slug, name: p.slug === 'golden' ? 'goldie' : p.name, prefix: p.code, sizes: p.sizes || ['standard'], numbered: numberedSizes(p) }));
+}
+// Numbered pins: some sizes are made in a numbered run ("numbered": { "large": 50 } in products.json: the large
+// aussie is one of 50). Each of those cards carries its pin's number, 1 to 50, and no two working cards for the
+// same pin and size share one. Like the "12/50" pencilled on a print. Standard pins aren't numbered.
+function numberedSizes(p) {
+  const out = {};
+  for (const [size, of] of Object.entries(p.numbered || {})) if (Number.isInteger(of) && of > 0 && of <= 500) out[size] = of;
+  return out;
+}
+const numberDoc = (slug, size, n) => 'code_numbers/' + slug + '_' + size + '_' + n;
+// the numbers already on a working card for this pin and size
+async function numbersTaken(env, slug, size, fetchFn) {
+  const rows = await firestoreQuery(env, 'code_numbers', { pin: slug + ':' + size }, 600, fetchFn);
+  return new Set(rows.map((r) => r.number));
 }
 
 // five random characters. bytes that would make some characters likelier than others are thrown back
@@ -115,9 +130,14 @@ export function randomTail() {
   return out;
 }
 
-function pinView(pins, slug, size) {
+// number: the pin's own number in a numbered run (7, shown as "no. 7 of 50"), from the card
+function pinView(pins, slug, size, number) {
   const p = pins.find((x) => x.slug === slug);
-  return { slug, size: size || 'standard', name: p ? p.name : slug.replace(/-/g, ' ') };
+  const of = p && p.numbered ? p.numbered[size || 'standard'] : 0;
+  return {
+    slug, size: size || 'standard', name: p ? p.name : slug.replace(/-/g, ' '),
+    ...(Number.isInteger(number) && number > 0 ? { number, of: of || number } : {})
+  };
 }
 
 /* ---------- the customer's side ---------- */
@@ -166,7 +186,7 @@ async function register(env, uid, code, pins, fetchFn) {
     await firestoreCommit(env, [{ add: triesPath, field: 'count', data: { hour } }], fetchFn);
     return { status: 'unknown' };
   }
-  const pin = pinView(pins, card.slug, card.size);
+  const pin = pinView(pins, card.slug, card.size, card.number);
   if (card.claimedBy) return card.claimedBy === uid ? { status: 'yours', pin } : { status: 'taken' };
 
   // all of it or none of it: the lock, the card, the collection and the count
@@ -174,7 +194,7 @@ async function register(env, uid, code, pins, fetchFn) {
   const writes = [
     { create: 'code_claims/' + code, data: { uid, at } },
     { change: 'codes/' + code, data: { claimedBy: uid, claimedAt: at } },
-    { create: userPath(uid) + '/collection/' + code, data: { slug: card.slug, size: card.size || 'standard', at } }
+    { create: userPath(uid) + '/collection/' + code, data: { slug: card.slug, size: card.size || 'standard', at, ...(card.number ? { number: card.number } : {}) } }
   ];
   // the card that goes with a pin on us: the pin joins the collection, but a free pin never earns a step.
   // the path stops at ten: a pin registered after that still joins the collection and the lifetime count
@@ -204,7 +224,7 @@ async function collection(env, uid, pins, fetchFn) {
   const rows = await firestoreList(env, userPath(uid) + '/collection', COLLECTION_MAX, fetchFn);
   const num = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
   const list = rows.map((r) => ({
-    id: r.id, ...pinView(pins, r.slug, r.size), at: r.at ? new Date(r.at).toISOString() : '',
+    id: r.id, ...pinView(pins, r.slug, r.size, r.number), at: r.at ? new Date(r.at).toISOString() : '',
     on: r.on === true, x: num(r.x, 0.5), y: num(r.y, 0.5), r: num(r.r, 0), z: num(r.z, 0)
   }));
   list.sort((a, b) => b.at.localeCompare(a.at));
@@ -247,10 +267,17 @@ export async function codeCards(env, origin, fetchFn = fetch) {
   const rows = await firestoreList(env, 'code_batches', BATCHES_SHOWN, fetchFn);
   const batches = rows.map((b) => ({
     id: b.id, ...pinView(pins, b.slug, b.size), count: b.count || 0, claimed: b.claimed || 0, free: b.free === true,
+    // a numbered run: which numbers this batch's cards carry, "1-25" or "3, 7-9"
+    ...(b.numbers ? { numbers: b.numbers } : {}),
     at: b.createdAt ? new Date(b.createdAt).toISOString() : ''
   }));
   batches.sort((a, b) => b.at.localeCompare(a.at));
-  return { pins, batches, max: BATCH_MAX };
+  // for each numbered pin and size, how many numbers have no working card yet: { "aussie:large": 25 }
+  const left = {};
+  for (const pin of pins) {
+    for (const [size, of] of Object.entries(pin.numbered)) left[pin.slug + ':' + size] = of - (await numbersTaken(env, pin.slug, size, fetchFn)).size;
+  }
+  return { pins, batches, max: BATCH_MAX, numbersLeft: left };
 }
 
 // a new print run. { made: id } or { error, status }
@@ -269,20 +296,42 @@ export async function makeBatch(env, origin, body, who, fetchFn = fetch) {
 
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
   const createdAt = new Date();
+  const of = pin.numbered[size] || 0;
   // a code that's already in use would spoil the whole lot, so on that (very rare) day we draw again
   for (let attempt = 0; attempt < 4; attempt++) {
+    // a numbered pin: the cards take the lowest numbers that have no working card yet, in order
+    let numbers = [];
+    if (of) {
+      const taken = await numbersTaken(env, pin.slug, size, fetchFn);
+      for (let n = 1; n <= of && numbers.length < count; n++) if (!taken.has(n)) numbers.push(n);
+      if (numbers.length < count) return { error: 'numbers', status: 409, left: numbers.length, of };
+    }
     const codes = new Set();
     while (codes.size < count) codes.add(pin.prefix + randomTail());
-    const writes = [...codes].map((code) => ({ create: 'codes/' + code, data: { slug: pin.slug, size, batch: id, createdAt, ...(free ? { free: true } : {}) } }));
-    writes.push({ create: 'code_batches/' + id, data: { slug: pin.slug, size, count, claimed: 0, createdAt, createdBy: who || '', ...(free ? { free: true } : {}) } });
+    const writes = [...codes].map((code, i) => ({ create: 'codes/' + code, data: { slug: pin.slug, size, batch: id, createdAt, ...(free ? { free: true } : {}), ...(of ? { number: numbers[i] } : {}) } }));
+    // one note per number: Firestore won't make it twice, so two batches made at once can't share a number
+    numbers.forEach((n, i) => writes.push({ create: numberDoc(pin.slug, size, n), data: { pin: pin.slug + ':' + size, number: n, code: [...codes][i] } }));
+    writes.push({ create: 'code_batches/' + id, data: { slug: pin.slug, size, count, claimed: 0, createdAt, createdBy: who || '', ...(free ? { free: true } : {}), ...(of ? { numbers: numberRanges(numbers) } : {}) } });
     if (await firestoreCommit(env, writes, fetchFn)) return { made: id };
   }
   throw new Error('could not draw fresh codes');
+}
+// [1, 2, 3, 7, 9, 10] -> "1-3, 7, 9-10"
+export function numberRanges(list) {
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    let j = i;
+    while (j + 1 < list.length && list[j + 1] === list[j] + 1) j++;
+    out.push(i === j ? String(list[i]) : list[i] + '-' + list[j]);
+    i = j;
+  }
+  return out.join(', ');
 }
 
 function cardView(code, card) {
   return {
     code, status: card.cancelled === true ? 'cancelled' : card.claimedBy ? 'registered' : 'open',
+    ...(card.number ? { number: card.number } : {}),
     at: card.claimedAt ? new Date(card.claimedAt).toISOString() : ''
   };
 }
@@ -294,8 +343,33 @@ export async function batchCodes(env, origin, id, fetchFn = fetch) {
   if (!b) return { error: 'no such batch', status: 404 };
   const pins = codePins(await siteProducts(env, origin));
   const rows = await firestoreQuery(env, 'codes', { batch: id }, BATCH_MAX, fetchFn);
-  const codes = rows.map((r) => cardView(r.id, r)).sort((a, b2) => a.code.localeCompare(b2.code));
-  return { batch: { id, ...pinView(pins, b.slug, b.size), count: b.count || 0, free: b.free === true, at: b.createdAt ? new Date(b.createdAt).toISOString() : '' }, codes };
+  const codes = rows.map((r) => cardView(r.id, r)).sort((a, b2) => (a.number || 0) - (b2.number || 0) || a.code.localeCompare(b2.code));
+  const run = pins.find((x) => x.slug === b.slug);
+  const of = (run && run.numbered[b.size]) || 0;
+  return { batch: { id, ...pinView(pins, b.slug, b.size), count: b.count || 0, free: b.free === true, ...(of ? { of } : {}), at: b.createdAt ? new Date(b.createdAt).toISOString() : '' }, codes };
+}
+
+// Remove a print run: every card in it that nobody has registered is deleted and stops working (a numbered card's
+// number is freed). Like shredding the unsold tickets. A card someone has registered is never touched: the pin is
+// in their collection, so those cards stay and the run stays in the list showing only them.
+// { removed: n, kept: n } or { error, status }
+export async function removeBatch(env, id, fetchFn = fetch) {
+  if (typeof id !== 'string' || !/^[0-9a-f]{20}$/.test(id)) return { error: 'id', status: 400 };
+  const b = await firestoreGet(env, 'code_batches/' + id, fetchFn);
+  if (!b) return { error: 'no such batch', status: 404 };
+  const rows = await firestoreQuery(env, 'codes', { batch: id }, BATCH_MAX, fetchFn);
+  const going = rows.filter((r) => !r.claimedBy);
+  const kept = rows.length - going.length;
+  const writes = going.map((r) => ({ remove: 'codes/' + r.id, any: true }));
+  // a cancelled card gave its number up already (another card may have it now), so only working cards free theirs
+  going.filter((r) => r.number && r.cancelled !== true).forEach((r) => writes.push({ remove: numberDoc(r.slug, r.size || 'standard', r.number), any: true }));
+  // what's left of a numbered run says which numbers it still holds
+  const keptNumbers = rows.filter((r) => r.claimedBy && r.number).map((r) => r.number).sort((x, y) => x - y);
+  writes.push(kept
+    ? { change: 'code_batches/' + id, data: { count: kept, claimed: kept, trimmedAt: new Date(), ...(b.numbers ? { numbers: numberRanges(keptNumbers) } : {}) } }
+    : { remove: 'code_batches/' + id, any: true });
+  await firestoreCommit(env, writes, fetchFn);
+  return { removed: going.length, kept };
 }
 
 // one card, by its code: { card: { code, status, at, pin, email } } or { error, status }
@@ -310,7 +384,7 @@ export async function lookUp(env, origin, typed, fetchFn = fetch) {
     const who = await firestoreGet(env, userPath(card.claimedBy), fetchFn);
     email = (who && who.email) || '';
   }
-  return { card: { ...cardView(code, card), pin: pinView(pins, card.slug, card.size), email, free: card.free === true } };
+  return { card: { ...cardView(code, card), pin: pinView(pins, card.slug, card.size, card.number), email, free: card.free === true } };
 }
 
 // cancel a card that was lost or misprinted, or put it back. a registered card can't be cancelled: the pin is
@@ -320,7 +394,15 @@ export async function setCancelled(env, origin, typed, cancelled, fetchFn = fetc
   if (found.error) return found;
   if (typeof cancelled !== 'boolean') return { error: 'cancelled must be true or false', status: 400 };
   if (found.card.status === 'registered') return { error: 'registered', status: 409 };
-  await firestoreCommit(env, [{ change: 'codes/' + found.card.code, data: { cancelled } }], fetchFn);
+  const writes = [{ change: 'codes/' + found.card.code, data: { cancelled } }];
+  // a numbered card: cancelling it frees its number for a new card, and putting it back takes the number again
+  // (which can't be done once another card has it)
+  const { pin } = found.card;
+  if (pin.number && cancelled !== (found.card.status === 'cancelled')) {
+    const note = numberDoc(pin.slug, pin.size, pin.number);
+    writes.push(cancelled ? { remove: note, any: true } : { create: note, data: { pin: pin.slug + ':' + pin.size, number: pin.number, code: found.card.code } });
+  }
+  if (!(await firestoreCommit(env, writes, fetchFn))) return { error: 'number taken', status: 409 };
   return lookUp(env, origin, typed, fetchFn);
 }
 

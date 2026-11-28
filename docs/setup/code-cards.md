@@ -17,6 +17,14 @@ Think of it like a raffle ticket stub: it proves a real pin left our hands.
 
 You can download a batch again at any time.
 
+## Numbered pins (the large pins, out of 50)
+1. Pick the pin and "large". The form says how many of its 50 numbers are left.
+2. Each card gets the next free number by itself. The batch in the list says which ("numbered 1 to 25"), and
+   the file has a **number** column ("7 of 50").
+3. Print the number on the card, and put card 7 with pin 7.
+4. You can't make more cards than there are numbers left. If a card is lost, cancel it (below): that frees its
+   number, and the next card you make for that pin takes it.
+
 ## Print the cards
 1. Give the file to whoever prints the cards, or use a design tool that fills a design in from a spreadsheet
    (Canva calls this "bulk create"; most printers call it "variable data").
@@ -30,6 +38,14 @@ You can download a batch again at any time.
 - One card with every pin sold, and only with a pin sold.
 - Tuck it in the bag or hand it over with the pin. Don't leave cards face up on the table: anyone who can see a
   code can register it.
+
+## Removing a batch
+For a batch made by mistake, or one you made to practise.
+1. On `/admin`, "code cards", find the batch and press "remove this batch".
+2. It says how many cards will stop working. Press OK.
+3. Every card in it that nobody has registered is deleted. This can't be undone, so don't remove a batch whose
+   cards are already printed and going out with pins.
+4. Cards someone has already registered always stay: the pin is in their collection.
 
 ## If a card is lost or misprinted
 1. On `/admin`, "code cards", type its code under "look up a card".

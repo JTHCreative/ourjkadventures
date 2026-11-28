@@ -2,6 +2,7 @@
    (ADMIN_EMAILS in Cloudflare). This page only shows what the server agrees to; every change goes through /api/admin,
    which checks the sign-in again each time. Anyone else sees one line: "this page is for the shop owner." */
 import { signedInUser, signInWithGoogle, signOutHere, friendlyError } from './account.js';
+import { mountGroups } from './admin-menu.js';
 import { META_PIXEL_ID } from './pixel-id.js';
 
 // "meta ads": the events manager shortcuts open straight on our pixel (its number is only in pixel-id.js)
@@ -1366,11 +1367,23 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function codesCsv(run) {
-  const lines = ['code,pin,size,link for the qr code,status,goes with'];
-  run.codes.forEach((c) => lines.push([c.code, run.batch.name, run.batch.size, REGISTER_LINK + c.code, c.status === 'open' ? 'not registered' : c.status, run.batch.free ? 'a pin on us' : 'a pin sold'].join(',')));
+  // a numbered pin's cards say which pin each one goes with: "7 of 50"
+  const lines = ['code,pin,size,link for the qr code,status,goes with,number'];
+  run.codes.forEach((c) => lines.push([c.code, run.batch.name, run.batch.size, REGISTER_LINK + c.code, c.status === 'open' ? 'not registered' : c.status, run.batch.free ? 'a pin on us' : 'a pin sold', c.number ? c.number + ' of ' + run.batch.of : ''].join(',')));
   return lines.join('\n') + '\n';
 }
 let codePinList = [];
+let codeNumbersLeft = {};
+function paintCodeNumbers() {
+  const pin = codePinList.find((p) => p.slug === $('[data-codes-pin]').value);
+  const size = $('[data-codes-size]').value;
+  const of = pin && pin.numbered ? pin.numbered[size] : 0;
+  const note = $('[data-codes-numbered]');
+  note.hidden = !of;
+  if (!of) return;
+  const left = codeNumbersLeft[pin.slug + ':' + size];
+  note.textContent = 'this one is numbered out of ' + of + '. each card gets the next free number, and ' + (left === undefined ? 'the batch says which' : left === 0 ? 'every number has a card already' : left + (left === 1 ? ' number is' : ' numbers are') + ' left') + '.';
+}
 function paintCodeSizes() {
   const pin = codePinList.find((p) => p.slug === $('[data-codes-pin]').value);
   const sizes = (pin && pin.sizes) || ['standard'];
@@ -1378,17 +1391,20 @@ function paintCodeSizes() {
   sel.textContent = '';
   sizes.forEach((sz) => { const o = el('option', null, sz); o.value = sz; sel.appendChild(o); });
   $('[data-codes-size-field]').hidden = sizes.length < 2;
+  paintCodeNumbers();
 }
 function paintCodes(data, said) {
   const state = $('[data-codes-state]');
   const box = $('[data-codes-list]');
   const pinSel = $('[data-codes-pin]');
   codePinList = data.pins || [];
+  codeNumbersLeft = data.numbersLeft || {};
   if (!pinSel.options.length) {
     codePinList.forEach((p) => { const o = el('option', null, p.name + ' (' + p.prefix.toLowerCase() + ')'); o.value = p.slug; pinSel.appendChild(o); });
     paintCodeSizes();
   }
   $('[data-codes-count]').max = data.max || 200;
+  paintCodeNumbers();
   box.textContent = '';
   const runs = data.batches || [];
   state.textContent = said || (!runs.length ? 'no batches yet.' : runs.length === 1 ? 'one batch.' : runs.length + ' batches, newest first.');
@@ -1399,7 +1415,7 @@ function paintCodes(data, said) {
     const day = requestDay(b.at);
     if (day) head.appendChild(el('span', 'caption', day));
     item.appendChild(head);
-    item.appendChild(el('p', 'body-sm', (b.count === 1 ? '1 card' : b.count + ' cards') + ', ' + (b.claimed || 0) + ' registered.'));
+    item.appendChild(el('p', 'body-sm', (b.count === 1 ? '1 card' : b.count + ' cards') + ', ' + (b.claimed || 0) + ' registered.' + (b.numbers ? ' numbered ' + b.numbers.replace(/-/g, ' to ') + '.' : '')));
     const dl = el('button', 'link-btn', 'download for printing');
     dl.type = 'button';
     dl.setAttribute('aria-label', 'download the ' + sizeWords(b) + ' batch from ' + day);
@@ -1412,6 +1428,26 @@ function paintCodes(data, said) {
       dl.disabled = false;
     });
     item.appendChild(dl);
+    // remove the batch: its unregistered cards stop working. registered ones stay in their owners' collections
+    const open = b.count - (b.claimed || 0);
+    if (open > 0) {
+      const rm = el('button', 'link-btn', 'remove this batch');
+      rm.type = 'button';
+      rm.setAttribute('aria-label', 'remove the ' + sizeWords(b) + ' batch from ' + day);
+      rm.addEventListener('click', async () => {
+        const cards = open === 1 ? '1 card that nobody has registered' : open + ' cards that nobody has registered';
+        if (!confirm('remove this batch? ' + cards + ' will stop working, and this can\'t be undone.' + (b.claimed ? (b.claimed === 1 ? ' the 1 already registered stays in its owner\'s collection.' : ' the ' + b.claimed + ' already registered stay in their owners\' collections.') : '') + (b.numbers ? ' their numbers go back to being free.' : ''))) return;
+        rm.disabled = true;
+        try {
+          const out = await api('DELETE', '/api/admin/codes', { id: b.id });
+          paintCodes(out, 'removed ' + (out.removed === 1 ? '1 card' : out.removed + ' cards') + '.' + (out.kept ? ' ' + out.kept + ' registered ' + (out.kept === 1 ? 'card stays' : 'cards stay') + '.' : ''));
+        } catch (e) {
+          rm.disabled = false;
+          state.textContent = "that didn't come off. try again in a moment.";
+        }
+      });
+      item.appendChild(rm);
+    }
     box.appendChild(item);
   });
 }
@@ -1426,7 +1462,7 @@ function paintCard(card, said) {
   const item = el('article', 'admin-request');
   const head = el('p', 'admin-request-head');
   head.appendChild(el('strong', null, card.code));
-  head.appendChild(el('span', 'caption', sizeWords({ name: card.pin.name, size: card.pin.size }) + (card.free ? ' · for a pin on us' : '')));
+  head.appendChild(el('span', 'caption', sizeWords({ name: card.pin.name, size: card.pin.size }) + (card.pin.number ? ' · no. ' + card.pin.number + ' of ' + card.pin.of : '') + (card.free ? ' · for a pin on us' : '')));
   item.appendChild(head);
   item.appendChild(el('p', 'body-sm admin-request-about', words));
   if (card.status !== 'registered') {
@@ -1439,7 +1475,7 @@ function paintCard(card, said) {
       try { paintCard((await api('POST', '/api/admin/codes/card', { code: card.code, cancelled: cancel })).card); } catch (e) {
         b.disabled = false;
         paintCard(card);
-        box.appendChild(el('p', 'body-sm', "that didn't save. try again in a moment."));
+        box.appendChild(el('p', 'body-sm', e.data && e.data.error === 'number taken' ? 'another card has its number now, so this one stays cancelled.' : "that didn't save. try again in a moment."));
       }
     });
     item.appendChild(b);
@@ -1448,6 +1484,7 @@ function paintCard(card, said) {
 }
 function wireCodes() {
   $('[data-codes-pin]').addEventListener('change', paintCodeSizes);
+  $('[data-codes-size]').addEventListener('change', paintCodeNumbers);
   $('[data-codes-form]').addEventListener('submit', async (e) => {
     e.preventDefault();
     const state = $('[data-codes-state]');
@@ -1459,7 +1496,12 @@ function wireCodes() {
     state.textContent = 'one moment.';
     try {
       paintCodes(await api('POST', '/api/admin/codes', { slug: $('[data-codes-pin]').value, size: $('[data-codes-size]').value, count, free: $('[data-codes-free]').checked }), 'made ' + (count === 1 ? '1 code' : count + ' codes') + '. the new batch is at the top: download it for printing.');
-    } catch (err) { state.textContent = "that didn't work. try again in a moment."; }
+    } catch (err) {
+      const d = err.data || {};
+      state.textContent = d.error === 'numbers'
+        ? (d.left ? 'this pin is numbered out of ' + d.of + ', and only ' + d.left + (d.left === 1 ? ' number is' : ' numbers are') + ' left. make ' + d.left + ' or fewer.' : 'every one of the ' + d.of + ' numbers already has a card. cancel a lost card to free its number.')
+        : "that didn't work. try again in a moment.";
+    }
     btn.disabled = false;
   });
   $('[data-card-form]').addEventListener('submit', async (e) => {
@@ -1938,12 +1980,20 @@ function wireSections() {
   });
   const pageOrder = [...buttons.keys()];
   putInOrder(list, readMenuOrder());
+  // the groups bar above the pages (assets/admin-menu.js): picking a group shows only its pages
+  const groups = mountGroups({
+    nav: list.closest('.admin-menu'), list, said: $('[data-menu-said]'), show: (id) => show(id, false),
+    // kept with the owner's account, so every device shows the same groups
+    load: () => api('GET', '/api/admin/menu'),
+    store: (list2) => api('POST', '/api/admin/menu', { groups: list2 })
+  });
   let start = decodeURIComponent(location.hash.slice(1));
   if (!buttons.has(start)) { try { start = localStorage.getItem(SECTION_KEY) || ''; } catch (e) { start = ''; } }
   if (!buttons.has(start)) start = list.querySelector('li').dataset.section;
   show(start, false);
+  groups.reveal(start);
   let arranging = false;
-  wireArrange(list, pageOrder, (on) => { arranging = on; });
+  wireArrange(list, pageOrder, (on) => { arranging = on; }, groups);
 }
 
 /* ---------- rearranging the menu ---------- */
@@ -1965,14 +2015,14 @@ function putInOrder(list, order) {
   items.sort((a, b) => rank(a) - rank(b)).forEach((li) => list.appendChild(li));
 }
 
-function wireArrange(list, pageOrder, setMode) {
+function wireArrange(list, pageOrder, setMode, groups) {
   const nav = list.closest('.admin-menu');
   const toggle = $('[data-menu-arrange]');
   const help = $('[data-menu-help]');
   const said = $('[data-menu-said]');
   if (!toggle) return;
   toggle.hidden = false;
-  const nameOf = (li) => li.querySelector('.admin-menu-btn').textContent;
+  const nameOf = (li) => li.querySelector('.admin-menu-btn').textContent.trim();
   const announce = (li) => {
     const all = [...list.children];
     said.textContent = nameOf(li) + ', ' + (all.indexOf(li) + 1) + ' of ' + all.length + '.';
@@ -1980,6 +2030,7 @@ function wireArrange(list, pageOrder, setMode) {
   const setOn = (on) => {
     setMode(on);
     nav.classList.toggle('is-arranging', on);
+    groups.setArranging(on);
     toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
     toggle.setAttribute('aria-label', on ? 'done rearranging' : 'rearrange the menu');
     toggle.title = on ? 'done rearranging' : 'rearrange the menu';
@@ -1992,6 +2043,11 @@ function wireArrange(list, pageOrder, setMode) {
     putInOrder(list, pageOrder);
     saveMenuOrder(list);
     said.textContent = 'back to the original order.';
+  });
+  $('[data-menu-ungroup]').addEventListener('click', () => {
+    if (!confirm('remove every group? the pages all stay, in one bar.')) return;
+    groups.forget();
+    said.textContent = 'every group removed.';
   });
 
   // keyboard: arrow keys move the focused button one place; escape (or the icon) finishes
@@ -2019,14 +2075,21 @@ function wireArrange(list, pageOrder, setMode) {
     if (!nav.classList.contains('is-arranging') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const li = e.target.closest('li');
     if (!li) return;
-    drag = { li, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
-    li.querySelector('.admin-menu-btn').setPointerCapture(e.pointerId);
+    // home: where it sat, so a page dropped on a group goes back to its place in the order
+    drag = { li, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, home: li.nextElementSibling };
+    // the whole page listens while a button is held: the groups bar is outside this list, and a button that
+    // changes places mid-drag would otherwise stop hearing about the pointer
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', drop);
+    document.addEventListener('pointercancel', drop);
   });
-  list.addEventListener('pointermove', (e) => {
+  const onMove = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
     drag.moved = true;
     drag.li.classList.add('is-dragging');
+    // over a group in the bar above: it lights up, and letting go there puts the page in it
+    if (groups.hover(e.clientX, e.clientY)) return;
     const over = [...list.children].find((li) => {
       if (li === drag.li) return false;
       const r = li.getBoundingClientRect();
@@ -2036,15 +2099,20 @@ function wireArrange(list, pageOrder, setMode) {
     const r = over.getBoundingClientRect();
     const before = e.clientX < r.left + r.width / 2;
     list.insertBefore(drag.li, before ? over : over.nextElementSibling);
-  });
+  };
   const drop = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', drop);
+    document.removeEventListener('pointercancel', drop);
     drag.li.classList.remove('is-dragging');
-    if (drag.moved) { saveMenuOrder(list); announce(drag.li); }
+    if (drag.moved) {
+      // onto a group: it joins the group and keeps its place in the order. anywhere else: the new order is kept
+      if (groups.drop(drag.li, e.clientX, e.clientY)) list.insertBefore(drag.li, drag.home && drag.home.parentNode === list ? drag.home : null);
+      else { saveMenuOrder(list); announce(drag.li); }
+    }
     drag = null;
   };
-  list.addEventListener('pointerup', drop);
-  list.addEventListener('pointercancel', drop);
 }
 
 /* ---------- start ---------- */

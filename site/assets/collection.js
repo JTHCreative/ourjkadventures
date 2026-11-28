@@ -30,7 +30,8 @@ function el(tag, cls, text) {
   if (text !== undefined) n.textContent = text;
   return n;
 }
-function pinWords(p) { return (p.size && p.size !== 'standard' ? p.size + ' ' : '') + p.name + ' pin'; }
+// "large aussie pin, no. 7 of 50": numbered pins say which one they are
+function pinWords(p) { return (p.size && p.size !== 'standard' ? p.size + ' ' : '') + p.name + ' pin' + (p.number ? ', no. ' + p.number + ' of ' + p.of : ''); }
 function picture(p) {
   const img = el('img');
   img.src = 'assets/img/pins/' + p.slug + '.webp';

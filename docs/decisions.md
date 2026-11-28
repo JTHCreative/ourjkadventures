@@ -1160,3 +1160,47 @@ builds by moving and turning pins, with the Collector's Path as part of the same
   exists and the visitor is signed in, so ordinary visits don't load the sign-in code. Pins only, and no price
   goes to search engines while it's on.
 - **Stock for a pin on us stays manual (owner, 2026-11-28).**
+
+## Large pins are numbered out of 50 (2026-11-28)
+The owner asked for the code cards of the large pins to also say which pin out of 50 each one is. Standard pins
+aren't numbered.
+- **The number lives on the card's record, not in the code.** Codes stay 8 characters, so nothing changes for
+  typing or for cards already printed, and a number can't be guessed from a code or the other way round.
+- **Numbers are handed out in order, by themselves.** A batch takes the lowest numbers that have no working card.
+  No box to type a starting number into, so there's nothing to get wrong; the batch says which numbers it got.
+- **One working card per number.** A small note per number that Firestore refuses to make twice. A lost card is
+  cancelled, which frees its number, and the next card made picks it up.
+- **Which sizes are numbered, and out of how many, is in `products.json`** (`"numbered": { "large": 50 }`), so a
+  new numbered pin needs no code change.
+- **Cards for pins on us are numbered too** when the pin is: every large pin has a number, however it was given.
+
+## A batch of code cards can be removed (2026-11-28)
+The owner asked for a way to delete a set of codes: a batch made by mistake, or for practice, stayed in the list
+for good. "remove this batch" deletes every card in it that nobody has registered, so those codes stop working and
+their numbers (on numbered pins) are free again. A registered card is never deleted, whatever is pressed: the pin
+is in someone's collection and their step is counted, and taking that back would break a promise. So a batch with
+registered cards shrinks to just those. Really deleted, not hidden: a removed code typed in later is simply "we
+couldn't find that code". There's no undo, so the button asks first and says how many cards will stop working.
+
+## Groups for the admin menu (2026-11-28)
+The admin menu had grown to thirteen pages in one bar. The owner asked to sort them into groups they make
+themselves, each with a name and an icon from a set of 20, by dragging pages in, with the groups bar above the
+pages bar.
+- **A groups bar above the pages bar.** "all" first, then the owner's groups. Picking one shows only its pages;
+  the bar isn't there at all until a group exists. Like folders on a phone's home screen.
+- **Made and changed in rearrange mode** (the arrows icon that was already there): "+ new group", tap a group to
+  rename it or change its icon, "remove this group". One place to learn, and nothing changes by accident in
+  everyday use.
+- **Drag a page onto a group, or use the drop-down.** Dragging with a finger is fiddly and a keyboard can't drag,
+  so picking a page also offers "put it in: ...". Dropping a page on "all" takes it out of its group.
+- **A page is in one group at most**, and ungrouped pages still show under "all". Up to 8 groups.
+- **Icons are Lucide's** (ISC licence), 20 of them copied into `site/assets/admin-menu.js` as plain drawings.
+  Nothing is loaded from Lucide when the page runs, so it's no new dependency to keep up with.
+- **Kept with the owner's account** (`admin_menus/<uid>` in Firestore, `/api/admin/menu`), at the owner's ask, so a
+  phone and a laptop show the same groups. Each owner email has its own. A copy in the browser
+  (`jka_admin_menu_groups`) draws the bar at once while the server answers, and the account's copy wins when it
+  arrives. Which group is open, and the order of the pages, are still per browser.
+- Whatever is read back, from the browser or the server, is checked before use (`cleanGroups`, and `tidyGroups`
+  on the server before it's saved): names are only ever shown as
+  text, and an icon is only ever one of ours.
+
