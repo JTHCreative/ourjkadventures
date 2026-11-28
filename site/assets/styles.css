@@ -1324,7 +1324,30 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .admin-menu-arrange:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .admin-menu-arrange[aria-pressed="true"] { color: var(--surface); background: var(--ink); border-color: var(--ink); }
 .admin-menu-help { margin: var(--space-3) 0 0; }
-.admin-menu-help .link-btn { font-size: 18px; }
+.admin-menu-help .link-btn { font-size: 18px; margin-right: var(--space-4); }
+/* the groups bar above the pages (assets/admin-menu.js): picking a group shows only its pages */
+.admin-groups { margin-bottom: var(--space-3); padding-bottom: var(--space-3); border-bottom: 1.5px solid var(--line); }
+.admin-groups[hidden], .admin-group-edit[hidden], .admin-group-move[hidden], .admin-menu-list li[hidden] { display: none; }
+.admin-group-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.admin-group-btn { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-1) var(--space-4); font-family: inherit; font-size: 18px; line-height: 24px; font-weight: 500; color: var(--ink); border: 1.5px solid transparent; border-radius: var(--radius-sm); background: var(--surface-sunken); cursor: pointer; }
+.admin-group-btn:hover { border-color: var(--line-strong); }
+.admin-group-btn:focus-visible, .admin-group-icon-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.admin-group-btn.is-current { background: var(--honey-100); border-color: var(--honey-600); }
+.admin-group-add { background: none; border: 1.5px dashed var(--line-strong); color: var(--ink-soft); font-weight: 400; }
+.admin-group-list li.is-target .admin-group-btn { border-color: var(--accent); background: var(--balloon-100); }
+.admin-group-icon { display: inline-flex; flex: none; }
+.admin-group-icon svg { display: block; }
+.admin-menu-btn .admin-group-icon { margin-right: var(--space-2); color: var(--ink-muted); }
+.admin-group-edit { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-4); border: 1.5px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); }
+.admin-group-edit .field { max-width: 320px; }
+.admin-group-icons { margin: 0; padding: 0; border: 0; }
+.admin-group-icons legend { padding: 0; font-size: 16px; line-height: 22px; font-weight: 500; margin-bottom: var(--space-1); }
+.admin-group-icon-grid { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.admin-group-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--radius-sm); cursor: pointer; }
+.admin-group-icon-btn:hover { border-color: var(--ink); }
+.admin-group-icon-btn.is-current { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.admin-group-move { margin: var(--space-3) 0 0; font-size: 18px; line-height: 26px; }
+.admin-group-move select { min-height: 44px; padding: var(--space-1) var(--space-3); font-family: var(--font-serif); font-size: 18px; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--radius-sm); }
 /* rearrange mode: the buttons become tiles to pick up. touch-action none, so a finger drags instead of scrolling */
 .admin-menu.is-arranging .admin-menu-btn { cursor: grab; border-style: dashed; touch-action: none; user-select: none; }
 .admin-menu.is-arranging .admin-menu-btn.is-current { background: var(--surface); color: var(--ink); border-color: var(--ink); }

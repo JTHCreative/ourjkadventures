@@ -2,6 +2,7 @@
    (ADMIN_EMAILS in Cloudflare). This page only shows what the server agrees to; every change goes through /api/admin,
    which checks the sign-in again each time. Anyone else sees one line: "this page is for the shop owner." */
 import { signedInUser, signInWithGoogle, signOutHere, friendlyError } from './account.js';
+import { mountGroups } from './admin-menu.js';
 import { META_PIXEL_ID } from './pixel-id.js';
 
 // "meta ads": the events manager shortcuts open straight on our pixel (its number is only in pixel-id.js)
@@ -1979,12 +1980,15 @@ function wireSections() {
   });
   const pageOrder = [...buttons.keys()];
   putInOrder(list, readMenuOrder());
+  // the groups bar above the pages (assets/admin-menu.js): picking a group shows only its pages
+  const groups = mountGroups({ nav: list.closest('.admin-menu'), list, said: $('[data-menu-said]'), show: (id) => show(id, false) });
   let start = decodeURIComponent(location.hash.slice(1));
   if (!buttons.has(start)) { try { start = localStorage.getItem(SECTION_KEY) || ''; } catch (e) { start = ''; } }
   if (!buttons.has(start)) start = list.querySelector('li').dataset.section;
   show(start, false);
+  groups.reveal(start);
   let arranging = false;
-  wireArrange(list, pageOrder, (on) => { arranging = on; });
+  wireArrange(list, pageOrder, (on) => { arranging = on; }, groups);
 }
 
 /* ---------- rearranging the menu ---------- */
@@ -2006,14 +2010,14 @@ function putInOrder(list, order) {
   items.sort((a, b) => rank(a) - rank(b)).forEach((li) => list.appendChild(li));
 }
 
-function wireArrange(list, pageOrder, setMode) {
+function wireArrange(list, pageOrder, setMode, groups) {
   const nav = list.closest('.admin-menu');
   const toggle = $('[data-menu-arrange]');
   const help = $('[data-menu-help]');
   const said = $('[data-menu-said]');
   if (!toggle) return;
   toggle.hidden = false;
-  const nameOf = (li) => li.querySelector('.admin-menu-btn').textContent;
+  const nameOf = (li) => li.querySelector('.admin-menu-btn').textContent.trim();
   const announce = (li) => {
     const all = [...list.children];
     said.textContent = nameOf(li) + ', ' + (all.indexOf(li) + 1) + ' of ' + all.length + '.';
@@ -2021,6 +2025,7 @@ function wireArrange(list, pageOrder, setMode) {
   const setOn = (on) => {
     setMode(on);
     nav.classList.toggle('is-arranging', on);
+    groups.setArranging(on);
     toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
     toggle.setAttribute('aria-label', on ? 'done rearranging' : 'rearrange the menu');
     toggle.title = on ? 'done rearranging' : 'rearrange the menu';
@@ -2033,6 +2038,11 @@ function wireArrange(list, pageOrder, setMode) {
     putInOrder(list, pageOrder);
     saveMenuOrder(list);
     said.textContent = 'back to the original order.';
+  });
+  $('[data-menu-ungroup]').addEventListener('click', () => {
+    if (!confirm('remove every group? the pages all stay, in one bar.')) return;
+    groups.forget();
+    said.textContent = 'every group removed.';
   });
 
   // keyboard: arrow keys move the focused button one place; escape (or the icon) finishes
@@ -2060,14 +2070,21 @@ function wireArrange(list, pageOrder, setMode) {
     if (!nav.classList.contains('is-arranging') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const li = e.target.closest('li');
     if (!li) return;
-    drag = { li, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
-    li.querySelector('.admin-menu-btn').setPointerCapture(e.pointerId);
+    // home: where it sat, so a page dropped on a group goes back to its place in the order
+    drag = { li, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, home: li.nextElementSibling };
+    // the whole page listens while a button is held: the groups bar is outside this list, and a button that
+    // changes places mid-drag would otherwise stop hearing about the pointer
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', drop);
+    document.addEventListener('pointercancel', drop);
   });
-  list.addEventListener('pointermove', (e) => {
+  const onMove = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
     drag.moved = true;
     drag.li.classList.add('is-dragging');
+    // over a group in the bar above: it lights up, and letting go there puts the page in it
+    if (groups.hover(e.clientX, e.clientY)) return;
     const over = [...list.children].find((li) => {
       if (li === drag.li) return false;
       const r = li.getBoundingClientRect();
@@ -2077,15 +2094,20 @@ function wireArrange(list, pageOrder, setMode) {
     const r = over.getBoundingClientRect();
     const before = e.clientX < r.left + r.width / 2;
     list.insertBefore(drag.li, before ? over : over.nextElementSibling);
-  });
+  };
   const drop = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', drop);
+    document.removeEventListener('pointercancel', drop);
     drag.li.classList.remove('is-dragging');
-    if (drag.moved) { saveMenuOrder(list); announce(drag.li); }
+    if (drag.moved) {
+      // onto a group: it joins the group and keeps its place in the order. anywhere else: the new order is kept
+      if (groups.drop(drag.li, e.clientX, e.clientY)) list.insertBefore(drag.li, drag.home && drag.home.parentNode === list ? drag.home : null);
+      else { saveMenuOrder(list); announce(drag.li); }
+    }
     drag = null;
   };
-  list.addEventListener('pointerup', drop);
-  list.addEventListener('pointercancel', drop);
 }
 
 /* ---------- start ---------- */

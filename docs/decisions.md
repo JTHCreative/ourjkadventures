@@ -1182,3 +1182,23 @@ is in someone's collection and their step is counted, and taking that back would
 registered cards shrinks to just those. Really deleted, not hidden: a removed code typed in later is simply "we
 couldn't find that code". There's no undo, so the button asks first and says how many cards will stop working.
 
+## Groups for the admin menu (2026-11-28)
+The admin menu had grown to thirteen pages in one bar. The owner asked to sort them into groups they make
+themselves, each with a name and an icon from a set of 20, by dragging pages in, with the groups bar above the
+pages bar.
+- **A groups bar above the pages bar.** "all" first, then the owner's groups. Picking one shows only its pages;
+  the bar isn't there at all until a group exists. Like folders on a phone's home screen.
+- **Made and changed in rearrange mode** (the arrows icon that was already there): "+ new group", tap a group to
+  rename it or change its icon, "remove this group". One place to learn, and nothing changes by accident in
+  everyday use.
+- **Drag a page onto a group, or use the drop-down.** Dragging with a finger is fiddly and a keyboard can't drag,
+  so picking a page also offers "put it in: ...". Dropping a page on "all" takes it out of its group.
+- **A page is in one group at most**, and ungrouped pages still show under "all". Up to 8 groups.
+- **Icons are Lucide's** (ISC licence), 20 of them copied into `site/assets/admin-menu.js` as plain drawings.
+  Nothing is loaded from Lucide when the page runs, so it's no new dependency to keep up with.
+- **Kept in that browser** (`jka_admin_menu_groups`), like the menu's order. Nothing about it is the shop's
+  business, so nothing goes to the server. The cost: a phone and a laptop each keep their own groups. Saving
+  them to the owner's account is the next step if that grates.
+- Whatever is read back from the browser is checked before use (`cleanGroups`): names are only ever shown as
+  text, and an icon is only ever one of ours.
+
