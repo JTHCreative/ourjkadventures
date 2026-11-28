@@ -506,11 +506,15 @@ async function registerPage() {
 // "my collection": the collector's path, the pin board (assets/collection.js) and a box to register another pin
 const PATH_END = 10;
 const PATH_MARKS = [3, 6, 10];
-function paintPath(charges, rewards) {
-  const n = Math.max(0, Math.min(PATH_END, charges || 0));
-  $('[data-path-line]').textContent = !n ? 'register your first pin and you\'re on your way.'
+// the ten lights: one lit per pin so far, with the steps that bring something (3, 6, 10) outlined. used on my
+// collection and on the account page. the words beside it say the same thing for anyone who can't see it
+function pathWords(n) {
+  return !n ? 'register your first pin and you\'re on your way.'
     : n >= PATH_END ? 'all ' + PATH_END + ' pins. you made it the whole way!'
       : n === 1 ? '1 pin so far, on the way to ' + PATH_END + '.' : n + ' pins so far, on the way to ' + PATH_END + '.';
+}
+function paintTrack(charges) {
+  const n = Math.max(0, Math.min(PATH_END, charges || 0));
   const track = $('[data-path-track]');
   track.textContent = '';
   for (let i = 1; i <= PATH_END; i++) {
@@ -519,6 +523,11 @@ function paintPath(charges, rewards) {
     if (PATH_MARKS.indexOf(i) >= 0) li.classList.add('is-mark');
     track.appendChild(li);
   }
+  return n;
+}
+function paintPath(charges, rewards) {
+  const n = paintTrack(charges);
+  $('[data-path-line]').textContent = pathWords(n);
   // what's theirs right now, and what has already been sent
   const r = rewards || {};
   const notes = {
@@ -638,8 +647,8 @@ async function accountPage() {
     // only the owner sees the way in. the admin page checks again on the server, every time
     const adminLink = $('[data-admin-link]');
     if (adminLink && me.admin === true) adminLink.hidden = false;
-    const n = me.pins || 0;
-    $('[data-pin-count]').textContent = !n ? 'no pins registered yet.' : n === 1 ? '1 pin registered.' : n + ' pins registered.';
+    // the same ten lights as my collection, lit from their count on the path
+    $('[data-pin-count]').textContent = pathWords(paintTrack(me.charges));
   } catch (e) {
     couldNotOpen(notice);
   }
