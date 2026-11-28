@@ -17,6 +17,12 @@ Think of it like a raffle ticket stub: it proves a real pin left our hands.
 
 You can download a batch again at any time.
 
+## Seeing which cards are registered
+1. On `/admin`, "code cards", press "see the cards" on a batch.
+2. A table opens with every card in it: its code, pin, size and whether it's been registered, then when and by
+   which email. Registered cards are tinted.
+3. Leave it open and it keeps itself up to date: a card registered just now shows within a few seconds.
+
 ## Numbered pins (the large pins, out of 50)
 1. Pick the pin and "large". The form says how many of its 50 numbers are left.
 2. Each card gets the next free number by itself. The batch in the list says which ("numbered 1 to 25"), and
@@ -81,7 +87,7 @@ Open `/admin`, "collectors", to see who has reached what.
    "collector's path pin: corgi pin", with no price.
 2. Pack that pin with the order.
 3. **Take one off that pin's count in Square.** Square can't do it for a line like this one.
-4. **Send it with a card from a "pins on us" batch.** In "code cards", tick "these go with pins on us" before
-   pressing "make the codes". Those cards add the pin to their collection without adding a step.
+4. Pack its code card with it, like any pin. They're already at ten, so registering it adds the pin to their
+   collection and the count stays where it is.
 5. Each collector gets one pin on us. Their count stays at 10 for now.
 
