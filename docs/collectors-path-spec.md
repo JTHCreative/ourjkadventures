@@ -65,6 +65,11 @@ large aussie and large pomeranian, 50 each). Standard pins aren't numbered.
   the pin's number (large pins), the day it was registered and the account's email. While it's open the page asks
   for the batch's tally every 8 seconds (`/api/admin/codes/batch?id=&count=1`, one small read) and reads the
   whole table again only when the tally has changed.
+- Un-register a card (`POST /api/admin/codes/card { code, unregister: true }`; a button on each registered row of
+  the table, and on a looked-up card): the pin comes out of that account's collection, the lock is removed and the
+  card is open again for anyone who has it. The account's count is worked out afresh from the pins it still has
+  (`charges` = counting pins, up to 10; `lifetimeCharges` = counting pins). A first look or little extra already
+  given stays given; a pin on us that was waiting stops waiting if they drop below 10. Nothing is sent to them.
 - Remove a batch (`DELETE /api/admin/codes`): every card in it that nobody has registered is deleted and stops
   working, and a numbered card's number is freed. Registered cards are never touched: they stay, and the batch
   stays in the list showing only them. A batch with nothing registered disappears. It can't be undone.

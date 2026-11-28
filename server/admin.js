@@ -49,7 +49,8 @@
 //   DELETE /api/admin/codes { id }  remove a print run: its unregistered cards stop working, registered ones stay
 //   GET  /api/admin/codes/batch?id=  one print run's codes, for the spreadsheet and the table on /admin (who registered
 //                                    each, and when). with &count=1, only how many are registered: the open table's quick check
-//   POST /api/admin/codes/card { code }  look a card up; with cancelled: true | false, cancel it or put it back
+//   POST /api/admin/codes/card { code }  look a card up; with cancelled: true | false, cancel it or put it back; with
+//                                    unregister: true, take it back out of the collection of whoever registered it
 //   GET  /api/admin/instagram  does the key in cloudflare open @ourjkadventures, and how many reels (never the key)
 //
 // Cloudflare setting (Settings > Variables and secrets):
@@ -70,7 +71,7 @@ import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHi
 import { emailConfigured } from './email.js';
 import { listRequests, removeRequest } from './pin-requests.js';
 import { readMenu, saveMenu } from './admin-menu.js';
-import { codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, collectors } from './codes.js';
+import { codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, unregister, collectors } from './codes.js';
 import { heardReport, PERIODS } from './heard-report.js';
 
 // a pre-order date the owner picked: a real day, from today up to two years out. { date } or { error }
@@ -375,8 +376,8 @@ export async function admin(request, env, fetchFn = fetch) {
     if (route === 'codes/card') {
       if (request.method !== 'POST') return json({ error: 'method' }, 405);
       const body = await readJson(request);
-      const out = 'cancelled' in body
-        ? await setCancelled(env, url.origin, body.code, body.cancelled, fetchFn)
+      const out = body.unregister === true ? await unregister(env, url.origin, body.code, fetchFn)
+        : 'cancelled' in body ? await setCancelled(env, url.origin, body.code, body.cancelled, fetchFn)
         : await lookUp(env, url.origin, body.code, fetchFn);
       return out.error ? json({ error: out.error }, out.status) : json(out);
     }

@@ -21,7 +21,7 @@
 //        where they've put their pins. x and y are the pin's middle, as a share of the board's width and height
 //        (0 to 1), so the board looks the same on a phone and a desk. r is the turn in degrees, z which pin is on
 //        top. Only pins already in their collection can be moved: the board never adds or removes a pin.
-//   (owner, through server/admin.js) codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, collectors
+//   (owner, through server/admin.js) codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, unregister, collectors
 //
 // Firestore, server only (firestore.rules blocks browsers):
 //   codes/{CODE}                     { slug, size, batch, createdAt, claimedBy?, claimedAt?, cancelled?, free?, number? }
@@ -194,7 +194,7 @@ async function register(env, uid, code, pins, fetchFn) {
   const writes = [
     { create: 'code_claims/' + code, data: { uid, at } },
     { change: 'codes/' + code, data: { claimedBy: uid, claimedAt: at } },
-    { create: userPath(uid) + '/collection/' + code, data: { slug: card.slug, size: card.size || 'standard', at, ...(card.number ? { number: card.number } : {}) } }
+    { create: userPath(uid) + '/collection/' + code, data: { slug: card.slug, size: card.size || 'standard', at, ...(card.number ? { number: card.number } : {}), ...(card.free === true ? { free: true } : {}) } }
   ];
   // the card that goes with a pin on us: the pin joins the collection, but a free pin never earns a step.
   // the path stops at ten: a pin registered after that still joins the collection and the lifetime count
@@ -398,6 +398,38 @@ export async function lookUp(env, origin, typed, fetchFn = fetch) {
     email = (who && who.email) || '';
   }
   return { card: { ...cardView(code, card), pin: pinView(pins, card.slug, card.size, card.number), email, free: card.free === true } };
+}
+
+// Un-register a card: the owner's undo for a card registered by mistake, or by the wrong person. The pin comes out
+// of that account's collection, the card is free to be registered again, and the account's count is worked out
+// afresh from the pins it still has (while the path stops at ten and never starts again, the count is simply how
+// many counting pins someone has, up to ten: like recounting the stamps on a card after peeling one off).
+// A first look and a little extra already given stay given, and a pin on us already sent stays sent.
+// { card } or { error, status }
+export async function unregister(env, origin, typed, fetchFn = fetch) {
+  const found = await lookUp(env, origin, typed, fetchFn);
+  if (found.error) return found;
+  if (found.card.status !== 'registered') return { error: 'not registered', status: 409 };
+  const code = found.card.code;
+  const card = await firestoreGet(env, 'codes/' + code, fetchFn);
+  const uid = card.claimedBy;
+  // all of it or none of it: the pin out of the collection, the lock off, the card back to open
+  const writes = [
+    { remove: userPath(uid) + '/collection/' + code, any: true },
+    { remove: 'code_claims/' + code, any: true },
+    { change: 'codes/' + code, data: { claimedBy: null, claimedAt: null, unregisteredAt: new Date() } }
+  ];
+  if (card.batch && (await firestoreGet(env, 'code_batches/' + card.batch, fetchFn))) writes.push({ add: 'code_batches/' + card.batch, field: 'claimed', by: -1, data: { lastClaimAt: new Date() } });
+  if (!(await firestoreCommit(env, writes, fetchFn))) return { error: 'unavailable', status: 503 };
+  // the account's count, from the pins it still has. an account that has since been deleted has nothing to recount
+  try {
+    if (await firestoreGet(env, userPath(uid), fetchFn)) {
+      const left = (await firestoreList(env, userPath(uid) + '/collection', COLLECTION_MAX, fetchFn)).filter((r) => r.free !== true).length;
+      await firestoreUpdate(env, userPath(uid), { charges: Math.min(PATH.pin, left), lifetimeCharges: left }, fetchFn);
+      await settleRewards(env, uid, fetchFn);
+    }
+  } catch (e) { console.log('count not redone after un-registering', e.message); }
+  return lookUp(env, origin, typed, fetchFn);
 }
 
 // cancel a card that was lost or misprinted, or put it back. a registered card can't be cancelled: the pin is

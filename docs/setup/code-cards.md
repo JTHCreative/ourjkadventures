@@ -45,6 +45,14 @@ You can download a batch again at any time.
 - Tuck it in the bag or hand it over with the pin. Don't leave cards face up on the table: anyone who can see a
   code can register it.
 
+## Un-registering a card
+For a card registered by mistake, by the wrong person, or while you were testing.
+1. On `/admin`, "code cards", press "see the cards" on its batch (or type the code under "look up a card").
+2. Press "un-register" on that card's row. It asks first, and names the account.
+3. The pin comes out of that person's collection and their count on the collector's path is counted again. The
+   card says "not registered" and can be registered again by whoever has it.
+4. Nothing is sent to them. If it was really their pin, let them know yourself.
+
 ## Removing a batch
 For a batch made by mistake, or one you made to practise.
 1. On `/admin`, "code cards", find the batch and press "remove this batch".
