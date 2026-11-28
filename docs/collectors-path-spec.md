@@ -84,7 +84,8 @@ than 20 in a day) is flagged for the owner to review. It isn't blocked automatic
 ## My collection (`/collection`, built 2026-11-28)
 An account page (noindex, no Meta Pixel), linked from `/account` and from the "it's yours" card on `/register`.
 - **The Collector's Path** at the top: how many pins so far on the way to 10, a ten-step track, and what 3, 6
-  and 10 bring. It moved here from the account page, which now shows the count and a link.
+  and 10 bring. It moved here from the account page, which shows the same ten lights, the words beside them and a
+  "see my collection" button.
 - **The pin board** (`site/assets/collection.js`): every registered pin. A new pin waits in a tray under the
   board; a tap puts it up. On the board a pin can be dragged, turned with its round handle, turned in steps
   with buttons, brought to the front, or taken back down to the tray. Keyboard: arrow keys move (shift for

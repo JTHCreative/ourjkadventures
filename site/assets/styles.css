@@ -1245,12 +1245,14 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .collection[hidden] { display: none; }
 .collection > .card { display: flex; flex-direction: column; gap: var(--space-3); text-align: left; }
 .collection > .card > p { margin: 0; }
-.collection > p a, .account-rows a { color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; font-size: 18px; }
+.collection > p a, .account-rows a:not(.jka-btn) { color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; font-size: 18px; }
 .path-track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, 1fr); gap: var(--space-1); }
 .path-track li { height: 12px; border-radius: var(--radius-pill); background: var(--surface-sunken); border: 1.5px solid var(--line); }
 .path-track li.is-done { background: var(--honey); border-color: var(--honey-600); }
 .path-track li.is-mark { border-color: var(--line-strong); }
 .path-track li.is-done.is-mark { border-color: var(--honey-800); }
+.account-rows .path-track { margin: var(--space-2) 0; }
+.account-rows .path-go { align-self: flex-start; margin-top: var(--space-1); text-decoration: none; }
 .path-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .path-steps li { display: grid; grid-template-columns: 5.5em 1fr; gap: var(--space-3); font-size: 18px; line-height: 26px; color: var(--ink-soft); }
 .path-steps strong { font-weight: 600; color: var(--ink); }
