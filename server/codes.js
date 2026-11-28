@@ -290,7 +290,9 @@ export async function makeBatch(env, origin, body, who, fetchFn = fetch) {
   const count = body.count;
   if (!Number.isInteger(count) || count < 1 || count > BATCH_MAX) return { error: 'count', status: 400 };
 
-  // cards for pins on us (the reward at ten): they add the pin to a collection without adding a step
+  // cards that join a collection without adding a step. /admin no longer offers this (2026-11-28): while the path
+  // stops at ten, an ordinary card registered by someone at ten adds no step anyway. kept so cards already made this
+  // way still behave, and for the day a second time round means a free pin's card must not count
   if (body.free !== undefined && typeof body.free !== 'boolean') return { error: 'free', status: 400 };
   const free = body.free === true;
 

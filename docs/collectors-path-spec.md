@@ -185,8 +185,11 @@ opened (`rewardChanges`, `settleRewards` in `server/codes.js`), so they can't dr
 5. Once the payment goes through: `freePinUsed` goes true, `users/<uid>/redemptions/<square order id>` is
    made, and the count stays at 10. One pin on us per collector, for now.
 6. The line's note asks the owner to take one off that pin's count in Square (Square can't count a typed
-   line), and to send it with a card from a "pins on us" batch: those cards (`free: true` on the code and
-   its batch) add the pin to the collection without adding a step, so a free pin never earns a charge.
+   line) and to pack its code card as usual. An ordinary card is right: the collector is at 10, where no card
+   adds a step, so the pin joins the collection and a free pin still earns nothing. (`/admin` used to offer a
+   "pins on us" batch whose cards never count, `free: true`. The tick box was removed 2026-11-28 as it changed
+   nothing while the count stops at 10; the server still honours such cards. If a second time round is added,
+   a free pin's card would count toward it unless this comes back.)
 
 ## Open questions for the owner
 - **What happens after ten?** For now the count stops at 10 and the pin on us is used once. When the owner

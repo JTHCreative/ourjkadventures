@@ -1218,3 +1218,11 @@ showing whether each code has been registered as it happens.
   that's worth more than shaving a few seconds off.
 - The download stays: it's still what goes to the card printer.
 
+## No separate cards for pins on us (2026-11-28)
+The owner asked whether the "these go with pins on us" tick box on a batch was needed. It isn't, for now. It made
+cards that join a collection without adding a step, so that a free pin never earns one. But a pin on us only goes
+to someone already at 10, and the count stops at 10, so an ordinary card does the same thing by itself. The tick
+box is gone from `/admin`; one kind of card, nothing to remember when packing. The server still understands a card
+marked this way. **If the path ever starts again after ten, come back to this:** an ordinary card packed with a
+free pin would then count toward the next round, which `pricing-and-loyalty.md` says it shouldn't.
+

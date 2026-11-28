@@ -87,7 +87,7 @@ Open `/admin`, "collectors", to see who has reached what.
    "collector's path pin: corgi pin", with no price.
 2. Pack that pin with the order.
 3. **Take one off that pin's count in Square.** Square can't do it for a line like this one.
-4. **Send it with a card from a "pins on us" batch.** In "code cards", tick "these go with pins on us" before
-   pressing "make the codes". Those cards add the pin to their collection without adding a step.
+4. Pack its code card with it, like any pin. They're already at ten, so registering it adds the pin to their
+   collection and the count stays where it is.
 5. Each collector gets one pin on us. Their count stays at 10 for now.
 

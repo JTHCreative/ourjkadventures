@@ -1576,7 +1576,7 @@ function wireCodes() {
     btn.disabled = true;
     state.textContent = 'one moment.';
     try {
-      paintCodes(await api('POST', '/api/admin/codes', { slug: $('[data-codes-pin]').value, size: $('[data-codes-size]').value, count, free: $('[data-codes-free]').checked }), 'made ' + (count === 1 ? '1 code' : count + ' codes') + '. the new batch is at the top: download it for printing.');
+      paintCodes(await api('POST', '/api/admin/codes', { slug: $('[data-codes-pin]').value, size: $('[data-codes-size]').value, count }), 'made ' + (count === 1 ? '1 code' : count + ' codes') + '. the new batch is at the top: download it for printing.');
     } catch (err) {
       const d = err.data || {};
       state.textContent = d.error === 'numbers'

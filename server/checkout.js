@@ -249,7 +249,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (freePin) {
     lines.push({
       uid: FREE_PIN_UID, name: "collector's path pin: " + freePin.words, quantity: '1', base_price_money: { amount: 0, currency },
-      note: 'a pin on us for ten pins registered. take one ' + freePin.words + ' off the count in square, and send it with a card from a "pins on us" batch.'
+      note: 'a pin on us for ten pins registered. take one ' + freePin.words + ' off the count in square, and pack its code card with it as usual.'
     });
   }
 

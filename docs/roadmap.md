@@ -99,7 +99,7 @@ Stage 3, rewards:
 - [x] Rewards at 3, 6 and 10, each once (2026-11-28, `rewardChanges` in `server/codes.js`)
 - [x] "collectors" on `/admin`: who has a first look, who is owed their extra, who has a pin on us waiting
 - [x] The 6 extra flagged on that buyer's next order in "orders to ship"; marking it shipped ticks it off
-- [x] A pin on us at 10, picked on `/checkout`, only with a paid order, once. Its card comes from a "pins on us" batch and adds to the collection but not the count
+- [x] A pin on us at 10, picked on `/checkout`, only with a paid order, once. Its ordinary code card adds to the collection; at ten no card adds to the count
 - [x] Collectors first (2026-11-28): a switch per pin on `/admin`; only collectors with a first look can buy it, everyone else sees it with "with our collectors first."
 - [x] Stock for a pin on us is taken off by hand in Square (owner's call, 2026-11-28; the order line says so)
 - [ ] After ten: the count stops at 10 and the pin on us is used once, until the owner decides how a second time round works
