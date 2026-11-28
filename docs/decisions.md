@@ -1174,3 +1174,11 @@ aren't numbered.
   new numbered pin needs no code change.
 - **Cards for pins on us are numbered too** when the pin is: every large pin has a number, however it was given.
 
+## A batch of code cards can be removed (2026-11-28)
+The owner asked for a way to delete a set of codes: a batch made by mistake, or for practice, stayed in the list
+for good. "remove this batch" deletes every card in it that nobody has registered, so those codes stop working and
+their numbers (on numbered pins) are free again. A registered card is never deleted, whatever is pressed: the pin
+is in someone's collection and their step is counted, and taking that back would break a promise. So a batch with
+registered cards shrinks to just those. Really deleted, not hidden: a removed code typed in later is simply "we
+couldn't find that code". There's no undo, so the button asks first and says how many cards will stop working.
+

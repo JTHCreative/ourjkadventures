@@ -1427,6 +1427,26 @@ function paintCodes(data, said) {
       dl.disabled = false;
     });
     item.appendChild(dl);
+    // remove the batch: its unregistered cards stop working. registered ones stay in their owners' collections
+    const open = b.count - (b.claimed || 0);
+    if (open > 0) {
+      const rm = el('button', 'link-btn', 'remove this batch');
+      rm.type = 'button';
+      rm.setAttribute('aria-label', 'remove the ' + sizeWords(b) + ' batch from ' + day);
+      rm.addEventListener('click', async () => {
+        const cards = open === 1 ? '1 card that nobody has registered' : open + ' cards that nobody has registered';
+        if (!confirm('remove this batch? ' + cards + ' will stop working, and this can\'t be undone.' + (b.claimed ? (b.claimed === 1 ? ' the 1 already registered stays in its owner\'s collection.' : ' the ' + b.claimed + ' already registered stay in their owners\' collections.') : '') + (b.numbers ? ' their numbers go back to being free.' : ''))) return;
+        rm.disabled = true;
+        try {
+          const out = await api('DELETE', '/api/admin/codes', { id: b.id });
+          paintCodes(out, 'removed ' + (out.removed === 1 ? '1 card' : out.removed + ' cards') + '.' + (out.kept ? ' ' + out.kept + ' registered ' + (out.kept === 1 ? 'card stays' : 'cards stay') + '.' : ''));
+        } catch (e) {
+          rm.disabled = false;
+          state.textContent = "that didn't come off. try again in a moment.";
+        }
+      });
+      item.appendChild(rm);
+    }
     box.appendChild(item);
   });
 }

@@ -320,3 +320,39 @@ test('large pins are numbered out of 50: each card carries its number, and no tw
   assert.equal(std.list.batches[0].numbers, undefined);
   assert.equal((await s.register(std.codes[0], { sub: 'juniper' })).pin.number, undefined);
 });
+
+test('removing a batch: unregistered cards stop working, registered ones stay, and numbers are freed', async () => {
+  const s = setup();
+  const gone = async (id, token) => { const r = token ? await s.call('DELETE', '/api/admin/codes', { token, body: { id } }) : await s.asOwner('DELETE', '/api/admin/codes', { id }); return { http: r.status, ...(await r.json()) }; };
+  // nobody has registered any: the whole batch goes
+  const plain = await s.print('corgi', 3);
+  assert.equal((await gone(plain.id, await sign({ email: 'pup@example.com' }))).http, 403);
+  const out = await gone(plain.id);
+  assert.deepEqual([out.http, out.removed, out.kept, out.batches.length], [200, 3, 0, 0]);
+  assert.equal(Object.keys(s.g.docs).filter((k) => k.startsWith('codes/') || k.startsWith('code_batches/')).length, 0);
+  assert.equal((await s.register(plain.codes[0])).status, 'unknown');
+  assert.equal((await gone(plain.id)).http, 404);
+  assert.equal((await gone('nope')).http, 400);
+
+  // a numbered batch with one registered and one cancelled card
+  const made = await (await s.asOwner('POST', '/api/admin/codes', { slug: 'aussie', size: 'large', count: 4 })).json();
+  const codes = (await (await s.asOwner('GET', '/api/admin/codes/batch?id=' + made.made)).json()).codes;
+  await s.register(codes[0].code, { sub: 'juniper' });
+  await s.asOwner('POST', '/api/admin/codes/card', { code: codes[1].code, cancelled: true });
+  // the cancelled card's number went to a card in another batch, which must keep it
+  const other = await (await s.asOwner('POST', '/api/admin/codes', { slug: 'aussie', size: 'large', count: 1 })).json();
+  assert.equal(other.batches[0].numbers, '2');
+  const trimmed = await gone(made.made);
+  assert.deepEqual([trimmed.removed, trimmed.kept], [3, 1]);
+  const left = trimmed.batches.find((b) => b.id === made.made);
+  assert.deepEqual([left.count, left.claimed, left.numbers], [1, 1, '1']);
+  // the registered pin is untouched, and its number stays taken; 3 and 4 are free again, 2 belongs to the other card
+  assert.ok(s.g.docs['users/juniper/collection/' + codes[0].code]);
+  assert.equal(s.str('users/juniper', 'charges'), 1);
+  assert.equal((await s.register(codes[0].code, { sub: 'juniper' })).status, 'yours');
+  assert.equal(trimmed.numbersLeft['aussie:large'], 48);
+  assert.ok(s.g.docs['code_numbers/aussie_large_1'] && s.g.docs['code_numbers/aussie_large_2']);
+  assert.equal(s.g.docs['code_numbers/aussie_large_3'], undefined);
+  const next = await (await s.asOwner('POST', '/api/admin/codes', { slug: 'aussie', size: 'large', count: 2 })).json();
+  assert.equal(next.batches[0].numbers, '3-4');
+});

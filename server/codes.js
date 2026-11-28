@@ -21,7 +21,7 @@
 //        where they've put their pins. x and y are the pin's middle, as a share of the board's width and height
 //        (0 to 1), so the board looks the same on a phone and a desk. r is the turn in degrees, z which pin is on
 //        top. Only pins already in their collection can be moved: the board never adds or removes a pin.
-//   (owner, through server/admin.js) codeCards, makeBatch, batchCodes, lookUp, setCancelled, collectors
+//   (owner, through server/admin.js) codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, collectors
 //
 // Firestore, server only (firestore.rules blocks browsers):
 //   codes/{CODE}                     { slug, size, batch, createdAt, claimedBy?, claimedAt?, cancelled?, free?, number? }
@@ -347,6 +347,29 @@ export async function batchCodes(env, origin, id, fetchFn = fetch) {
   const run = pins.find((x) => x.slug === b.slug);
   const of = (run && run.numbered[b.size]) || 0;
   return { batch: { id, ...pinView(pins, b.slug, b.size), count: b.count || 0, free: b.free === true, ...(of ? { of } : {}), at: b.createdAt ? new Date(b.createdAt).toISOString() : '' }, codes };
+}
+
+// Remove a print run: every card in it that nobody has registered is deleted and stops working (a numbered card's
+// number is freed). Like shredding the unsold tickets. A card someone has registered is never touched: the pin is
+// in their collection, so those cards stay and the run stays in the list showing only them.
+// { removed: n, kept: n } or { error, status }
+export async function removeBatch(env, id, fetchFn = fetch) {
+  if (typeof id !== 'string' || !/^[0-9a-f]{20}$/.test(id)) return { error: 'id', status: 400 };
+  const b = await firestoreGet(env, 'code_batches/' + id, fetchFn);
+  if (!b) return { error: 'no such batch', status: 404 };
+  const rows = await firestoreQuery(env, 'codes', { batch: id }, BATCH_MAX, fetchFn);
+  const going = rows.filter((r) => !r.claimedBy);
+  const kept = rows.length - going.length;
+  const writes = going.map((r) => ({ remove: 'codes/' + r.id, any: true }));
+  // a cancelled card gave its number up already (another card may have it now), so only working cards free theirs
+  going.filter((r) => r.number && r.cancelled !== true).forEach((r) => writes.push({ remove: numberDoc(r.slug, r.size || 'standard', r.number), any: true }));
+  // what's left of a numbered run says which numbers it still holds
+  const keptNumbers = rows.filter((r) => r.claimedBy && r.number).map((r) => r.number).sort((x, y) => x - y);
+  writes.push(kept
+    ? { change: 'code_batches/' + id, data: { count: kept, claimed: kept, trimmedAt: new Date(), ...(b.numbers ? { numbers: numberRanges(keptNumbers) } : {}) } }
+    : { remove: 'code_batches/' + id, any: true });
+  await firestoreCommit(env, writes, fetchFn);
+  return { removed: going.length, kept };
 }
 
 // one card, by its code: { card: { code, status, at, pin, email } } or { error, status }

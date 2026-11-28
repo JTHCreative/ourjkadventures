@@ -61,6 +61,9 @@ large aussie and large pomeranian, 50 each). Standard pins aren't numbered.
 - Make a batch: pick a pin, a size and how many (up to 200). Download it as a spreadsheet file for
   the card printer: code, pin, size, the link for the QR code.
 - Each batch shows how many of its cards are registered.
+- Remove a batch (`DELETE /api/admin/codes`): every card in it that nobody has registered is deleted and stops
+  working, and a numbered card's number is freed. Registered cards are never touched: they stay, and the batch
+  stays in the list showing only them. A batch with nothing registered disappears. It can't be undone.
 - Look up a card by its code: registered or not, when and by whom. A card nobody has registered can be
   cancelled (lost, misprinted) and put back.
 

@@ -45,6 +45,7 @@
 //   GET  /api/admin/codes          code cards (server/codes.js): the pins that have them and every print run
 //   POST /api/admin/codes { slug, size, count, free? }  make a print run of new codes (free: cards for pins on us)
 //   GET  /api/admin/collectors     who has reached 3, 6 and 10 on the collector's path (server/codes.js)
+//   DELETE /api/admin/codes { id }  remove a print run: its unregistered cards stop working, registered ones stay
 //   GET  /api/admin/codes/batch?id=  one print run's codes, for the spreadsheet
 //   POST /api/admin/codes/card { code }  look a card up; with cancelled: true | false, cancel it or put it back
 //   GET  /api/admin/instagram  does the key in cloudflare open @ourjkadventures, and how many reels (never the key)
@@ -66,7 +67,7 @@ import { giftList, giftDone } from './ship-to.js';
 import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHistory } from './shipped.js';
 import { emailConfigured } from './email.js';
 import { listRequests, removeRequest } from './pin-requests.js';
-import { codeCards, makeBatch, batchCodes, lookUp, setCancelled, collectors } from './codes.js';
+import { codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, collectors } from './codes.js';
 import { heardReport, PERIODS } from './heard-report.js';
 
 // a pre-order date the owner picked: a real day, from today up to two years out. { date } or { error }
@@ -342,6 +343,11 @@ export async function admin(request, env, fetchFn = fetch) {
     // code cards (server/codes.js): print runs, one run's codes for the spreadsheet, and looking a card up
     if (route === 'codes') {
       if (request.method === 'GET') return json(await codeCards(env, url.origin, fetchFn));
+      if (request.method === 'DELETE') {
+        const gone = await removeBatch(env, (await readJson(request)).id, fetchFn);
+        if (gone.error) return json({ error: gone.error }, gone.status);
+        return json({ ...(await codeCards(env, url.origin, fetchFn)), ...gone });
+      }
       if (request.method !== 'POST') return json({ error: 'method' }, 405);
       const out = await makeBatch(env, url.origin, await readJson(request), user.email, fetchFn);
       if (out.error) return json({ error: out.error, ...(out.left !== undefined ? { left: out.left, of: out.of } : {}) }, out.status);

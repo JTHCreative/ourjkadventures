@@ -39,6 +39,14 @@ You can download a batch again at any time.
 - Tuck it in the bag or hand it over with the pin. Don't leave cards face up on the table: anyone who can see a
   code can register it.
 
+## Removing a batch
+For a batch made by mistake, or one you made to practise.
+1. On `/admin`, "code cards", find the batch and press "remove this batch".
+2. It says how many cards will stop working. Press OK.
+3. Every card in it that nobody has registered is deleted. This can't be undone, so don't remove a batch whose
+   cards are already printed and going out with pins.
+4. Cards someone has already registered always stay: the pin is in their collection.
+
 ## If a card is lost or misprinted
 1. On `/admin`, "code cards", type its code under "look up a card".
 2. Press "cancel this card". It stops working. "put this card back" undoes it.
