@@ -1241,3 +1241,20 @@ during testing had no way back.
 - **If the path ever starts again after ten, recounting has to change** with it: the count would no longer equal
   the number of pins.
 
+## "Shipped": which cards are out in the world (2026-11-29)
+The owner asked for a way to mark, in the cards table, that a code has been given to a buyer and is waiting to be
+registered. Until now a card was either "not registered" or "registered", so a card in the drawer and a card in a
+buyer's hands looked the same.
+- **A tick box per card**, set by the owner when the card goes out with a pin. Like ticking a name off a guest
+  list: a note for the owner, nothing more. The card works exactly the same ticked or not, so forgetting to tick
+  one harms nobody.
+- **Three states to read at a glance:** not registered (still here), shipped and not registered (out, waiting),
+  registered. A registered card shows "yes" under shipped, since it plainly went out.
+- **Not tied to "orders to ship".** Cards also go out at fairs, where there's no order, and the site doesn't know
+  which card went in which parcel. Ticking by hand is the honest version; linking a card to an order would mean
+  scanning or typing codes while packing, which the owner chose not to do (2026-11-28).
+- **Removing a batch says so** when some of its cards are marked shipped: those are the ones a buyer would be
+  holding when they stop working.
+- Also this day: the "my collection" card came off the account page, since the collector's path row there now has
+  its own "see my collection" button.
+

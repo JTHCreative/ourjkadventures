@@ -1369,7 +1369,7 @@ function download(name, text) {
 function codesCsv(run) {
   // a numbered pin's cards say which pin each one goes with: "7 of 50"
   const lines = ['code,pin,size,link for the qr code,status,goes with,number'];
-  run.codes.forEach((c) => lines.push([c.code, run.batch.name, run.batch.size, REGISTER_LINK + c.code, c.status === 'open' ? 'not registered' : c.status, run.batch.free ? 'a pin on us' : 'a pin sold', c.number ? c.number + ' of ' + run.batch.of : ''].join(',')));
+  run.codes.forEach((c) => lines.push([c.code, run.batch.name, run.batch.size, REGISTER_LINK + c.code, c.status === 'open' ? (c.shipped ? 'shipped, not registered' : 'not registered') : c.status, run.batch.free ? 'a pin on us' : 'a pin sold', c.number ? c.number + ' of ' + run.batch.of : ''].join(',')));
   return lines.join('\n') + '\n';
 }
 let codePinList = [];
@@ -1416,7 +1416,13 @@ const TABLE_CHECK_MS = 8000;
 const openTables = new Set();      // batch ids whose tables are open, so they stay open when the list is redrawn
 const tableTimers = new Map();
 function stopTables() { tableTimers.forEach((t) => clearInterval(t)); tableTimers.clear(); }
-function codeTable(b) {
+// "3 cards, 1 registered, 1 shipped and waiting. numbered 1 to 3."
+function batchLine(b) {
+  return (b.count === 1 ? '1 card' : b.count + ' cards') + ', ' + (b.claimed || 0) + ' registered' + (b.waiting ? ', ' + b.waiting + ' shipped and waiting' : '') + '.'
+    + (b.numbers ? ' numbered ' + b.numbers.replace(/-/g, ' to ') + '.' : '');
+}
+// line: the batch's own summary line above the table, kept in step with what the table finds
+function codeTable(b, line) {
   const fold = el('details', 'code-table-fold');
   const sum = el('summary', null, 'see the cards');
   sum.setAttribute('aria-label', 'see the cards in the ' + sizeWords(b) + ' batch from ' + requestDay(b.at));
@@ -1430,16 +1436,19 @@ function codeTable(b) {
   wrap.setAttribute('aria-label', 'the cards in this batch');
   body.append(note, wrap);
   fold.append(sum, body);
-  let seen = null;       // the tally the table was last drawn from
+  let seen = null;       // the tally the table was last drawn from: how many registered, how many shipped and waiting
+  const tally = (batch) => batch.claimed + '/' + (batch.waiting || 0);
   const draw = (run) => {
-    seen = run.batch.claimed;
+    seen = tally(run.batch);
+    Object.assign(b, { count: run.batch.count, claimed: run.batch.claimed, waiting: run.batch.waiting });
+    line.textContent = batchLine(b);
     const numbered = run.codes.some((c) => c.number);
     const table = el('table', 'code-table');
     const cap = el('caption', 'sr-only', 'the cards in this batch');
     const head = el('tr');
     // code, pin, size and whether it's registered first, like the spreadsheet; then the pin's number (large pins),
     // and when and by whom
-    ['code', 'pin', 'size', 'status'].concat(numbered ? ['no.'] : [], ['registered on', 'by']).forEach((h) => { const th = el('th', null, h); th.scope = 'col'; head.appendChild(th); });
+    ['code', 'pin', 'size', 'status', 'shipped'].concat(numbered ? ['no.'] : [], ['registered on', 'by']).forEach((h) => { const th = el('th', null, h); th.scope = 'col'; head.appendChild(th); });
     // the last column: "un-register", on registered cards only
     const undoHead = el('th');
     undoHead.scope = 'col';
@@ -1453,7 +1462,40 @@ function codeTable(b) {
       tr.appendChild(code);
       tr.appendChild(el('td', null, run.batch.name));
       tr.appendChild(el('td', null, run.batch.size));
-      tr.appendChild(el('td', 'code-table-status', c.status === 'open' ? 'not registered' : c.status));
+      const status = el('td', 'code-table-status', c.status === 'open' ? (c.shipped ? 'shipped, not registered' : 'not registered') : c.status);
+      tr.appendChild(status);
+      if (c.shipped && c.status === 'open') tr.classList.add('is-shipped');
+      // shipped: a tick the owner sets when the card has gone out with a pin. a registered card has plainly gone
+      // out, so it shows a plain tick; a cancelled one can't be shipped
+      const ship = el('td', 'code-table-ship');
+      if (c.status === 'open') {
+        const box = el('input');
+        box.type = 'checkbox';
+        box.checked = !!c.shipped;
+        box.setAttribute('aria-label', c.code + ' shipped: given to a buyer, waiting to be registered');
+        box.addEventListener('change', async () => {
+          const want = box.checked;
+          box.disabled = true;
+          try {
+            const out = await api('POST', '/api/admin/codes/card', { code: c.code, shipped: want });
+            c.shipped = out.card.shipped;
+            status.textContent = c.shipped ? 'shipped, not registered' : 'not registered';
+            tr.classList.toggle('is-shipped', c.shipped);
+            countNote(run);
+            // the batch's own line says how many are out and waiting: redraw the list. open tables stay open
+            loadCodes();
+          } catch (e) {
+            box.checked = !want;
+            // someone registered it (or it was cancelled) in the meantime: show the table as it really is
+            if (e.status === 409) load(); else note.textContent = "that didn't save. try again in a moment.";
+          }
+          box.disabled = false;
+        });
+        ship.appendChild(box);
+      } else if (c.status === 'registered') {
+        ship.textContent = 'yes';
+      }
+      tr.appendChild(ship);
       if (numbered) tr.appendChild(el('td', null, c.number ? c.number + ' of ' + run.batch.of : ''));
       tr.appendChild(el('td', null, c.status === 'registered' ? requestDay(c.at) : ''));
       tr.appendChild(el('td', 'notify-email', c.email || ''));
@@ -1475,9 +1517,14 @@ function codeTable(b) {
     table.append(cap, thead, tbody);
     wrap.textContent = '';
     wrap.appendChild(table);
+    countNote(run);
+  };
+  // the line above the table: how many are registered, and how many are out with a buyer and waiting
+  const countNote = (run) => {
     const done = run.codes.filter((c) => c.status === 'registered').length;
-    // on a narrow screen the table is wider than its box: say so, since the status column starts out of sight
-    note.textContent = done + ' of ' + run.codes.length + ' registered. this table keeps itself up to date while it\'s open.'
+    const out = run.codes.filter((c) => c.status === 'open' && c.shipped).length;
+    // on a narrow screen the table is wider than its box: say so, since some columns start out of sight
+    note.textContent = done + ' of ' + run.codes.length + ' registered' + (out ? ', ' + out + ' shipped and waiting' : '') + '. tick "shipped" when a card goes out with a pin. this table keeps itself up to date while it\'s open.'
       + (wrap.scrollWidth > wrap.clientWidth + 4 ? ' swipe it sideways to see the rest.' : '');
   };
   const load = async () => {
@@ -1487,7 +1534,7 @@ function codeTable(b) {
     if (document.hidden) return;
     try {
       const now = await api('GET', '/api/admin/codes/batch?id=' + encodeURIComponent(b.id) + '&count=1');
-      if (now.batch.claimed !== seen) await load();
+      if (tally(now.batch) !== seen) await load();
     } catch (e) { /* a missed check is fine: the next one asks again */ }
   };
   const start = () => {
@@ -1529,7 +1576,8 @@ function paintCodes(data, said) {
     const day = requestDay(b.at);
     if (day) head.appendChild(el('span', 'caption', day));
     item.appendChild(head);
-    item.appendChild(el('p', 'body-sm', (b.count === 1 ? '1 card' : b.count + ' cards') + ', ' + (b.claimed || 0) + ' registered.' + (b.numbers ? ' numbered ' + b.numbers.replace(/-/g, ' to ') + '.' : '')));
+    const line = el('p', 'body-sm', batchLine(b));
+    item.appendChild(line);
     const dl = el('button', 'link-btn', 'download for printing');
     dl.type = 'button';
     dl.setAttribute('aria-label', 'download the ' + sizeWords(b) + ' batch from ' + day);
@@ -1550,7 +1598,9 @@ function paintCodes(data, said) {
       rm.setAttribute('aria-label', 'remove the ' + sizeWords(b) + ' batch from ' + day);
       rm.addEventListener('click', async () => {
         const cards = open === 1 ? '1 card that nobody has registered' : open + ' cards that nobody has registered';
-        if (!confirm('remove this batch? ' + cards + ' will stop working, and this can\'t be undone.' + (b.claimed ? (b.claimed === 1 ? ' the 1 already registered stays in its owner\'s collection.' : ' the ' + b.claimed + ' already registered stay in their owners\' collections.') : '') + (b.numbers ? ' their numbers go back to being free.' : ''))) return;
+        // cards already out with buyers would stop working for them: say so plainly before anything is removed
+        const outThere = b.waiting ? (b.waiting === 1 ? ' careful: 1 of them is marked shipped, and its buyer won\'t be able to register it.' : ' careful: ' + b.waiting + ' of them are marked shipped, and their buyers won\'t be able to register them.') : '';
+        if (!confirm('remove this batch? ' + cards + ' will stop working, and this can\'t be undone.' + outThere + (b.claimed ? (b.claimed === 1 ? ' the 1 already registered stays in its owner\'s collection.' : ' the ' + b.claimed + ' already registered stay in their owners\' collections.') : '') + (b.numbers ? ' their numbers go back to being free.' : ''))) return;
         rm.disabled = true;
         try {
           const out = await api('DELETE', '/api/admin/codes', { id: b.id });
@@ -1562,7 +1612,7 @@ function paintCodes(data, said) {
       });
       item.appendChild(rm);
     }
-    item.appendChild(codeTable(b));
+    item.appendChild(codeTable(b, line));
     box.appendChild(item);
   });
 }
@@ -1573,7 +1623,7 @@ function paintCard(card, said) {
   const day = requestDay(card.at);
   const words = card.status === 'registered'
     ? 'registered' + (day ? ' on ' + day : '') + (card.email ? ' by ' + card.email : '') + '.'
-    : card.status === 'cancelled' ? 'cancelled. it won\'t work if someone types it in.' : 'not registered yet.';
+    : card.status === 'cancelled' ? 'cancelled. it won\'t work if someone types it in.' : card.shipped ? 'shipped, and not registered yet.' : 'not registered yet.';
   const item = el('article', 'admin-request');
   const head = el('p', 'admin-request-head');
   head.appendChild(el('strong', null, card.code));

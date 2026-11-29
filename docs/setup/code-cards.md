@@ -45,6 +45,14 @@ You can download a batch again at any time.
 - Tuck it in the bag or hand it over with the pin. Don't leave cards face up on the table: anyone who can see a
   code can register it.
 
+## Marking a card shipped
+To keep track of which cards have gone out with a pin and which are still in the drawer.
+1. On `/admin`, "code cards", press "see the cards" on the batch.
+2. Tick "shipped" on a card's row when you hand it over or pack it. The row turns blue and reads "shipped, not
+   registered".
+3. When its buyer registers it, the row changes to "registered" by itself.
+4. It's only a note for you: a card works the same ticked or not, and you can untick it.
+
 ## Un-registering a card
 For a card registered by mistake, by the wrong person, or while you were testing.
 1. On `/admin`, "code cards", press "see the cards" on its batch (or type the code under "look up a card").

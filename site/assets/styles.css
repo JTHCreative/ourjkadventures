@@ -799,6 +799,9 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .code-table .code-table-code { font-weight: 500; letter-spacing: 0.06em; }
 .code-table tr.is-registered td, .code-table tr.is-registered th { background: var(--honey-100); }
 .code-table tr.is-registered .code-table-status { font-weight: 600; }
+.code-table tr.is-shipped td, .code-table tr.is-shipped th { background: var(--cobalt-100); }
+.code-table-ship input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); vertical-align: middle; cursor: pointer; }
+.code-table-ship input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .code-table tr.is-cancelled { color: var(--ink-muted); }
 .code-table tr.is-cancelled .code-table-code { text-decoration: line-through; }
 .code-table tbody tr:last-child th, .code-table tbody tr:last-child td { border-bottom: 0; }
