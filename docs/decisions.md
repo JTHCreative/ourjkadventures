@@ -1258,3 +1258,15 @@ buyer's hands looked the same.
 - Also this day: the "my collection" card came off the account page, since the collector's path row there now has
   its own "see my collection" button.
 
+## The owner can choose a card's code (2026-11-29)
+The owner asked for the large aussie's card 9 of 50 to have the code AUS9RRRB. Codes are drawn at random, and the
+owner's data can't be changed from outside the site, so the table got a "change code" button instead: it does this
+one and any later ones, with no developer needed.
+- **Same rules as a drawn code.** Eight characters, the pin's own three letters first (so the register page still
+  says "an aussie pin!"), then five from the usual set: no vowels, no 0, 1 or L. A code someone made up that breaks
+  those would be easy to mistype from a printed card.
+- **The card stays the same card**: pin, size, batch, number and shipped note carry over. Only the label changes.
+- **Not once it's registered.** The code is by then in someone's collection under its old name.
+- **A chosen code is easier to guess than a drawn one** if it follows a pattern (AUS22222, say). Fine for the odd
+  card; not a way to make whole batches.
+

@@ -65,6 +65,10 @@ large aussie and large pomeranian, 50 each). Standard pins aren't numbered.
   the pin's number (large pins), the day it was registered and the account's email. While it's open the page asks
   for the batch's tally every 8 seconds (`/api/admin/codes/batch?id=&count=1`, one small read) and reads the
   whole table again only when the tally has changed.
+- Change code (`POST /api/admin/codes/card { code, new_code }`; "change code" on each unregistered row of the
+  table): the owner gives a card a code of their choosing. It must look like any code and start with the pin's own
+  three letters, and not be in use. The card keeps its pin, size, batch, number and shipped note; the old code
+  stops existing. One all-or-nothing write. A registered or cancelled card keeps its code.
 - Shipped (`POST /api/admin/codes/card { code, shipped: true | false }`; a tick box on each unregistered row of the
   table): the owner's note that a card has gone out with a pin and is waiting to be registered. It changes nothing
   about what the card does. The row reads "shipped, not registered", and the batch keeps a tally of cards out and

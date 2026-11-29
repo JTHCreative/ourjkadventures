@@ -462,3 +462,38 @@ test('shipped: the owner\'s note that a card is out with a buyer and waiting to 
   const gone = await (await s.asOwner('DELETE', '/api/admin/codes', { id })).json();
   assert.deepEqual([gone.removed, gone.kept, gone.shipped], [4, 0, 1]);
 });
+
+test('the owner can give a card a code of their choosing', async () => {
+  const s = setup();
+  const made = await (await s.asOwner('POST', '/api/admin/codes', { slug: 'aussie', size: 'large', count: 9 })).json();
+  const run = async () => (await (await s.asOwner('GET', '/api/admin/codes/batch?id=' + made.made)).json()).codes;
+  const nine = (await run()).find((c) => c.number === 9);
+  const card = async (body, token) => { const r = token ? await s.call('POST', '/api/admin/codes/card', { token, body }) : await s.asOwner('POST', '/api/admin/codes/card', body); return { http: r.status, ...(await r.json()) }; };
+  await card({ code: nine.code, shipped: true });
+
+  assert.equal((await card({ code: nine.code, new_code: 'AUS9RRRB' }, await sign({ sub: 'juniper' }))).http, 403);
+  // it has to look like a code, and start with the pin's own letters
+  assert.equal((await card({ code: nine.code, new_code: 'AUS9RRR' })).http, 400);
+  assert.equal((await card({ code: nine.code, new_code: 'AUS9RRRA' })).http, 400);
+  const wrongPin = await card({ code: nine.code, new_code: 'COR9RRRB' });
+  assert.deepEqual([wrongPin.http, wrongPin.error, wrongPin.prefix], [400, 'prefix', 'AUS']);
+  // not a code that's already a card
+  const other = (await run()).find((c) => c.number === 1);
+  assert.deepEqual([(await card({ code: nine.code, new_code: other.code })).http, (await card({ code: nine.code, new_code: other.code })).error], [409, 'taken']);
+
+  const out = await card({ code: nine.code, new_code: 'aus-9rrrb' });
+  assert.deepEqual([out.http, out.card.code, out.card.status, out.card.shipped, out.card.pin.number, out.card.pin.of, out.card.pin.size], [200, 'AUS9RRRB', 'open', true, 9, 50, 'large']);
+  // the old code is gone, the new one is in the same batch with the same number, and the number still has one card
+  assert.equal(s.g.docs['codes/' + nine.code], undefined);
+  assert.equal((await card({ code: nine.code })).http, 404);
+  assert.deepEqual((await run()).filter((c) => c.number === 9).map((c) => c.code), ['AUS9RRRB']);
+  assert.equal((await run()).length, 9);
+  assert.equal(s.str('code_numbers/aussie_large_9', 'code'), 'AUS9RRRB');
+  assert.equal((await s.register(nine.code, { sub: 'juniper' })).status, 'unknown');
+  const r = await s.register('AUS9RRRB', { sub: 'juniper' });
+  assert.deepEqual([r.status, r.pin.number], ['registered', 9]);
+  // a registered card keeps its code
+  assert.equal((await card({ code: 'AUS9RRRB', new_code: 'AUS9RRRC' })).http, 409);
+  // the same code again is fine and changes nothing
+  assert.equal((await card({ code: other.code, new_code: other.code })).http, 200);
+});

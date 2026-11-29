@@ -1409,6 +1409,24 @@ async function unregisterCard(code, email, button) {
   }
 }
 
+// give a card a code of the owner's choosing. true when it's changed, words to show when it wasn't, '' when they
+// thought better of it
+async function changeCardCode(code, which) {
+  const typed = prompt('a new code for ' + which + ' (now ' + code + ').\n\n8 characters: the same first three letters, then five from 2 to 9 and the letters b c d f g h j k m n p q r s t v w x y z. no vowels, and no 0, 1 or l.', code);
+  if (typed === null || !typed.trim() || typed.trim().toUpperCase().replace(/[\s\-_.]/g, '') === code) return '';
+  try {
+    await api('POST', '/api/admin/codes/card', { code, new_code: typed });
+    return true;
+  } catch (e) {
+    const d = e.data || {};
+    return d.error === 'new code' ? '"' + typed.trim() + '" can\'t be a code: 8 characters, no vowels after the first three, and no 0, 1 or l. nothing was changed.'
+      : d.error === 'prefix' ? 'this pin\'s codes start with ' + String(d.prefix || '').toLowerCase() + '. nothing was changed.'
+        : d.error === 'taken' ? 'another card already has that code. nothing was changed.'
+          : e.status === 409 ? 'that card has been registered or cancelled since, so its code stays as it is.'
+            : "that didn't save. try again in a moment.";
+  }
+}
+
 /* the table inside each batch: every card, whether it's been registered, when and by whom. while a table is open it
    asks the server every few seconds for the batch's tally (one small read) and reads the whole table again only when
    that number has changed, so it stays up to date without anyone pressing refresh */
@@ -1500,6 +1518,17 @@ function codeTable(b, line) {
       tr.appendChild(el('td', null, c.status === 'registered' ? requestDay(c.at) : ''));
       tr.appendChild(el('td', 'notify-email', c.email || ''));
       const last = el('td');
+      // an unregistered card can be given a code of the owner's choosing
+      if (c.status === 'open') {
+        const change = el('button', 'link-btn', 'change code');
+        change.type = 'button';
+        change.setAttribute('aria-label', 'change the code ' + c.code);
+        change.addEventListener('click', async () => {
+          const said = await changeCardCode(c.code, c.number ? 'card ' + c.number + ' of ' + run.batch.of : 'this card');
+          if (said === true) load(); else if (said) note.textContent = said;
+        });
+        last.appendChild(change);
+      }
       if (c.status === 'registered') {
         const undo = el('button', 'link-btn', 'un-register');
         undo.type = 'button';
