@@ -1277,8 +1277,9 @@ and for a large pin to show which of the 50 it is when pointed at.
   nothing glints outside its outline and no new pictures are needed. Plain CSS, no library.
 - **Occasional, and out of step.** Each pin sweeps once every 6 to 11 seconds on its own clock, so a full board
   twinkles instead of flashing all at once. Nothing moves for anyone who has asked their device for less motion.
-- **Plating is a fact about the pin**, kept in `products.json` (`"plating": "gold"`). Silver is assumed when it
-  isn't given, so the owner only needs to mark the gold ones.
+- **Plating is a fact about the pin**, kept in `products.json` (`"plating": "gold"`), and read from each pin's 3D
+  model: its metal parts are named `gold_...` or `silver_...`. A test checks the two agree, so a new model with a
+  different metal can't slip by. Silver is assumed for a pin with neither (the three with no model yet).
 - **The number tag** ("7 of 50") pops up under a numbered pin on hover, and also when it's picked or reached by
   keyboard, since a phone has no hover. It sits under the pin because the turn handle sits above.
 

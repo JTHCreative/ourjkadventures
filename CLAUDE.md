@@ -62,7 +62,7 @@ an everyday analogy when a concept is technical.
 - Slugs (bag keys add `:large` for the large size): aussie, beagle, cavalier, corgi, dachshund, doodle, french-bulldog, german-shepherd, golden, husky, pit-bull, pomeranian, pug, rottweiler, shiba, yorkie, bay-area-pin-board.
 - The golden retriever pin is displayed as **"goldie"**.
 - The large pins (aussie, pomeranian) are numbered out of 50; standard pins aren't numbered.
-- Plating: the pomeranian is gold, the aussie silver (`plating` in `products.json`). The other pins aren't marked yet and count as silver: ask the owner which are gold.
+- Plating (`plating` in `products.json`, read from each pin's 3D model, whose metal parts are named `gold_...` or `silver_...`; a test keeps the two in step): gold are the corgi, dachshund, doodle, german shepherd, goldie, pomeranian, rottweiler and shiba; silver are the aussie, beagle, husky, pit bull and pug. The cavalier, french bulldog and yorkie have no model yet, aren't marked, and count as silver: ask the owner.
 - The doodle pin was the poodle until 2026-11-08. Old `/pup-club/poodle` and `pup-club.html#poodle` links move to the doodle (`RENAMED_PUPS` in `_worker.js` and `app.js`), and a poodle in a saved bag becomes a doodle. Owner steps: `docs/setup/square.md`.
 - Hover bubble text is `<breed> woof!`. The "i'm interested!" button, its "thank you!" line and the "it's here!" email keep their exclamation marks too.
 - Prices live in Square, not the repo. Today standard pins are $12 and the two large pins (aussie, pomeranian) are $15. The Bay Area board is planned at $80 but isn't in Square yet.

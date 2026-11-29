@@ -510,3 +510,18 @@ test('each pin knows its plating, for its shine in my collection: silver unless 
   const mine = await (await s.call('GET', '/api/collection', { token: await sign({ sub: 'juniper' }) })).json();
   assert.equal(mine.pins[0].plating, 'gold');
 });
+
+test('the plating in products.json matches each pin\'s 3D model', () => {
+  // a model's metal parts are named gold_... or silver_... (the JSON part of a .glb comes first in the file)
+  const dir = new URL('../site/assets/3d/', import.meta.url);
+  const models = fs.readdirSync(dir).filter((f) => f.endsWith('.glb'));
+  assert.ok(models.length >= 13);
+  for (const f of models) {
+    const b = fs.readFileSync(new URL(f, dir));
+    const names = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).materials.map((m) => m.name || '');
+    const metal = names.some((n) => n.startsWith('gold_')) ? 'gold' : names.some((n) => n.startsWith('silver_')) ? 'silver' : null;
+    assert.ok(metal, f + ' has no gold or silver parts');
+    const pin = products.items.find((p) => p.slug === f.replace('.glb', ''));
+    assert.equal(pin && pin.plating, metal, f);
+  }
+});
