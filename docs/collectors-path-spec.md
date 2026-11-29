@@ -65,6 +65,10 @@ large aussie and large pomeranian, 50 each). Standard pins aren't numbered.
   the pin's number (large pins), the day it was registered and the account's email. While it's open the page asks
   for the batch's tally every 8 seconds (`/api/admin/codes/batch?id=&count=1`, one small read) and reads the
   whole table again only when the tally has changed.
+- Change code (`POST /api/admin/codes/card { code, new_code }`; "change code" on each unregistered row of the
+  table): the owner gives a card a code of their choosing. It must look like any code and start with the pin's own
+  three letters, and not be in use. The card keeps its pin, size, batch, number and shipped note; the old code
+  stops existing. One all-or-nothing write. A registered or cancelled card keeps its code.
 - Shipped (`POST /api/admin/codes/card { code, shipped: true | false }`; a tick box on each unregistered row of the
   table): the owner's note that a card has gone out with a pin and is waiting to be registered. It changes nothing
   about what the card does. The row reads "shipped, not registered", and the batch keeps a tally of cards out and
@@ -96,6 +100,12 @@ An account page (noindex, no Meta Pixel), linked from `/account` and from the "i
   board; a tap puts it up. On the board a pin can be dragged, turned with its round handle, turned in steps
   with buttons, brought to the front, or taken back down to the tray. Keyboard: arrow keys move (shift for
   bigger steps), `[` and `]` turn. Two of the same pin are two pins.
+- **Shine**: every pin picture (board and tray) has a band of light that sweeps across it once every 6 to 11
+  seconds, each pin on its own time. Silver or gold to match the pin's plating (`plating` on the pin in
+  `products.json`; silver when not given), and cut to the pin's outline by using its picture as a CSS mask. Off
+  under reduced motion.
+- **Numbered pins** show a small tag under them, "7 of 50", that pops up when the pin is pointed at, picked or
+  reached by keyboard, and follows the pin as it moves.
 - **Places are shares of the board, not pixels**: x and y are the pin's middle from 0 to 1, r the turn in
   degrees, z which is on top. The board is square, so it looks the same on a phone and a desk.
 - **Saving**: a moment after the last move, `POST /api/collection/board` with only the pins that changed. The

@@ -32,12 +32,27 @@ function el(tag, cls, text) {
 }
 // "large aussie pin, no. 7 of 50": numbered pins say which one they are
 function pinWords(p) { return (p.size && p.size !== 'standard' ? p.size + ' ' : '') + p.name + ' pin' + (p.number ? ', no. ' + p.number + ' of ' + p.of : ''); }
+// A pin's picture with its shine: now and then a band of light sweeps across it, the way a real pin catches the
+// light when it's tilted. The light is silver or gold to match the pin's plating, and it's cut to the pin's own
+// outline (the picture is used as a stencil), so nothing glints outside the pin. Each pin keeps its own time, so a
+// board full of them doesn't flash in step. No sweep at all for anyone who has asked for less motion (styles.css).
 function picture(p) {
+  const art = el('span', 'cb-art');
+  const src = 'assets/img/pins/' + p.slug + '.webp';
   const img = el('img');
-  img.src = 'assets/img/pins/' + p.slug + '.webp';
+  img.src = src;
   img.alt = '';
   img.draggable = false;
-  return img;
+  const shine = el('span', 'cb-shine ' + (p.plating === 'gold' ? 'is-gold' : 'is-silver'));
+  shine.setAttribute('aria-hidden', 'true');
+  shine.style.webkitMaskImage = 'url("' + src + '")';
+  shine.style.maskImage = 'url("' + src + '")';
+  // between 6 and 11 seconds from one sweep to the next, starting somewhere along the way
+  const every = 6 + Math.random() * 5;
+  shine.style.animationDuration = every.toFixed(2) + 's';
+  shine.style.animationDelay = (-Math.random() * every).toFixed(2) + 's';
+  art.append(img, shine);
+  return art;
 }
 
 // o: { board, tools, toolsName, trayWrap, tray, empty, status, pins, save(list) -> true when saved }
@@ -50,6 +65,21 @@ export function mountBoard(o) {
   let timer = null;
   let saving = false;
   let failures = 0;
+
+  // a little tag that pops up under a numbered pin when it's pointed at, picked or reached by keyboard: "7 of 50"
+  const tag = el('span', 'cb-tag');
+  tag.setAttribute('aria-hidden', 'true');
+  let tagged = null;
+  function drawTag() {
+    if (!tagged || !tagged.on || !buttons.get(tagged.id)) { tag.classList.remove('is-on'); return; }
+    const b = buttons.get(tagged.id);
+    tag.textContent = tagged.number + ' of ' + tagged.of;
+    tag.style.left = (tagged.x * board.clientWidth) + 'px';
+    // the picture has clear space around the pin, so the tag tucks in closer than the picture's edge
+    tag.style.top = (tagged.y * board.clientHeight + b.offsetWidth * 0.4) + 'px';
+    tag.classList.add('is-on');
+  }
+  function showTag(p) { tagged = p && p.number ? p : null; drawTag(); }
 
   const handle = el('span', 'cb-turn');
   handle.setAttribute('aria-hidden', 'true');
@@ -99,6 +129,7 @@ export function mountBoard(o) {
     b.style.zIndex = String(p.z);
     b.style.transform = 'translate(-50%, -50%) rotate(' + p.r + 'deg)';
     if (picked === p) drawHandle();
+    if (tagged === p) drawTag();
   }
   // the handle floats just past the pin's top, wherever "top" points after turning
   function drawHandle() {
@@ -155,7 +186,10 @@ export function mountBoard(o) {
     const drop = function () { if (drag && drag.moved) changed(p); drag = null; };
     b.addEventListener('pointerup', drop);
     b.addEventListener('pointercancel', drop);
-    b.addEventListener('focus', function () { pick(p); });
+    b.addEventListener('focus', function () { pick(p); showTag(p); });
+    b.addEventListener('blur', function () { if (tagged === p) showTag(null); });
+    b.addEventListener('pointerenter', function () { showTag(p); });
+    b.addEventListener('pointerleave', function () { if (tagged === p && document.activeElement !== b) showTag(null); });
     b.addEventListener('keydown', function (e) {
       const step = e.shiftKey ? 0.05 : 0.01;
       if (e.key === 'ArrowLeft') move(p, p.x - step, p.y);
@@ -205,6 +239,9 @@ export function mountBoard(o) {
       else o.tray.appendChild(trayPin(p));
     });
     board.appendChild(handle);
+    board.appendChild(tag);
+    tagged = null;
+    tag.classList.remove('is-on');
     handle.hidden = true;
     o.tools.hidden = true;
     o.trayWrap.hidden = !pins.some((p) => !p.on);
@@ -253,7 +290,7 @@ export function mountBoard(o) {
   });
   // a tap on the bare board lets go of the pin
   board.addEventListener('pointerdown', function (e) { if (e.target === board) pick(null); });
-  if (window.ResizeObserver) new ResizeObserver(drawHandle).observe(board);
+  if (window.ResizeObserver) new ResizeObserver(function () { drawHandle(); drawTag(); }).observe(board);
 
   function setPins(list) {
     // pins already here keep the place they have on screen (a move may not be saved yet); new ones are added

@@ -9,6 +9,7 @@
     {
       "slug": "aussie",
       "code": "AUS",
+      "plating": "silver",
       "numbered": { "large": 50 },
       "name": "aussie",
       "kind": "pin",
@@ -21,6 +22,7 @@
     {
       "slug": "beagle",
       "code": "BEA",
+      "plating": "silver",
       "name": "beagle",
       "kind": "pin",
       "series": "pup-club",
@@ -43,6 +45,7 @@
     {
       "slug": "corgi",
       "code": "COR",
+      "plating": "gold",
       "name": "corgi",
       "kind": "pin",
       "series": "pup-club",
@@ -54,6 +57,7 @@
     {
       "slug": "dachshund",
       "code": "DAC",
+      "plating": "gold",
       "name": "dachshund",
       "kind": "pin",
       "series": "pup-club",
@@ -65,6 +69,7 @@
     {
       "slug": "doodle",
       "code": "DOO",
+      "plating": "gold",
       "name": "doodle",
       "kind": "pin",
       "series": "pup-club",
@@ -87,6 +92,7 @@
     {
       "slug": "german-shepherd",
       "code": "GER",
+      "plating": "gold",
       "name": "german shepherd",
       "kind": "pin",
       "series": "pup-club",
@@ -98,6 +104,7 @@
     {
       "slug": "golden",
       "code": "GOL",
+      "plating": "gold",
       "name": "golden",
       "kind": "pin",
       "series": "pup-club",
@@ -109,6 +116,7 @@
     {
       "slug": "husky",
       "code": "HUS",
+      "plating": "silver",
       "name": "husky",
       "kind": "pin",
       "series": "pup-club",
@@ -120,6 +128,7 @@
     {
       "slug": "pit-bull",
       "code": "PIT",
+      "plating": "silver",
       "name": "pit bull",
       "kind": "pin",
       "series": "pup-club",
@@ -131,6 +140,7 @@
     {
       "slug": "pomeranian",
       "code": "POM",
+      "plating": "gold",
       "numbered": { "large": 50 },
       "name": "pomeranian",
       "kind": "pin",
@@ -143,6 +153,7 @@
     {
       "slug": "pug",
       "code": "PUG",
+      "plating": "silver",
       "name": "pug",
       "kind": "pin",
       "series": "pup-club",
@@ -154,6 +165,7 @@
     {
       "slug": "rottweiler",
       "code": "ROT",
+      "plating": "gold",
       "name": "rottweiler",
       "kind": "pin",
       "series": "pup-club",
@@ -165,6 +177,7 @@
     {
       "slug": "shiba",
       "code": "SHI",
+      "plating": "gold",
       "name": "shiba",
       "kind": "pin",
       "series": "pup-club",

@@ -1258,3 +1258,28 @@ buyer's hands looked the same.
 - Also this day: the "my collection" card came off the account page, since the collector's path row there now has
   its own "see my collection" button.
 
+## The owner can choose a card's code (2026-11-29)
+The owner asked for the large aussie's card 9 of 50 to have the code AUS9RRRB. Codes are drawn at random, and the
+owner's data can't be changed from outside the site, so the table got a "change code" button instead: it does this
+one and any later ones, with no developer needed.
+- **Same rules as a drawn code.** Eight characters, the pin's own three letters first (so the register page still
+  says "an aussie pin!"), then five from the usual set: no vowels, no 0, 1 or L. A code someone made up that breaks
+  those would be easy to mistype from a printed card.
+- **The card stays the same card**: pin, size, batch, number and shipped note carry over. Only the label changes.
+- **Not once it's registered.** The code is by then in someone's collection under its old name.
+- **A chosen code is easier to guess than a drawn one** if it follows a pattern (AUS22222, say). Fine for the odd
+  card; not a way to make whole batches.
+
+## Pins on the board shine, in their own metal (2026-11-29)
+The owner asked for the virtual pins to catch the light now and then, silver or gold to match each pin's plating,
+and for a large pin to show which of the 50 it is when pointed at.
+- **A sweep of light, cut to the pin's shape.** The pin's own picture is used as a stencil for the light, so
+  nothing glints outside its outline and no new pictures are needed. Plain CSS, no library.
+- **Occasional, and out of step.** Each pin sweeps once every 6 to 11 seconds on its own clock, so a full board
+  twinkles instead of flashing all at once. Nothing moves for anyone who has asked their device for less motion.
+- **Plating is a fact about the pin**, kept in `products.json` (`"plating": "gold"`), and read from each pin's 3D
+  model: its metal parts are named `gold_...` or `silver_...`. A test checks the two agree, so a new model with a
+  different metal can't slip by. Silver is assumed for a pin with neither (the three with no model yet).
+- **The number tag** ("7 of 50") pops up under a numbered pin on hover, and also when it's picked or reached by
+  keyboard, since a phone has no hover. It sits under the pin because the turn handle sits above.
+

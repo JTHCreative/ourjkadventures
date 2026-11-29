@@ -21,7 +21,7 @@
 //        where they've put their pins. x and y are the pin's middle, as a share of the board's width and height
 //        (0 to 1), so the board looks the same on a phone and a desk. r is the turn in degrees, z which pin is on
 //        top. Only pins already in their collection can be moved: the board never adds or removes a pin.
-//   (owner, through server/admin.js) codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, setShipped, unregister, collectors
+//   (owner, through server/admin.js) codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, setShipped, changeCode, unregister, collectors
 //
 // Firestore, server only (firestore.rules blocks browsers):
 //   codes/{CODE}                     { slug, size, batch, createdAt, claimedBy?, claimedAt?, cancelled?, free?, number?, shipped? }
@@ -103,7 +103,9 @@ export function cleanCode(s) {
 // the pins that have code cards: [{ slug, name, prefix, sizes }]
 export function codePins(products) {
   return (products.items || []).filter((p) => p.kind === 'pin' && typeof p.code === 'string' && /^[A-Z]{3}$/.test(p.code))
-    .map((p) => ({ slug: p.slug, name: p.slug === 'golden' ? 'goldie' : p.name, prefix: p.code, sizes: p.sizes || ['standard'], numbered: numberedSizes(p) }));
+    .map((p) => ({ slug: p.slug, name: p.slug === 'golden' ? 'goldie' : p.name, prefix: p.code, sizes: p.sizes || ['standard'], numbered: numberedSizes(p),
+      // the metal the pin is plated in, for its shine in my collection. silver unless products.json says gold
+      plating: p.plating === 'gold' ? 'gold' : 'silver' }));
 }
 // Numbered pins: some sizes are made in a numbered run ("numbered": { "large": 50 } in products.json: the large
 // aussie is one of 50). Each of those cards carries its pin's number, 1 to 50, and no two working cards for the
@@ -137,7 +139,7 @@ function pinView(pins, slug, size, number) {
   const p = pins.find((x) => x.slug === slug);
   const of = p && p.numbered ? p.numbered[size || 'standard'] : 0;
   return {
-    slug, size: size || 'standard', name: p ? p.name : slug.replace(/-/g, ' '),
+    slug, size: size || 'standard', name: p ? p.name : slug.replace(/-/g, ' '), plating: p ? p.plating : 'silver',
     ...(Number.isInteger(number) && number > 0 ? { number, of: of || number } : {})
   };
 }
@@ -407,6 +409,33 @@ export async function lookUp(env, origin, typed, fetchFn = fetch) {
     email = (who && who.email) || '';
   }
   return { card: { ...cardView(code, card), pin: pinView(pins, card.slug, card.size, card.number), email, free: card.free === true } };
+}
+
+// Change a card's code to one the owner picks (say, to match cards that were printed before the site made codes).
+// Everything else about the card stays: its pin, size, batch, number and shipped note. Like putting a new label on
+// the same drawer. The new code has to look like any other (the pin's own three letters, then five characters from
+// LETTERS) and not be in use. Only a card nobody has registered and that isn't cancelled can be changed: a
+// registered code is already in someone's collection under its old name.
+// { card } (the card under its new code) or { error, status }
+export async function changeCode(env, origin, typed, typedNew, fetchFn = fetch) {
+  const found = await lookUp(env, origin, typed, fetchFn);
+  if (found.error) return found;
+  const fresh = cleanCode(typedNew);
+  if (!fresh) return { error: 'new code', status: 400 };
+  const old = found.card.code;
+  if (fresh === old) return found;
+  if (found.card.status !== 'open') return { error: found.card.status, status: 409 };
+  const pin = codePins(await siteProducts(env, origin)).find((p) => p.slug === found.card.pin.slug);
+  // an aussie card's code starts with the aussie's letters, so the register page still says which pin it is
+  if (!pin || !fresh.startsWith(pin.prefix)) return { error: 'prefix', status: 400, prefix: pin ? pin.prefix : '' };
+  const card = await firestoreGet(env, 'codes/' + old, fetchFn);
+  const data = {};
+  for (const [k, v] of Object.entries(card)) if (v !== null && v !== undefined) data[k] = ['createdAt', 'shippedAt'].includes(k) ? new Date(v) : v;
+  const writes = [{ create: 'codes/' + fresh, data }, { remove: 'codes/' + old }];
+  if (card.number) writes.push({ change: numberDoc(card.slug, card.size || 'standard', card.number), data: { code: fresh } });
+  // the new code is already another card's (or the old one changed under us): nothing is changed
+  if (!(await firestoreCommit(env, writes, fetchFn))) return { error: 'taken', status: 409 };
+  return lookUp(env, origin, fresh, fetchFn);
 }
 
 // Shipped: the owner's own note on a card that it has gone out with a pin (handed over at a fair, or packed in an

@@ -45,6 +45,15 @@ You can download a batch again at any time.
 - Tuck it in the bag or hand it over with the pin. Don't leave cards face up on the table: anyone who can see a
   code can register it.
 
+## Choosing a card's code
+For when a card needs a particular code, for example one that's already printed.
+1. On `/admin`, "code cards", press "see the cards" on the batch.
+2. Find the card (large pins show their number, like "9 of 50") and press "change code" on its row.
+3. Type the new code. It needs the same first three letters, then five characters from 2 to 9 and the letters
+   b c d f g h j k m n p q r s t v w x y z (no vowels, and no 0, 1 or l).
+4. The card keeps its pin, size and number. Its old code stops working.
+5. A card that's already registered keeps the code it has.
+
 ## Marking a card shipped
 To keep track of which cards have gone out with a pin and which are still in the drawer.
 1. On `/admin`, "code cards", press "see the cards" on the batch.
