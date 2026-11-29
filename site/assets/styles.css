@@ -1255,7 +1255,7 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .path-track li.is-mark { border-color: var(--line-strong); }
 .path-track li.is-done.is-mark { border-color: var(--honey-800); }
 .account-rows .path-track { margin: var(--space-2) 0; }
-.account-rows .path-go { align-self: flex-start; margin-top: var(--space-1); text-decoration: none; }
+.account-rows .path-go { align-self: center; margin-top: var(--space-1); text-decoration: none; }
 .path-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .path-steps li { display: grid; grid-template-columns: 5.5em 1fr; gap: var(--space-3); font-size: 18px; line-height: 26px; color: var(--ink-soft); }
 .path-steps strong { font-weight: 600; color: var(--ink); }
