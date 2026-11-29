@@ -362,10 +362,10 @@ test('the owner\'s table: every card in a batch, who registered it, and a quick 
   const { id, codes } = await s.print('pug', 3);
   s.g.docs['users/juniper'] = { email: { stringValue: 'juniper@example.com' } };
   const table = async (extra = '') => (await (await s.asOwner('GET', '/api/admin/codes/batch?id=' + id + extra)).json());
-  assert.deepEqual((await table('&count=1')).batch, { id, count: 3, claimed: 0 });
+  assert.deepEqual((await table('&count=1')).batch, { id, count: 3, claimed: 0, waiting: 0 });
   assert.equal((await table('&count=1')).codes, undefined);
   await s.register(codes[1], { sub: 'juniper' });
-  assert.deepEqual((await table('&count=1')).batch, { id, count: 3, claimed: 1 });
+  assert.deepEqual((await table('&count=1')).batch, { id, count: 3, claimed: 1, waiting: 0 });
   const full = await table();
   assert.equal(full.batch.claimed, 1);
   const row = full.codes.find((c) => c.code === codes[1]);
@@ -423,4 +423,42 @@ test('un-registering at ten: the count comes down, and a pin on us that was wait
   delete s.g.docs['users/ghost'];
   assert.equal(await undo(codes[9]), 200);
   assert.equal((await s.register(codes[9], { sub: 'maple' })).status, 'registered');
+});
+
+test('shipped: the owner\'s note that a card is out with a buyer and waiting to be registered', async () => {
+  const s = setup();
+  const { id, codes } = await s.print('corgi', 4);
+  const card = async (body, token) => { const r = token ? await s.call('POST', '/api/admin/codes/card', { token, body }) : await s.asOwner('POST', '/api/admin/codes/card', body); return { http: r.status, ...(await r.json()) }; };
+  const tally = async () => (await (await s.asOwner('GET', '/api/admin/codes/batch?id=' + id + '&count=1')).json()).batch;
+  assert.equal((await card({ code: codes[0] })).card.shipped, false);
+  assert.equal((await card({ code: codes[0], shipped: true }, await sign({ sub: 'juniper' }))).http, 403);
+  assert.equal((await card({ code: codes[0], shipped: 'yes' })).http, 400);
+
+  const out = await card({ code: codes[0], shipped: true });
+  assert.deepEqual([out.card.status, out.card.shipped], ['open', true]);
+  await card({ code: codes[0], shipped: true });   // ticking twice counts once
+  await card({ code: codes[1], shipped: true });
+  assert.deepEqual(await tally(), { id, count: 4, claimed: 0, waiting: 2 });
+  assert.equal((await card({ code: codes[1], shipped: false })).card.shipped, false);
+  assert.equal((await tally()).waiting, 1);
+
+  // the buyer registers it: it's no longer waiting. un-registered, it's out and waiting again
+  assert.equal((await s.register(codes[0], { sub: 'juniper' })).status, 'registered');
+  assert.deepEqual(await tally(), { id, count: 4, claimed: 1, waiting: 0 });
+  assert.equal((await card({ code: codes[0], shipped: false })).http, 409);
+  await s.asOwner('POST', '/api/admin/codes/card', { code: codes[0], unregister: true });
+  assert.deepEqual(await tally(), { id, count: 4, claimed: 0, waiting: 1 });
+  assert.equal((await card({ code: codes[0] })).card.shipped, true);
+
+  // cancelling a shipped card takes it off the waiting tally, and a cancelled card can't be ticked
+  await card({ code: codes[0], cancelled: true });
+  assert.equal((await tally()).waiting, 0);
+  assert.equal((await card({ code: codes[0], shipped: true })).http, 409);
+  // the table says which are shipped, and removing the batch says how many shipped cards went with it
+  await card({ code: codes[2], shipped: true });
+  const table = await (await s.asOwner('GET', '/api/admin/codes/batch?id=' + id)).json();
+  assert.deepEqual(table.codes.filter((c) => c.shipped).map((c) => c.code), [codes[2]]);
+  assert.equal(table.batch.waiting, 1);
+  const gone = await (await s.asOwner('DELETE', '/api/admin/codes', { id })).json();
+  assert.deepEqual([gone.removed, gone.kept, gone.shipped], [4, 0, 1]);
 });

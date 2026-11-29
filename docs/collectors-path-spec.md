@@ -65,6 +65,12 @@ large aussie and large pomeranian, 50 each). Standard pins aren't numbered.
   the pin's number (large pins), the day it was registered and the account's email. While it's open the page asks
   for the batch's tally every 8 seconds (`/api/admin/codes/batch?id=&count=1`, one small read) and reads the
   whole table again only when the tally has changed.
+- Shipped (`POST /api/admin/codes/card { code, shipped: true | false }`; a tick box on each unregistered row of the
+  table): the owner's note that a card has gone out with a pin and is waiting to be registered. It changes nothing
+  about what the card does. The row reads "shipped, not registered", and the batch keeps a tally of cards out and
+  waiting (`waiting` on `code_batches/<id>`: up when ticked, down when the buyer registers it, when it's unticked or
+  cancelled), which the open table's quick check also watches. A registered card shows "yes"; a cancelled one
+  can't be ticked. Removing a batch warns when some of its cards are marked shipped.
 - Un-register a card (`POST /api/admin/codes/card { code, unregister: true }`; a button on each registered row of
   the table, and on a looked-up card): the pin comes out of that account's collection, the lock is removed and the
   card is open again for anyone who has it. The account's count is worked out afresh from the pins it still has

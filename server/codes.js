@@ -21,14 +21,16 @@
 //        where they've put their pins. x and y are the pin's middle, as a share of the board's width and height
 //        (0 to 1), so the board looks the same on a phone and a desk. r is the turn in degrees, z which pin is on
 //        top. Only pins already in their collection can be moved: the board never adds or removes a pin.
-//   (owner, through server/admin.js) codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, unregister, collectors
+//   (owner, through server/admin.js) codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, setShipped, unregister, collectors
 //
 // Firestore, server only (firestore.rules blocks browsers):
-//   codes/{CODE}                     { slug, size, batch, createdAt, claimedBy?, claimedAt?, cancelled?, free?, number? }
+//   codes/{CODE}                     { slug, size, batch, createdAt, claimedBy?, claimedAt?, cancelled?, free?, number?, shipped? }
+//                                    shipped: the owner's note that it has gone out with a pin
 //                                    free: the card for a pin on us. it joins the collection without a step
 //   code_claims/{CODE}               { uid, at }   made once, by whoever registers the card first. this is the lock:
 //                                                  Firestore refuses to make it twice, so two people can't both win
-//   code_batches/{id}                { slug, size, count, claimed, createdAt, createdBy, numbers? }   one print run
+//   code_batches/{id}                { slug, size, count, claimed, waiting, createdAt, createdBy, numbers? }   one print run.
+//                                    waiting: cards marked shipped that nobody has registered yet
 //   code_numbers/{slug}_{size}_{n}   { pin, number, code }   a numbered pin's number, taken by one working card
 //   code_tries/{uid}_{hour}          { count }     wrong guesses by one account in one hour
 //   users/{uid}/collection/{CODE}    { slug, size, at, on?, x?, y?, r?, z? }   the pins someone has registered, kept
@@ -202,6 +204,8 @@ async function register(env, uid, code, pins, fetchFn) {
   const atTheEnd = (before.charges || 0) >= PATH.pin;
   if (card.free !== true) writes.push({ add: userPath(uid), fields: atTheEnd ? ['lifetimeCharges'] : ['charges', 'lifetimeCharges'], data: { lastPinAt: at } });
   if (card.batch) writes.push({ add: 'code_batches/' + card.batch, field: 'claimed', data: { lastClaimAt: at } });
+  // it was out with a buyer and waiting: not any more
+  if (card.batch && card.shipped === true) writes.push({ add: 'code_batches/' + card.batch, field: 'waiting', by: -1, data: { lastClaimAt: at } });
   if (!(await firestoreCommit(env, writes, fetchFn))) {
     // someone got there a moment before (or this is a second press of the same button)
     const now = await firestoreGet(env, 'code_claims/' + code, fetchFn);
@@ -267,6 +271,8 @@ export async function codeCards(env, origin, fetchFn = fetch) {
   const rows = await firestoreList(env, 'code_batches', BATCHES_SHOWN, fetchFn);
   const batches = rows.map((b) => ({
     id: b.id, ...pinView(pins, b.slug, b.size), count: b.count || 0, claimed: b.claimed || 0, free: b.free === true,
+    // marked shipped by the owner and not registered yet
+    waiting: Math.max(0, b.waiting || 0),
     // a numbered run: which numbers this batch's cards carry, "1-25" or "3, 7-9"
     ...(b.numbers ? { numbers: b.numbers } : {}),
     at: b.createdAt ? new Date(b.createdAt).toISOString() : ''
@@ -334,6 +340,8 @@ function cardView(code, card) {
   return {
     code, status: card.cancelled === true ? 'cancelled' : card.claimedBy ? 'registered' : 'open',
     ...(card.number ? { number: card.number } : {}),
+    // the owner's own note that this card has gone out with a pin and is waiting to be registered
+    shipped: card.shipped === true,
     at: card.claimedAt ? new Date(card.claimedAt).toISOString() : ''
   };
 }
@@ -346,7 +354,7 @@ export async function batchCodes(env, origin, id, fetchFn = fetch, countOnly = f
   if (!b) return { error: 'no such batch', status: 404 };
   // just the tally: one small read, so the page's open table can ask every few seconds whether anything changed
   // (like glancing at the counter on a turnstile before going to look at the whole list)
-  if (countOnly) return { batch: { id, count: b.count || 0, claimed: b.claimed || 0 } };
+  if (countOnly) return { batch: { id, count: b.count || 0, claimed: b.claimed || 0, waiting: Math.max(0, b.waiting || 0) } };
   const pins = codePins(await siteProducts(env, origin));
   const rows = await firestoreQuery(env, 'codes', { batch: id }, BATCH_MAX, fetchFn);
   const codes = rows.map((r) => cardView(r.id, r)).sort((a, b2) => (a.number || 0) - (b2.number || 0) || a.code.localeCompare(b2.code));
@@ -359,7 +367,7 @@ export async function batchCodes(env, origin, id, fetchFn = fetch, countOnly = f
     try { const who = await firestoreGet(env, userPath(uid), fetchFn); emails[uid] = (who && who.email) || ''; } catch (e) { emails[uid] = ''; }
   }));
   rows.forEach((r) => { const c = codes.find((x) => x.code === r.id); if (c && r.claimedBy) c.email = emails[r.claimedBy] || ''; });
-  return { batch: { id, ...pinView(pins, b.slug, b.size), count: b.count || 0, claimed: b.claimed || 0, free: b.free === true, ...(of ? { of } : {}), at: b.createdAt ? new Date(b.createdAt).toISOString() : '' }, codes };
+  return { batch: { id, ...pinView(pins, b.slug, b.size), count: b.count || 0, claimed: b.claimed || 0, waiting: Math.max(0, b.waiting || 0), free: b.free === true, ...(of ? { of } : {}), at: b.createdAt ? new Date(b.createdAt).toISOString() : '' }, codes };
 }
 
 // Remove a print run: every card in it that nobody has registered is deleted and stops working (a numbered card's
@@ -373,16 +381,17 @@ export async function removeBatch(env, id, fetchFn = fetch) {
   const rows = await firestoreQuery(env, 'codes', { batch: id }, BATCH_MAX, fetchFn);
   const going = rows.filter((r) => !r.claimedBy);
   const kept = rows.length - going.length;
+  const shippedGone = going.filter((r) => r.shipped === true && r.cancelled !== true).length;
   const writes = going.map((r) => ({ remove: 'codes/' + r.id, any: true }));
   // a cancelled card gave its number up already (another card may have it now), so only working cards free theirs
   going.filter((r) => r.number && r.cancelled !== true).forEach((r) => writes.push({ remove: numberDoc(r.slug, r.size || 'standard', r.number), any: true }));
   // what's left of a numbered run says which numbers it still holds
   const keptNumbers = rows.filter((r) => r.claimedBy && r.number).map((r) => r.number).sort((x, y) => x - y);
   writes.push(kept
-    ? { change: 'code_batches/' + id, data: { count: kept, claimed: kept, trimmedAt: new Date(), ...(b.numbers ? { numbers: numberRanges(keptNumbers) } : {}) } }
+    ? { change: 'code_batches/' + id, data: { count: kept, claimed: kept, waiting: 0, trimmedAt: new Date(), ...(b.numbers ? { numbers: numberRanges(keptNumbers) } : {}) } }
     : { remove: 'code_batches/' + id, any: true });
   await firestoreCommit(env, writes, fetchFn);
-  return { removed: going.length, kept };
+  return { removed: going.length, kept, shipped: shippedGone };
 }
 
 // one card, by its code: { card: { code, status, at, pin, email } } or { error, status }
@@ -398,6 +407,26 @@ export async function lookUp(env, origin, typed, fetchFn = fetch) {
     email = (who && who.email) || '';
   }
   return { card: { ...cardView(code, card), pin: pinView(pins, card.slug, card.size, card.number), email, free: card.free === true } };
+}
+
+// Shipped: the owner's own note on a card that it has gone out with a pin (handed over at a fair, or packed in an
+// order) and is waiting for its buyer to register it. Like ticking a name off a guest list at the door: it changes
+// nothing about what the card does, it only tells the owner which cards are out in the world. A registered card
+// has plainly gone out already, and a cancelled one can't, so neither can be ticked.
+// { card } or { error, status }
+export async function setShipped(env, origin, typed, shipped, fetchFn = fetch) {
+  const found = await lookUp(env, origin, typed, fetchFn);
+  if (found.error) return found;
+  if (typeof shipped !== 'boolean') return { error: 'shipped must be true or false', status: 400 };
+  if (found.card.status !== 'open') return { error: found.card.status, status: 409 };
+  if (found.card.shipped === shipped) return found;
+  const code = found.card.code;
+  const card = await firestoreGet(env, 'codes/' + code, fetchFn);
+  const writes = [{ change: 'codes/' + code, data: { shipped, shippedAt: shipped ? new Date() : null } }];
+  // the batch keeps a tally of cards out and waiting, so an open table elsewhere notices the change
+  if (card.batch && (await firestoreGet(env, 'code_batches/' + card.batch, fetchFn))) writes.push({ add: 'code_batches/' + card.batch, field: 'waiting', by: shipped ? 1 : -1, data: { lastClaimAt: new Date() } });
+  if (!(await firestoreCommit(env, writes, fetchFn))) return { error: 'unavailable', status: 503 };
+  return lookUp(env, origin, typed, fetchFn);
 }
 
 // Un-register a card: the owner's undo for a card registered by mistake, or by the wrong person. The pin comes out
@@ -419,7 +448,11 @@ export async function unregister(env, origin, typed, fetchFn = fetch) {
     { remove: 'code_claims/' + code, any: true },
     { change: 'codes/' + code, data: { claimedBy: null, claimedAt: null, unregisteredAt: new Date() } }
   ];
-  if (card.batch && (await firestoreGet(env, 'code_batches/' + card.batch, fetchFn))) writes.push({ add: 'code_batches/' + card.batch, field: 'claimed', by: -1, data: { lastClaimAt: new Date() } });
+  if (card.batch && (await firestoreGet(env, 'code_batches/' + card.batch, fetchFn))) {
+    writes.push({ add: 'code_batches/' + card.batch, field: 'claimed', by: -1, data: { lastClaimAt: new Date() } });
+    // a card that had been marked shipped is back to being out with a buyer and waiting
+    if (card.shipped === true) writes.push({ add: 'code_batches/' + card.batch, field: 'waiting', data: { lastClaimAt: new Date() } });
+  }
   if (!(await firestoreCommit(env, writes, fetchFn))) return { error: 'unavailable', status: 503 };
   // the account's count, from the pins it still has. an account that has since been deleted has nothing to recount
   try {
@@ -439,7 +472,12 @@ export async function setCancelled(env, origin, typed, cancelled, fetchFn = fetc
   if (found.error) return found;
   if (typeof cancelled !== 'boolean') return { error: 'cancelled must be true or false', status: 400 };
   if (found.card.status === 'registered') return { error: 'registered', status: 409 };
-  const writes = [{ change: 'codes/' + found.card.code, data: { cancelled } }];
+  const writes = [{ change: 'codes/' + found.card.code, data: cancelled ? { cancelled, shipped: false } : { cancelled } }];
+  // a card marked shipped and then cancelled is no longer out and waiting
+  if (cancelled && found.card.shipped) {
+    const was = await firestoreGet(env, 'codes/' + found.card.code, fetchFn);
+    if (was && was.batch && (await firestoreGet(env, 'code_batches/' + was.batch, fetchFn))) writes.push({ add: 'code_batches/' + was.batch, field: 'waiting', by: -1, data: { lastClaimAt: new Date() } });
+  }
   // a numbered card: cancelling it frees its number for a new card, and putting it back takes the number again
   // (which can't be done once another card has it)
   const { pin } = found.card;
