@@ -1270,3 +1270,15 @@ one and any later ones, with no developer needed.
 - **A chosen code is easier to guess than a drawn one** if it follows a pattern (AUS22222, say). Fine for the odd
   card; not a way to make whole batches.
 
+## Pins on the board shine, in their own metal (2026-11-29)
+The owner asked for the virtual pins to catch the light now and then, silver or gold to match each pin's plating,
+and for a large pin to show which of the 50 it is when pointed at.
+- **A sweep of light, cut to the pin's shape.** The pin's own picture is used as a stencil for the light, so
+  nothing glints outside its outline and no new pictures are needed. Plain CSS, no library.
+- **Occasional, and out of step.** Each pin sweeps once every 6 to 11 seconds on its own clock, so a full board
+  twinkles instead of flashing all at once. Nothing moves for anyone who has asked their device for less motion.
+- **Plating is a fact about the pin**, kept in `products.json` (`"plating": "gold"`). Silver is assumed when it
+  isn't given, so the owner only needs to mark the gold ones.
+- **The number tag** ("7 of 50") pops up under a numbered pin on hover, and also when it's picked or reached by
+  keyboard, since a phone has no hover. It sits under the pin because the turn handle sits above.
+

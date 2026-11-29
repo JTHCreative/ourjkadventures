@@ -103,7 +103,9 @@ export function cleanCode(s) {
 // the pins that have code cards: [{ slug, name, prefix, sizes }]
 export function codePins(products) {
   return (products.items || []).filter((p) => p.kind === 'pin' && typeof p.code === 'string' && /^[A-Z]{3}$/.test(p.code))
-    .map((p) => ({ slug: p.slug, name: p.slug === 'golden' ? 'goldie' : p.name, prefix: p.code, sizes: p.sizes || ['standard'], numbered: numberedSizes(p) }));
+    .map((p) => ({ slug: p.slug, name: p.slug === 'golden' ? 'goldie' : p.name, prefix: p.code, sizes: p.sizes || ['standard'], numbered: numberedSizes(p),
+      // the metal the pin is plated in, for its shine in my collection. silver unless products.json says gold
+      plating: p.plating === 'gold' ? 'gold' : 'silver' }));
 }
 // Numbered pins: some sizes are made in a numbered run ("numbered": { "large": 50 } in products.json: the large
 // aussie is one of 50). Each of those cards carries its pin's number, 1 to 50, and no two working cards for the
@@ -137,7 +139,7 @@ function pinView(pins, slug, size, number) {
   const p = pins.find((x) => x.slug === slug);
   const of = p && p.numbered ? p.numbered[size || 'standard'] : 0;
   return {
-    slug, size: size || 'standard', name: p ? p.name : slug.replace(/-/g, ' '),
+    slug, size: size || 'standard', name: p ? p.name : slug.replace(/-/g, ' '), plating: p ? p.plating : 'silver',
     ...(Number.isInteger(number) && number > 0 ? { number, of: of || number } : {})
   };
 }

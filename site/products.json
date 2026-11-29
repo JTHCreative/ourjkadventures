@@ -9,6 +9,7 @@
     {
       "slug": "aussie",
       "code": "AUS",
+      "plating": "silver",
       "numbered": { "large": 50 },
       "name": "aussie",
       "kind": "pin",
@@ -131,6 +132,7 @@
     {
       "slug": "pomeranian",
       "code": "POM",
+      "plating": "gold",
       "numbered": { "large": 50 },
       "name": "pomeranian",
       "kind": "pin",

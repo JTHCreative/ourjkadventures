@@ -100,6 +100,12 @@ An account page (noindex, no Meta Pixel), linked from `/account` and from the "i
   board; a tap puts it up. On the board a pin can be dragged, turned with its round handle, turned in steps
   with buttons, brought to the front, or taken back down to the tray. Keyboard: arrow keys move (shift for
   bigger steps), `[` and `]` turn. Two of the same pin are two pins.
+- **Shine**: every pin picture (board and tray) has a band of light that sweeps across it once every 6 to 11
+  seconds, each pin on its own time. Silver or gold to match the pin's plating (`plating` on the pin in
+  `products.json`; silver when not given), and cut to the pin's outline by using its picture as a CSS mask. Off
+  under reduced motion.
+- **Numbered pins** show a small tag under them, "7 of 50", that pops up when the pin is pointed at, picked or
+  reached by keyboard, and follows the pin as it moves.
 - **Places are shares of the board, not pixels**: x and y are the pin's middle from 0 to 1, r the turn in
   degrees, z which is on top. The board is square, so it looks the same on a phone and a desk.
 - **Saving**: a moment after the last move, `POST /api/collection/board` with only the pins that changed. The
