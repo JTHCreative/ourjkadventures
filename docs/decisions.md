@@ -426,6 +426,8 @@ goldie and rottweiler were already built this way. Model `?v=` went to 8.
   applies a `transform` on any shape, not just circles and ellipses (the rottweiler's SVG builds the same). The file
   also had a dark rectangle at the bottom of the drawing, fully covered by the face. New model 999 KB, still gold,
   and a new picture, under the same `?v=` as the rottweiler.
+- **Pit bull again, 2026-12:** new pit bull art (a brown nose, a dark smile and plain dark eyes with a silver
+  outline), so a new model, 648 KB, still silver, and a new picture. Model `?v=` went to 10 and the pictures' to 9.
 
 
 ## 2026-11 Reels on backing cards
