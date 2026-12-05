@@ -420,6 +420,12 @@ goldie and rottweiler were already built this way. Model `?v=` went to 8.
   Earlier pins build with the same shapes; the files just stop carrying data nothing used.
 - **Rottweiler again, 2026-12:** new rottweiler art (finer gold lines in the eyes), so a new model, 726 KB, still
   gold, and a new picture. Model `?v=` went to 9 and the pictures' to 8.
+- **German shepherd again, 2026-12:** new art sent as an Illustrator `.ai` file. A modern `.ai` is a PDF inside, so
+  `pdftocairo -svg art.ai out.svg` turns it into an SVG; its colours come out as `rgb(..%)` and its shapes are often
+  drawn at 0,0 and moved into place with a `transform`, so the colours were turned into hex by hand and the script now
+  applies a `transform` on any shape, not just circles and ellipses (the rottweiler's SVG builds the same). The file
+  also had a dark rectangle at the bottom of the drawing, fully covered by the face. New model 999 KB, still gold,
+  and a new picture, under the same `?v=` as the rottweiler.
 
 
 ## 2026-11 Reels on backing cards
