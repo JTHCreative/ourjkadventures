@@ -125,7 +125,12 @@ def element_d(el):
     """A <path>, <circle> or <ellipse> as path data (with its transform applied); None for anything else."""
     tag = el.tag.split('}')[-1]
     if tag == 'path':
-        return el.get('d') or ''
+        d = el.get('d') or ''
+        if d and el.get('transform'):   # e.g. a file converted from a PDF or .ai: shapes drawn at 0,0 then moved
+            path = Path(d) * Matrix(el.get('transform'))
+            path.reify()
+            d = path.d()
+        return d
     if tag not in ('circle', 'ellipse'):
         return None
     cx, cy = float(el.get('cx', 0)), float(el.get('cy', 0))
