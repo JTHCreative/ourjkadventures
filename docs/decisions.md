@@ -418,6 +418,8 @@ goldie and rottweiler were already built this way. Model `?v=` went to 8.
 - **The borrowed parts live in their own file.** The post, rubber clutch and metal finishes came from `corgi.glb`,
   which is now rebuilt too, so they're kept in `scripts/pin-back.glb` (taken from the original corgi model).
   Earlier pins build with the same shapes; the files just stop carrying data nothing used.
+- **Rottweiler again, 2026-12:** new rottweiler art (finer gold lines in the eyes), so a new model, 726 KB, still
+  gold, and a new picture. Model `?v=` went to 9 and the pictures' to 8.
 
 
 ## 2026-11 Reels on backing cards
