@@ -27,7 +27,8 @@ import { fromOurSite } from './same-site.js';
 const GRAPH = 'https://graph.facebook.com/v26.0';
 const BROWSER_EVENTS = ['ViewContent', 'AddToCart', 'InitiateCheckout'];
 const ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
-const KEY_RE = /^[a-z0-9-]{1,40}(:[a-z]{1,10})?$/;
+// "aussie", "aussie:large", "bay-area-pin-board+frame+message" (a board with add-ons)
+const KEY_RE = /^[a-z0-9-]{1,40}(:[a-z]{1,10})?(\+[a-z]{1,12}){0,4}$/;
 const COOKIE_RE = /^fb\.\d\.\d{6,20}\.[A-Za-z0-9._-]{1,300}$/;
 const PATH_RE = /^\/[A-Za-z0-9/._-]{0,120}$/;
 const MAX_ITEMS = 30;
@@ -78,7 +79,7 @@ export function productData(catalog, lines) {
     count += l.qty;
   }
   if (lines.length === 1) {
-    const slug = lines[0].key.split(':')[0];
+    const slug = lines[0].key.split(/[:+]/)[0];
     const p = (catalog.items || []).find((x) => x.slug === slug);
     if (p && p.name) out.content_name = p.name;
   }

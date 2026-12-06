@@ -121,3 +121,57 @@ export async function stockCounts(env, ids, fetchFn = fetch) {
   }
   return out;
 }
+
+// one modifier (an add-on, like a board's frame), boiled down like a variation. Square keeps add-ons as
+// "modifiers" in a "modifier list" attached to the item; the price is the modifier's own, or its location's
+function describeModifier(mod, list, loc) {
+  const d = mod.modifier_data || {};
+  const over = (d.location_overrides || []).find((o) => o.location_id === loc) || {};
+  const money = over.price_money || d.price_money;
+  const listName = (list && list.modifier_list_data && list.modifier_list_data.name) || '';
+  return {
+    id: mod.id,
+    label: (listName ? listName + ': ' : '') + (d.name || ''),
+    price_cents: money && Number.isInteger(money.amount) ? money.amount : null,
+    currency: (money && money.currency) || 'USD',
+    marked_sold_out: over.sold_out === true,
+    sellable: atLocation(mod, loc) && (!list || atLocation(list, loc))
+  };
+}
+
+// Every add-on (modifier) at our location: the choices for a product's add-ons on the admin page.
+export async function listModifiers(env, fetchFn = fetch) {
+  const loc = env.SQUARE_LOCATION_ID;
+  const out = [];
+  let cursor = '';
+  for (let page = 0; page < 50; page++) {
+    const data = await call(env, 'GET', '/v2/catalog/list?types=MODIFIER_LIST' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), null, fetchFn);
+    for (const list of data.objects || []) {
+      for (const m of (list.modifier_list_data && list.modifier_list_data.modifiers) || []) {
+        const one = describeModifier(m, list, loc);
+        if (one.sellable) out.push(one);
+      }
+    }
+    cursor = data.cursor;
+    if (!cursor) break;
+  }
+  return out.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+// The named add-ons, as { id: description }. Missing or deleted ones are simply left out.
+export async function getModifiers(env, ids, fetchFn = fetch) {
+  const out = {};
+  if (!ids.length) return out;
+  const loc = env.SQUARE_LOCATION_ID;
+  for (let i = 0; i < ids.length; i += 1000) {
+    const data = await call(env, 'POST', '/v2/catalog/batch-retrieve',
+      { object_ids: ids.slice(i, i + 1000), include_related_objects: true }, fetchFn);
+    const lists = {};
+    for (const o of data.related_objects || []) if (o.type === 'MODIFIER_LIST') lists[o.id] = o;
+    for (const m of data.objects || []) {
+      if (m.type !== 'MODIFIER' || m.is_deleted) continue;
+      out[m.id] = describeModifier(m, lists[m.modifier_data && m.modifier_data.modifier_list_id], loc);
+    }
+  }
+  return out;
+}

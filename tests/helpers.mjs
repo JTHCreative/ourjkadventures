@@ -132,6 +132,14 @@ export function fakeSquare() {
     sqItem('I_ELSE', 'Elsewhere Pin', 'V_ELSE', 1000, { loc: 'other-loc' })
   ];
   const stock = { V_AUS: 3, V_AUS_L: 48, V_POM: 5, V_OLD: 9, V_ELSE: 9 };
+  // add-ons: one modifier list, "Board Add-ons", with a frame ($35) and a custom message ($15)
+  const sqMod = (id, name, cents) => ({ type: 'MODIFIER', id, is_deleted: false, present_at_all_locations: true,
+    modifier_data: { name, price_money: { amount: cents, currency: 'USD' }, modifier_list_id: 'ML_BOARD' } });
+  const modifierLists = [{
+    type: 'MODIFIER_LIST', id: 'ML_BOARD', is_deleted: false, present_at_all_locations: true,
+    modifier_list_data: { name: 'Board Add-ons', modifiers: [sqMod('M_FRAME', 'Frame', 3500), sqMod('M_MSG', 'Custom Message', 1500)] }
+  }];
+  const modifiers = () => modifierLists.flatMap((l) => l.modifier_list_data.modifiers);
   const links = [];
   const orders = [];
   const payments = [];
@@ -139,12 +147,14 @@ export function fakeSquare() {
   const variations = () => items.flatMap((i) => i.item_data.variations);
   const fetchFn = async (url, opts = {}) => {
     calls.push((opts.method || 'GET') + ' ' + url);
+    if (url.includes('/v2/catalog/list?types=MODIFIER_LIST')) return Response.json({ objects: modifierLists });
     if (url.includes('/v2/catalog/list')) return Response.json({ objects: items });
     if (url.endsWith('/v2/catalog/batch-retrieve')) {
       const ids = JSON.parse(opts.body).object_ids;
       const objects = variations().filter((v) => ids.includes(v.id));
       const related = items.filter((i) => objects.some((v) => v.item_variation_data.item_id === i.id));
-      return Response.json({ objects, related_objects: related });
+      const mods = modifiers().filter((m) => ids.includes(m.id));
+      return Response.json({ objects: [...objects, ...mods], related_objects: [...related, ...(mods.length ? modifierLists : [])] });
     }
     if (url.endsWith('/v2/inventory/counts/batch-retrieve')) {
       const b = JSON.parse(opts.body);
@@ -177,7 +187,11 @@ export function fakeSquare() {
         // a line typed in by hand (no catalog item) carries its own name and price, like the real one
         const v = l.catalog_object_id ? variations().find((x) => x.id === l.catalog_object_id) : null;
         const price = v ? v.item_variation_data.price_money.amount : l.base_price_money.amount;
-        const gross = price * Number(l.quantity);
+        // modifiers (add-ons) priced from the catalog, once per item on the line
+        const bad = (l.modifiers || []).find((m) => !modifiers().some((x) => x.id === m.catalog_object_id));
+        if (bad) throw Object.assign(new Error('modifier'), { id: bad.catalog_object_id });
+        const extra = (l.modifiers || []).reduce((n, m) => n + modifiers().find((x) => x.id === m.catalog_object_id).modifier_data.price_money.amount, 0);
+        const gross = (price + extra) * Number(l.quantity);
         const tax = o.pricing_options && o.pricing_options.auto_apply_taxes ? Math.round(gross * 0.09375) : 0;
         return { ...l, base_price_money: { amount: price, currency: 'USD' }, gross_sales_money: { amount: gross, currency: 'USD' }, total_tax_money: { amount: tax, currency: 'USD' }, total_money: { amount: gross + tax, currency: 'USD' } };
       });
@@ -213,7 +227,7 @@ export function fakeSquare() {
     }
     return null;
   };
-  return { items, stock, links, orders, payments, calls, fetchFn };
+  return { items, modifierLists, stock, links, orders, payments, calls, fetchFn };
 }
 
 // Google and Square together, for code that talks to both

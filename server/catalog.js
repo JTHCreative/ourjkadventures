@@ -12,10 +12,13 @@
 //                      products the owner put in the featured carousel (only ones in stock, at most eight)
 //
 // A pin's standard size has the key "aussie"; its large size "aussie:large". The bag uses these keys.
+// A product with add-ons (the bay area board's frame and custom message, `addons` in products.json) also sells
+// as "bay-area-pin-board+frame", "bay-area-pin-board+message" and "bay-area-pin-board+frame+message": the same
+// Square item, with each add-on as a Square modifier (its price is Square's too, linked on /admin like the sizes)
 
 import { configured, firestoreGet, firestoreSet } from './firebase.js';
 import { isShopOpen } from './shop.js';
-import { squareConfigured, squareMode, getVariations, stockCounts } from './square.js';
+import { squareConfigured, squareMode, getVariations, getModifiers, stockCounts } from './square.js';
 import { readShopStates, isAvailable, isPreorder, isEarly, readTallies } from './interest.js';
 import { preorderDateFor } from './preorder-words.js';
 import { emailConfigured } from './email.js';
@@ -47,6 +50,30 @@ export function siteKeys(products) {
     const sizes = (Array.isArray(p.sizes) && p.sizes.length ? p.sizes : ['standard']).filter((s) => SIZES.includes(s));
     for (const size of sizes) out.push({ key: sizeKey(p.slug, size), slug: p.slug, size, name: p.name, kind: p.kind, series: p.series || '' });
   }
+  return out;
+}
+
+// every add-on the website could sell: [{ key: "bay-area-pin-board+frame", slug, id, name, label, letters }].
+// label: the words by its tick box on the product's page.
+// letters: the add-on asks for words (the custom message), at most this many
+export const ADDON_MAX_LETTERS = 80;
+export function siteAddons(products) {
+  const out = [];
+  for (const p of products.items || []) {
+    for (const a of Array.isArray(p.addons) ? p.addons : []) {
+      if (!a || typeof a.id !== 'string' || !/^[a-z]{1,12}$/.test(a.id)) continue;
+      const letters = Number.isInteger(a.letters) && a.letters > 0 ? Math.min(a.letters, ADDON_MAX_LETTERS) : 0;
+      out.push({ key: p.slug + '+' + a.id, slug: p.slug, id: a.id, name: String(a.name || a.id), ...(a.label ? { label: String(a.label) } : {}), ...(letters ? { letters } : {}) });
+    }
+  }
+  return out;
+}
+// "bay-area-pin-board" + ["frame", "message"] = "bay-area-pin-board+frame+message"
+export function addonKey(base, ids) { return ids.length ? base + '+' + ids.join('+') : base; }
+// every non-empty pick of add-ons, in their products.json order: [a], [b], [a, b]
+function addonPicks(list) {
+  const out = [];
+  for (let mask = 1; mask < 1 << list.length; mask++) out.push(list.filter((_, i) => mask & (1 << i)));
   return out;
 }
 
@@ -89,6 +116,7 @@ async function build(env, origin, fetchFn) {
   const open = await isShopOpen(env, fetchFn);
   let links = {};
   let variations = {};
+  let modifiers = {};
   let counts = {};
   let availability = {};
   let preorder = {};
@@ -100,11 +128,14 @@ async function build(env, origin, fetchFn) {
       links = await readLinks(env, fetchFn);
       ({ available: availability, preorder, dates, early } = await readShopStates(env, fetchFn));
     }
-    const ids = [...new Set(Object.values(links))];
+    // add-on links ("bay-area-pin-board+frame") point at Square modifiers, the rest at item variations
+    const ids = [...new Set(Object.entries(links).filter(([k]) => !k.includes('+')).map(([, v]) => v))];
+    const modIds = [...new Set(Object.entries(links).filter(([k]) => k.includes('+')).map(([, v]) => v))];
     if (ids.length && squareConfigured(env)) {
       variations = await getVariations(env, ids, fetchFn);
       counts = await stockCounts(env, Object.keys(variations), fetchFn);
     }
+    if (modIds.length && squareConfigured(env)) modifiers = await getModifiers(env, modIds, fetchFn);
   } catch (e) {
     // Square or Firestore is resting: the shelf shows everything as sold out until it answers again
     console.log('catalog: ' + e.message);
@@ -122,8 +153,14 @@ async function build(env, origin, fetchFn) {
   }
 
   const byKey = {};
+  const addonsOf = {};
+  for (const a of siteAddons(products)) (addonsOf[a.slug] = addonsOf[a.slug] || []).push(a);
   const items = (products.items || []).map((p) => {
     const sizes = [];
+    // the add-ons on sale: linked to a Square modifier with a price, not ticked sold out in Square
+    const addons = (addonsOf[p.slug] || []).map((a) => ({ a, m: modifiers[links[a.key]] }))
+      .filter(({ m }) => m && m.sellable && m.price_cents !== null && !m.marked_sold_out)
+      .map(({ a, m }) => ({ id: a.id, name: a.name, ...(a.label ? { label: a.label } : {}), price_cents: m.price_cents, modifier_id: m.id, ...(a.letters ? { letters: a.letters } : {}) }));
     const available = isAvailable(availability, p.slug);
     const onPreorder = isPreorder(preorder, p.slug);
     // a pre-order is only for sale with its date (today or later). without one: "being made now. coming soon."
@@ -139,9 +176,21 @@ async function build(env, origin, fetchFn) {
       const stock = onPreorder ? PREORDER_MAX : v.marked_sold_out ? 0 : (counts[v.id] || 0);
       byKey[k.key] = { variation_id: v.id, price_cents: v.price_cents, currency: v.currency, stock, marked_sold_out: onPreorder ? false : v.marked_sold_out, slug: p.slug, size: k.size, kind: p.kind, ...(onPreorder ? { preorder: true } : {}), ...(collectorsFirst ? { early: true } : {}) };
       sizes.push({ size: k.size, key: k.key, price_cents: v.price_cents, stock, ...(onPreorder ? { preorder: true } : {}) });
+      // the same size with add-ons: the same Square item (and shelf), with modifiers on top of its price
+      for (const pick of addonPicks(addons)) {
+        const letters = (pick.find((a) => a.letters) || {}).letters;
+        byKey[addonKey(k.key, pick.map((a) => a.id))] = {
+          ...byKey[k.key], base: k.key,
+          price_cents: v.price_cents + pick.reduce((n, a) => n + a.price_cents, 0),
+          addons: pick.map((a) => ({ id: a.id, name: a.name, modifier_id: a.modifier_id })),
+          ...(letters ? { letters } : {})
+        };
+      }
     }
     return {
       slug: p.slug, name: p.name, kind: p.kind, series: p.series || '', description: p.description || '', sizes,
+      // the add-ons it can have, with Square's prices. only while a size is on sale
+      ...(addons.length && sizes.length ? { addons: addons.map(({ modifier_id, ...a }) => a) } : {}),
       // a pup's breed and its few sentences, shown on the board and on its own page (server/pup-pages.js)
       ...(p.breed ? { breed: p.breed } : {}), ...(p.about ? { about: p.about } : {}),
       available, preorder: onPreorder, interest: available || onPreorder ? 0 : interest[p.slug] || 0,

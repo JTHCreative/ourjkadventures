@@ -27,7 +27,18 @@ import { cleanHeardFrom } from './heard-from.js';
 import { purchaseDetails, purchaseEvent } from './meta.js';
 
 const MAX_LINES = 30;
-export const lineUid = (key) => key.replace(/:/g, '.');
+// Square allows only letters, numbers, dots, underscores and hyphens in a uid: "aussie:large" is "aussie.large",
+// "bay-area-pin-board+frame" is "bay-area-pin-board_frame". slugs never have a dot or an underscore
+export const lineUid = (key) => key.replace(/:/g, '.').replace(/\+/g, '_');
+
+// the words a buyer asked us to print on a board (the custom message add-on): one line, plain letters, at most
+// `letters` long. null when it's missing or too long, so the order is refused rather than printed wrong
+export function cleanBoardMessage(raw, letters) {
+  if (typeof raw !== 'string') return null;
+  const s = raw.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s || [...s].length > letters) return null;
+  return s;
+}
 const MAX_QTY = 20;
 export const TIP_PERCENTS = [5, 10, 15];
 export const TIP_MAX_CENTS = 10000;
@@ -179,12 +190,20 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (addressNeeded && !heard) return { res: json({ error: 'heard_from' }, 400) };
 
   const qtyByKey = {};
+  // a board with the custom message add-on: the words to print, one per bag line (every board on it gets the same)
+  const messageByKey = {};
   for (const w of wanted) {
     const key = w && w.key;
     const qty = Math.floor(Number(w && w.qty));
     if (typeof key !== 'string' || !catalog.byKey[key] || !(qty >= 1) || qty > MAX_QTY) return { res: json({ error: 'bad item' }, 400) };
     qtyByKey[key] = (qtyByKey[key] || 0) + qty;
     if (qtyByKey[key] > MAX_QTY) return { res: json({ error: 'bad item' }, 400) };
+    const letters = catalog.byKey[key].letters;
+    if (letters) {
+      const words = cleanBoardMessage(w.message, letters);
+      if (!words || (messageByKey[key] && messageByKey[key] !== words)) return { res: json({ error: 'message', key, letters }, 400) };
+      messageByKey[key] = words;
+    }
   }
 
   // collectors first: a pin the owner has switched to "collectors first" can only be bought by a signed-in account
@@ -206,7 +225,10 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   }
   // the "sold out" tick in the Square dashboard counts as none on the shelf
   const left = (k) => (catalog.byKey[k].preorder ? MAX_QTY : catalog.byKey[k].marked_sold_out ? 0 : onShelf[catalog.byKey[k].variation_id] || 0);
-  const short = keys.filter((k) => qtyByKey[k] > left(k));
+  // a board with and without a frame comes off the same shelf: count every line of one Square item together
+  const wantedOf = {};
+  shelfKeys.forEach((k) => { const v = catalog.byKey[k].variation_id; wantedOf[v] = (wantedOf[v] || 0) + qtyByKey[k]; });
+  const short = keys.filter((k) => (catalog.byKey[k].preorder ? qtyByKey[k] : wantedOf[catalog.byKey[k].variation_id]) > left(k));
   if (short.length) return { res: json({ error: 'stock', items: short.map((k) => ({ key: k, stock: left(k) })) }, 409) };
 
   // the collector's path: a pin on us. the browser only names which pin; whether they've earned one is ours to check
@@ -240,10 +262,18 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   // pointing at the Square item (not typing a name and price) is what lets Square lower the stock count.
   // each line's uid is its key with the ":" swapped for "." ("aussie.large"): Square allows only letters, numbers,
   // dots, underscores and hyphens there, and slugs never have a dot, so each line stays its own
-  const lines = keys.map((k) => ({
-    uid: lineUid(k), catalog_object_id: catalog.byKey[k].variation_id, quantity: String(qtyByKey[k]),
-    ...(catalog.byKey[k].preorder ? { note: pinWords(k) } : {})
-  }));
+  // add-ons ride on their line as Square modifiers, so Square prices them and shows them with the item. the
+  // board's message goes in the line's note, where the owner sees it in the Square dashboard and on /admin
+  const messageWords = (k) => 'print on the board: "' + messageByKey[k] + '"';
+  const lines = keys.map((k) => {
+    const en = catalog.byKey[k];
+    const note = [en.preorder ? pinWords(k) : '', messageByKey[k] ? messageWords(k) : ''].filter(Boolean).join(' / ');
+    return {
+      uid: lineUid(k), catalog_object_id: en.variation_id, quantity: String(qtyByKey[k]),
+      ...(en.addons ? { modifiers: en.addons.map((a) => ({ catalog_object_id: a.modifier_id, quantity: '1' })) } : {}),
+      ...(note ? { note } : {})
+    };
+  });
   const currency = catalog.currency;
   const itemsCents = keys.reduce((n, k) => n + catalog.byKey[k].price_cents * qtyByKey[k], 0);
   if (freePin) {
@@ -289,6 +319,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (heard) notes.push('found us: ' + heard.label);
   if (preorderKeys.length) notes.push(preorderWords);
   if (freePin) notes.push("collector's path: a " + freePin.words + ' on us');
+  keys.filter((k) => messageByKey[k]).forEach((k) => notes.push(messageWords(k)));
   if (charge.free) {
     notes.push('free ' + shipWords);
   } else {

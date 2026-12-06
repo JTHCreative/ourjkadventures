@@ -171,3 +171,20 @@ test('the owner links products; bad keys, unknown items and doubles are refused'
   assert.deepEqual((await r.json()).links, { aussie: 'V_AUS', 'aussie:large': 'V_AUS_L' });
   assert.equal((await w.go('POST', '/api/admin/products', await sign({}), { links: {} })).status, 403);
 });
+
+test('the board\'s add-ons link to Square modifiers: listed for the owner, saved, and checked like the sizes', async () => {
+  const w = world();
+  const t = await sign({ email: OWNER });
+  const body = await (await w.go('GET', '/api/admin/products', t)).json();
+  assert.deepEqual(body.addons.map((a) => a.key), ['bay-area-pin-board+frame', 'bay-area-pin-board+message']);
+  assert.equal(body.addons[1].letters, 40);
+  assert.deepEqual(body.modifiers.map((m) => [m.id, m.label, m.price_cents]), [['M_MSG', 'Board Add-ons: Custom Message', 1500], ['M_FRAME', 'Board Add-ons: Frame', 3500]]);
+  // an add-on can't point at an item, nor a size at a modifier, nor two add-ons at one modifier
+  assert.equal((await w.go('POST', '/api/admin/products', t, { links: { 'bay-area-pin-board+frame': 'V_AUS' } })).status, 400);
+  assert.equal((await w.go('POST', '/api/admin/products', t, { links: { aussie: 'M_FRAME' } })).status, 400);
+  assert.equal((await w.go('POST', '/api/admin/products', t, { links: { 'bay-area-pin-board+frame': 'M_FRAME', 'bay-area-pin-board+message': 'M_FRAME' } })).status, 400);
+  assert.equal((await w.go('POST', '/api/admin/products', t, { links: { 'aussie+frame': 'M_FRAME' } })).status, 400);
+  const r = await w.go('POST', '/api/admin/products', t, { links: { 'bay-area-pin-board': 'V_AUS_L', 'bay-area-pin-board+frame': 'M_FRAME', 'bay-area-pin-board+message': 'M_MSG' } });
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).links, { 'bay-area-pin-board': 'V_AUS_L', 'bay-area-pin-board+frame': 'M_FRAME', 'bay-area-pin-board+message': 'M_MSG' });
+});

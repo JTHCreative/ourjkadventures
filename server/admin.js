@@ -10,7 +10,8 @@
 //   GET  /api/admin/photo?id=…  a review photo, approved or not, so the owner can look before approving
 //   GET  /api/admin/products  website products, the Square items they could be, the links chosen,
 //                             and each product's available switch and "i'm interested" tally
-//   POST /api/admin/products  { links: { "aussie": "<square variation id>", "aussie:large": "", ... } }
+//   POST /api/admin/products  { links: { "aussie": "<square variation id>", "aussie:large": "", ...,
+//                             "bay-area-pin-board+frame": "<square modifier id>" } }  add-ons link to Square modifiers
 //   GET  /api/admin/featured  products that could go in the shop's featured carousel, their stock, and the picks
 //   POST /api/admin/featured  { slugs: ["corgi", "aussie", ...] }  at most eight; a new pick must be in stock
 //   POST /api/admin/availability  { slug, available: true|false }  not available: off sale, shows "i'm interested"
@@ -61,8 +62,8 @@
 import { configured, userFromRequest } from './firebase.js';
 import { readShopSwitch, setShopOpen } from './shop.js';
 import { pendingReviews, setReviewStatus, REVIEW_STATUSES, ownerPhoto } from './reviews.js';
-import { siteProducts, siteKeys, readLinks, saveLinks, freshCatalog, readFeatured, saveFeatured, stockOf, MAX_FEATURED, forgetCatalog } from './catalog.js';
-import { squareConfigured, squareMode, listVariations, stockCounts } from './square.js';
+import { siteProducts, siteKeys, siteAddons, readLinks, saveLinks, freshCatalog, readFeatured, saveFeatured, stockOf, MAX_FEATURED, forgetCatalog } from './catalog.js';
+import { squareConfigured, squareMode, listVariations, listModifiers, stockCounts } from './square.js';
 import { instagramStatus } from './instagram.js';
 import { readAvailability, setAvailable, readPreorder, setPreorder, readEarly, setEarly, readInterest, readAsked, closeRound, readPreorderDates, setPreorderDate, cleanDate } from './interest.js';
 import { shopToday } from './preorder-words.js';
@@ -400,9 +401,13 @@ export async function admin(request, env, fetchFn = fetch) {
 
 /* ---------- products: which Square item is which website product ---------- */
 async function productLinks(request, env, fetchFn) {
-  const keys = siteKeys(await siteProducts(env, request.url));
+  const products = await siteProducts(env, request.url);
+  const keys = siteKeys(products);
+  // the add-ons each product can have (the board's frame and custom message), each linked to a Square modifier
+  const addons = siteAddons(products);
   const links = await readLinks(env, fetchFn);
   let square = null;
+  let modifiers = null;
   let squareError = null;
   if (!squareConfigured(env)) squareError = 'not configured';
   else {
@@ -413,6 +418,9 @@ async function productLinks(request, env, fetchFn) {
         id: v.id, label: v.label, sku: v.sku, price_cents: v.price_cents, tracked: v.tracked,
         stock: v.marked_sold_out ? 0 : counts[v.id] || 0
       }));
+      modifiers = addons.length
+        ? (await listModifiers(env, fetchFn)).map((m) => ({ id: m.id, label: m.label, price_cents: m.price_cents, sold_out: m.marked_sold_out }))
+        : [];
     } catch (e) {
       console.log('admin square list', e.message);
       squareError = /401|403|UNAUTHORIZED|FORBIDDEN|SCOPE/i.test(e.message) ? 'permission' : 'unreachable';
@@ -429,21 +437,24 @@ async function productLinks(request, env, fetchFn) {
   const preorderDates = await readPreorderDates(env, fetchFn);
   const onEarly = await readEarly(env, fetchFn);
   const early = Object.fromEntries(slugs.map((s) => [s, onEarly[s] === true]));
-  return { mode: squareMode(env), products: keys, links, square, squareError, available, preorder, early, preorderDates, today: shopToday(), interest: await readInterest(env, fetchFn),
+  return { mode: squareMode(env), products: keys, addons, modifiers, links, square, squareError, available, preorder, early, preorderDates, today: shopToday(), interest: await readInterest(env, fetchFn),
     // how many asked in the last round, for products that arrived and had their "it's here" sent
     asked: await readAsked(env, fetchFn) };
 }
 
 async function changeLinks(request, env, wanted, fetchFn) {
   if (!wanted || typeof wanted !== 'object' || Array.isArray(wanted)) return { error: 'links' };
-  const allowedKeys = new Set(siteKeys(await siteProducts(env, request.url)).map((k) => k.key));
+  const products = await siteProducts(env, request.url);
+  const allowedKeys = new Set(siteKeys(products).map((k) => k.key));
+  const addonKeys = new Set(siteAddons(products).map((a) => a.key));
   const known = new Set((await listVariations(env, fetchFn)).map((v) => v.id));
+  const knownMods = addonKeys.size ? new Set((await listModifiers(env, fetchFn)).map((m) => m.id)) : new Set();
   const links = {};
   const used = new Set();
   for (const [key, id] of Object.entries(wanted)) {
-    if (!allowedKeys.has(key)) return { error: 'unknown product ' + key };
+    if (!allowedKeys.has(key) && !addonKeys.has(key)) return { error: 'unknown product ' + key };
     if (id === '' || id === null) continue;
-    if (typeof id !== 'string' || !known.has(id)) return { error: 'unknown square item for ' + key };
+    if (typeof id !== 'string' || !(addonKeys.has(key) ? knownMods : known).has(id)) return { error: 'unknown square item for ' + key };
     // one Square item can stand behind only one website product, or its stock would be counted twice
     if (used.has(id)) return { error: 'used twice', key };
     used.add(id);

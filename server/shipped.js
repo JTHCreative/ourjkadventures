@@ -76,8 +76,13 @@ export async function namer(env, origin, fetchFn) {
   return (line) => {
     const hit = byVariation[line.catalog_object_id];
     const qty = Number(line.quantity) || 1;
-    if (!hit || !hit.product) return { name: String(line.name || 'item').toLowerCase(), qty, slug: null, path: '/shop' };
-    return { name: (hit.size === 'large' ? 'large ' : '') + productNoun(hit.product), qty, slug: hit.product.slug, path: productPath(hit.product) };
+    // add-ons (Square modifiers, like the board's frame) and the words to print on a board (the line's note)
+    const extras = (line.modifiers || []).map((m) => String(m.name || '').toLowerCase()).filter(Boolean);
+    const withWords = extras.length ? ', with ' + (extras.length > 1 ? extras.slice(0, -1).join(', ') + ' and ' + extras[extras.length - 1] : extras[0]) : '';
+    const said = /print on the board: "(.*)"/.exec(line.note || '');
+    const more = said ? { message: said[1] } : {};
+    if (!hit || !hit.product) return { name: String(line.name || 'item').toLowerCase() + withWords, qty, slug: null, path: '/shop', ...more };
+    return { name: (hit.size === 'large' ? 'large ' : '') + productNoun(hit.product) + withWords, qty, slug: hit.product.slug, path: productPath(hit.product), ...more };
   };
 }
 
