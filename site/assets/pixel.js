@@ -95,7 +95,7 @@ function details(items) {
     count += qty;
   });
   if (items.length === 1) {
-    var slug = String(items[0].key).split(':')[0];
+    var slug = String(items[0].key).split(/[:+]/)[0];
     var p = (cat.items || {})[slug];
     if (p && p.name) out.content_name = p.name;
   }

@@ -210,6 +210,24 @@ function paintProducts(data) {
     row.append(lab, sel);
     return row;
   };
+  // an add-on (the board's frame, its custom message): linked to a square modifier, which holds its price.
+  // unlinked, the add-on isn't offered
+  const addonRow = (a) => {
+    const row = el('div', 'link-row');
+    const id = 'link-' + a.key.replace(/[:+]/g, '-');
+    const lab = el('label', 'link-name');
+    lab.append(el('span', 'sr-only', a.slug.replace(/-/g, ' ') + ', '), 'add-on: ' + a.name);
+    lab.htmlFor = id;
+    const sel = el('select');
+    sel.id = id;
+    sel.name = a.key;
+    sel.appendChild(new Option('not offered', ''));
+    (data.modifiers || []).forEach((m) => sel.appendChild(new Option(m.label + ' · ' + (m.price_cents === null ? 'no price' : money(m.price_cents)) + (m.sold_out ? ' · sold out' : ''), m.id)));
+    sel.value = data.links[a.key] || '';
+    if (sel.value !== (data.links[a.key] || '')) sel.value = '';
+    row.append(lab, sel);
+    return row;
+  };
   // one product: its name, the available switch, what that means right now, then a square link per size
   const productBlock = (keys) => {
     const p = keys[0];
@@ -308,6 +326,7 @@ function paintProducts(data) {
     gear.addEventListener('click', () => preorderSettings(p, shownName(p), preOn, dates[p.slug] || '', today, gear, dateSaved));
     box.append(head, words);
     if (linking) keys.forEach((k) => box.appendChild(linkRow(k, keys.length === 1)));
+    if (linking) (data.addons || []).filter((a) => a.slug === p.slug).forEach((a) => box.appendChild(addonRow(a)));
     return box;
   };
   const productBlocks = (rows, body) => {
@@ -677,6 +696,13 @@ async function loadNotify() {
 }
 
 /* ---------- orders to ship: the "on its way" email and the tracking number ---------- */
+// one thing in an order: "2 × husky pin", and for a board with a custom message, the words to print on it
+function itemLine(it) {
+  const li = el('li', null, (it.qty > 1 ? it.qty + ' × ' : '') + it.name);
+  if (it.message) li.appendChild(el('span', 'caption order-message', ' print on the board: "' + it.message + '"'));
+  return li;
+}
+
 // the gift cards still to write, by square order id, from /api/admin/gifts. a gift order whose card isn't on this list
 // any more has had it written. null until it has loaded
 let giftCards = null;
@@ -751,7 +777,7 @@ function orderRow(o, data) {
 
   // what's in it, and how it ships
   const what = el('ul', 'order-items');
-  o.items.forEach((it) => what.appendChild(el('li', null, (it.qty > 1 ? it.qty + ' × ' : '') + it.name)));
+  o.items.forEach((it) => what.appendChild(itemLine(it)));
   const how = [];
   if (o.shipping) how.push('usps ' + o.shipping + ' shipping.');
   if (o.preorder) how.push('has a pre-order: the whole order ships together' + (o.expected ? ' around ' + orderDay(o.expected) : '') + '.');
@@ -1020,7 +1046,7 @@ function historyRow(o, removed) {
     o.total !== null ? el('p', 'body-sm', 'total paid: ' + money(o.total) + (o.refundedAll ? ', refunded in full' + (o.shipped ? '.' : ' before it shipped.') : o.refunded ? ' (part of it refunded: see square).' : '.')) : null,
     el('p', 'caption', 'square order id: ' + o.id)));
   const what = el('ul', 'order-items');
-  o.items.forEach((it) => what.appendChild(el('li', null, (it.qty > 1 ? it.qty + ' × ' : '') + it.name)));
+  o.items.forEach((it) => what.appendChild(itemLine(it)));
   body.appendChild(orderPart('what was in it', what, o.shipping ? el('p', 'caption', 'usps ' + o.shipping + ' shipping.') : null));
   body.appendChild(orderPart('buyer',
     el('p', 'body-sm', (o.gift ? 'went to: ' : 'name: ') + (o.name || '')),

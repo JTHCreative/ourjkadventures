@@ -731,6 +731,14 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .early-how { margin: 0; }
 .early-how a { font-size: 18px; color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; }
 .line .lnote { grid-column: 1 / -1; margin: 0; }
+/* a board's add-ons under its price: a frame, a message printed on the map (and the box for its words) */
+.addon-pick { border: 0; padding: 0; margin: var(--space-1) 0; display: flex; flex-direction: column; gap: var(--space-2); width: 100%; max-width: 420px; text-align: left; }
+.addon-legend { padding: 0; margin-bottom: var(--space-1); font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink); }
+.addon-row { font-size: 17px; line-height: 24px; }
+.addon-words { padding-left: calc(20px + var(--space-2)); }
+.addon-words p { margin: 0; }
+.addon-note { color: var(--accent-text); }
+.order-message { display: block; }
 .star-input { border: 0; padding: 0; margin: 0; }
 .star-input legend { padding: 0; font-size: 16px; line-height: 22px; font-weight: 500; margin-bottom: var(--space-1); }
 .star-input label { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; font-size: 30px; line-height: 1; color: var(--line-strong); cursor: pointer; border-radius: var(--radius-sm); }

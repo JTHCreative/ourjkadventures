@@ -91,7 +91,12 @@
   function items() {
     var cart = J.cart();
     return Object.keys(cart).filter(function (k) { return J.buyable(catalog.byKey[k]); })
-      .map(function (k) { return { key: k, qty: Math.min(cart[k], catalog.byKey[k].size.stock) }; });
+      .map(function (k) {
+        var it = { key: k, qty: Math.min(cart[k], catalog.byKey[k].size.stock) };
+        // a board with the custom message add-on: the words to print on it
+        if (catalog.byKey[k].letters) it.message = J.cartWords()[k] || '';
+        return it;
+      });
   }
 
   /* ---------- the form: remembered in this tab, so a reload or a trip to the bag keeps it ---------- */
@@ -318,6 +323,7 @@
       var words = el('span', 'co-line-name', J.lineName(it.key));
       words.appendChild(el('span', 'sr-only', ', ' + it.qty + ' of them'));
       if (en.size.preorder) words.appendChild(el('span', 'co-line-note', 'pre-order'));
+      if (it.message) words.appendChild(el('span', 'co-line-note', 'printed on the board: "' + it.message + '"'));
       li.appendChild(words);
       li.appendChild(el('span', 'co-line-price', cents(en.size.price_cents * it.qty)));
       list.appendChild(li);
@@ -401,6 +407,7 @@
       var r = res.r, j = res.j;
       if (j.error === 'free_pin') return freePinRefused(j);
       if (j.error === 'early') return collectorsFirst(j);
+      if (j.error === 'message') return messageMissing(j);
       if (r.status === 409 || r.status === 403) return shelfChanged(j, r.status === 403);
       if (!r.ok) throw new Error('quote');
       if (mine !== quoteAsk) return null;
@@ -471,6 +478,15 @@
     var names = (j.items || []).map(function (it) { return catalog.byKey[it.key] ? J.lineName(it.key) : ''; }).filter(Boolean);
     showError((names.length ? 'the ' + names.join(' and the ') + (names.length > 1 ? ' are' : ' is') : 'one of these pins is')
       + ' with our collectors first for now, and nothing was charged. take ' + (names.length > 1 ? 'them' : 'it') + ' out of your bag to carry on, or sign in if you\'re a collector.');
+    $('[data-co-tax]').textContent = 'added when you pay';
+    return null;
+  }
+
+  // a board with the custom message add-on, but its words went missing (or are too long): nothing is charged.
+  // the way back is to take it out and add it again from the board's page, with the words
+  function messageMissing(j) {
+    showError('we need the words for the ' + (j.key && catalog.byKey[j.key] ? J.lineName(j.key) : 'board with a custom message')
+      + ', and nothing was charged. take it out of your bag and add it again from the board\'s page with your message.');
     $('[data-co-tax]').textContent = 'added when you pay';
     return null;
   }
@@ -680,6 +696,7 @@
     var r = res.r, j = res.j;
     if (j.error === 'free_pin') { freePinRefused(j); showError('nothing was charged. take a look at your order, then press pay again.'); return true; }
     if (j.error === 'early') { collectorsFirst(j); return true; }
+    if (j.error === 'message') { messageMissing(j); return true; }
     if (r.status === 409 && j.error === 'total') {
       // a price changed in Square while they were checking out: nothing was charged. show the new total to confirm
       lastQuote = null;

@@ -52,7 +52,20 @@
       (j.items || []).forEach(function (p) {
         p.sizes = p.sizes || [];
         catalog.items[p.slug] = p;
-        p.sizes.forEach(function (sz) { catalog.byKey[sz.key] = { product: p, size: sz }; });
+        p.sizes.forEach(function (sz) {
+          catalog.byKey[sz.key] = { product: p, size: sz };
+          // the same size with add-ons (the board's frame, its custom message): "bay-area-pin-board+frame". the
+          // same shelf as the plain one, with the add-ons' prices on top. the server prices it all again
+          addonPicks(p.addons || []).forEach(function (pick) {
+            var key = sz.key + '+' + pick.map(function (a) { return a.id; }).join('+');
+            var letters = (pick.filter(function (a) { return a.letters; })[0] || {}).letters || 0;
+            catalog.byKey[key] = {
+              product: p, base: sz.key, addons: pick, letters: letters,
+              size: { size: sz.size, key: key, stock: sz.stock, preorder: sz.preorder,
+                price_cents: pick.reduce(function (n, a) { return n + a.price_cents; }, sz.price_cents) }
+            };
+          });
+        });
       });
       // a pin that's with collectors first: before anything is drawn, find out whether this visitor has a first
       // look (only asked when there is such a pin, and only of someone signed in)
@@ -61,6 +74,13 @@
     });
     catalogPromise.catch(function () { catalogPromise = null; });
     return catalogPromise;
+  }
+
+  // every non-empty pick of add-ons, in the order they're listed: [a], [b], [a, b] (as server/catalog.js does)
+  function addonPicks(list) {
+    var out = [];
+    for (var mask = 1; mask < 1 << list.length; mask++) out.push(list.filter(function (a, i) { return mask & (1 << i); }));
+    return out;
   }
 
   /* ---------- helpers ---------- */
@@ -96,6 +116,9 @@
 
   /* ---------- the bag: lives in this browser until checkout ---------- */
   var cart = {};
+  // the words to print on a board with the custom message add-on, by bag key: { "bay-area-pin-board+message": "..." }.
+  // every board on that line gets the same words
+  var cartWords = {};
   var drawer, scrim, bodyEl, footEl, countEls, lastFocus;
 
   function loadCart() {
@@ -107,13 +130,20 @@
         var q = Math.floor(Number(o[s]));
         var k = s.replace(/^[a-z0-9-]+/, function (slug) { return RENAMED_PUPS[slug] || slug; });
         if (k !== s) renamed = true;
-        if (/^[a-z0-9-]{1,40}(:large)?$/.test(k) && q > 0) cart[k] = Math.min((cart[k] || 0) + q, 20);
+        if (/^[a-z0-9-]{1,40}(:large)?(\+[a-z]{1,12}){0,4}$/.test(k) && q > 0) cart[k] = Math.min((cart[k] || 0) + q, 20);
       });
       if (renamed) saveCart();
     } catch (e) { cart = {}; }
+    try {
+      var w = JSON.parse(read('jka_cart_words') || '{}');
+      cartWords = {};
+      Object.keys(w).forEach(function (k) { if (cart[k] && typeof w[k] === 'string') cartWords[k] = w[k].slice(0, 80); });
+    } catch (e) { cartWords = {}; }
   }
   function saveCart() {
+    Object.keys(cartWords).forEach(function (k) { if (!cart[k]) delete cartWords[k]; });
     save('jka_cart', Object.keys(cart).length ? JSON.stringify(cart) : null);
+    save('jka_cart_words', Object.keys(cartWords).length ? JSON.stringify(cartWords) : null);
     cartChanged();
   }
   // the checkout page repaints its order summary when the bag or the shipping choice changes (site/assets/checkout.js)
@@ -181,6 +211,15 @@
 
   // the most of one thing the bag may hold: what is on the shelf, and never more than 20
   function maxQty(entry) { return catalog.open ? Math.min(20, entry.size.stock) : 20; }
+  // the most this line may hold: a board with and without a frame share one shelf, so the other lines count too
+  function roomFor(entry) {
+    var base = entry.base || entry.size.key, others = 0;
+    Object.keys(cart).forEach(function (k) {
+      var en = catalog.byKey[k];
+      if (en && k !== entry.size.key && (en.base || en.size.key) === base) others += cart[k];
+    });
+    return Math.max(0, maxQty(entry) - others);
+  }
   function buyable(entry) { return !!entry && catalog.open && entry.size.stock > 0 && !(entry.product.early && firstLook !== true); }
 
   /* ---------- collectors first (the collector's path, three pins: server/interest.js, server/codes.js) ---------- */
@@ -218,7 +257,7 @@
     bodyEl.textContent = '';
     footEl.textContent = '';
     // keys for products we know, even ones not for sale right now, so the bag can say so
-    var keys = Object.keys(cart).filter(function (k) { return catalog.items[k.split(':')[0]]; });
+    var keys = Object.keys(cart).filter(function (k) { return catalog.items[k.split(/[:+]/)[0]]; });
     if (!keys.length) {
       bodyEl.appendChild(el('p', 'empty', 'your bag is empty. a pin would look good in it.'));
       return;
@@ -257,7 +296,7 @@
       var plus = el('button', null, '+');
       plus.type = 'button';
       plus.setAttribute('aria-label', 'one more ' + name);
-      if (entry && q >= maxQty(entry)) plus.disabled = true;
+      if (entry && q >= roomFor(entry)) plus.disabled = true;
       qty.appendChild(minus);
       qty.appendChild(el('span', null, String(q)));
       qty.appendChild(plus);
@@ -266,6 +305,7 @@
       ctl.appendChild(qty);
       ctl.appendChild(rm);
       row.appendChild(ctl);
+      if (cartWords[k]) row.appendChild(el('p', 'caption lnote', 'printed on the board: "' + cartWords[k] + '"'));
       if (entry && entry.size.preorder) row.appendChild(el('p', 'caption lnote', preorderText(entry.product)));
       else if (catalog.open && entry && q >= entry.size.stock) row.appendChild(el('p', 'caption lnote', 'that is all we have of this one.'));
       bodyEl.appendChild(row);
@@ -390,18 +430,24 @@
 
   function changeQty(key, qty) {
     var entry = catalog.byKey[key];
-    if (qty < 1) delete cart[key]; else cart[key] = Math.min(qty, entry ? maxQty(entry) : 20);
+    if (qty < 1) delete cart[key]; else cart[key] = Math.min(qty, entry ? Math.max(1, roomFor(entry)) : 20);
     saveCart();
     paintCount();
     paintDrawer();
   }
 
-  // "aussie pin", "large aussie pin", "goldie pin", "bay area pin board"
+  // "aussie pin", "large aussie pin", "goldie pin", "bay area pin board", "bay area pin board, with frame and custom message"
   function lineName(key) {
-    var parts = key.split(':');
+    var addons = key.split('+');
+    var parts = addons.shift().split(':');
     var p = catalog.items[parts[0]];
     if (!p) return key;
-    return (parts[1] === 'large' ? 'large ' : '') + pupName(p) + (p.kind === 'board' ? '' : ' pin');
+    var names = addons.map(function (id) {
+      var a = (p.addons || []).filter(function (x) { return x.id === id; })[0];
+      return a ? a.name : id;
+    });
+    var extra = names.length ? ', with ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : '';
+    return (parts[1] === 'large' ? 'large ' : '') + pupName(p) + (p.kind === 'board' ? '' : ' pin') + extra;
   }
 
   /* ---------- accounts: the header link, and a sign-in ticket for checkout (see account.js) ---------- */
@@ -431,16 +477,19 @@
   }
 
   /* ---------- adding things ---------- */
-  function addToBag(key, btn, label) {
+  // words: what to print on the board, for a key with the custom message add-on
+  function addToBag(key, btn, label, words) {
     var entry = catalog.byKey[key];
     if (!buyable(entry)) return;
     var before = cart[key] || 0;
-    cart[key] = Math.min(before + 1, maxQty(entry));
+    cart[key] = Math.max(before, Math.min(before + 1, roomFor(entry)));
+    if (!cart[key]) delete cart[key];
+    else if (words) cartWords[key] = words;
     saveCart();
     paintCount();
-    if (cart[key] > before) pixel('AddToCart', [{ key: key, qty: 1 }]);
+    if ((cart[key] || 0) > before) pixel('AddToCart', [{ key: key, qty: 1 }]);
     btn.disabled = true;
-    btn.textContent = cart[key] > before ? 'in your bag.' : 'that is all we have.';
+    btn.textContent = (cart[key] || 0) > before ? 'in your bag.' : 'that is all we have.';
     setTimeout(function () { btn.textContent = label; btn.disabled = false; }, 1600);
   }
 
@@ -892,13 +941,93 @@
       btn.textContent = buttonLabel(sz);
       btn.disabled = !(sz && buyable(catalog.byKey[sz.key]));
     }
-    btn.addEventListener('click', function () { if (current) addToBag(current.key, btn, 'add to bag'); });
+    // add-ons (the board's frame and custom message): ticked ones change the key, the price and what goes in the bag
+    var extras = p.addons && p.addons.length ? addonPicker(p, function () { show(current); }) : null;
+    var plainShow = show;
+    show = function (sz) {
+      plainShow(sz);
+      var en = extras && sz ? catalog.byKey[extras.key(sz.key)] : null;
+      if (en) price.textContent = priceOf(en.size);
+    };
+    btn.addEventListener('click', function () {
+      if (!current) return;
+      if (!extras) { addToBag(current.key, btn, 'add to bag'); return; }
+      var words = extras.words();
+      if (words === null) return;
+      addToBag(extras.key(current.key), btn, 'add to bag', words);
+    });
     area.appendChild(price);
     if (p.sizes.length > 1) area.appendChild(sizePicker(p, current, show));
+    if (extras) area.appendChild(extras.box);
     area.appendChild(stock);
     area.appendChild(btn);
     show(current);
     return area;
+  }
+
+  // the add-on tick boxes under the price: "add a light wood frame, +$35", "add a custom message, +$15". the message
+  // one opens a box for the words (up to its letters). key(base) is the bag key for what's ticked; words() is the
+  // message to print, '' when there's none to give, or null (and a note) when it's ticked but empty
+  function addonPicker(p, onChange) {
+    var fs = el('fieldset', 'addon-pick');
+    fs.appendChild(el('legend', 'addon-legend', 'make it yours'));
+    var ticks = [];
+    var input = null, note = null, wordsBox = null;
+    p.addons.forEach(function (a) {
+      var id = 'addon-' + p.slug + '-' + a.id;
+      var row = el('label', 'tick addon-row');
+      var box = el('input');
+      box.type = 'checkbox';
+      box.id = id;
+      box.value = a.id;
+      row.appendChild(box);
+      row.appendChild(el('span', null, (a.label || 'add ' + a.name) + ', +' + money(a.price_cents / 100, catalog.currency).replace(/\.00$/, '')));
+      fs.appendChild(row);
+      ticks.push({ a: a, box: box });
+      if (a.letters) {
+        wordsBox = el('div', 'field addon-words');
+        wordsBox.hidden = true;
+        var wid = 'addon-words-' + p.slug;
+        var wlab = el('label', null, 'your message, up to ' + a.letters + ' letters and spaces');
+        wlab.htmlFor = wid;
+        input = el('input');
+        input.type = 'text';
+        input.id = wid;
+        input.maxLength = a.letters;
+        input.autocomplete = 'off';
+        var count = el('span', 'hint addon-count', '0 of ' + a.letters);
+        count.setAttribute('aria-live', 'polite');
+        input.addEventListener('input', function () {
+          count.textContent = input.value.length + ' of ' + a.letters;
+          if (note) note.hidden = true;
+        });
+        note = el('p', 'caption addon-note', 'type your message first, or untick the custom message.');
+        note.hidden = true;
+        note.setAttribute('role', 'alert');
+        wordsBox.appendChild(wlab);
+        wordsBox.appendChild(input);
+        wordsBox.appendChild(count);
+        wordsBox.appendChild(el('p', 'hint', 'we print it on the map just as you type it. every board with a message in one order gets the same words.'));
+        wordsBox.appendChild(note);
+        fs.appendChild(wordsBox);
+        box.addEventListener('change', function () { wordsBox.hidden = !box.checked; if (box.checked) input.focus(); });
+      }
+      box.addEventListener('change', onChange);
+    });
+    function picked() { return ticks.filter(function (t) { return t.box.checked; }).map(function (t) { return t.a; }); }
+    return {
+      box: fs,
+      key: function (base) {
+        var ids = picked().map(function (a) { return a.id; });
+        return ids.length ? base + '+' + ids.join('+') : base;
+      },
+      words: function () {
+        if (!picked().some(function (a) { return a.letters; })) return '';
+        var w = input.value.replace(/\s+/g, ' ').trim();
+        if (!w) { note.hidden = false; input.focus(); return null; }
+        return w;
+      }
+    };
   }
 
   // the size picked to start with: the first one that can be bought, so a pin whose standard size is sold out opens on
@@ -2156,7 +2285,7 @@
         if (!bb) { boardBuy.appendChild(el('p', 'notice', 'the board is out for a walk. check back soon.')); }
         else {
           var area = buyArea(bb, 'jka-btn');
-          area.insertBefore(el('p', 'body-lg muted', bb.description || ''), area.querySelector('.stock-line'));
+          area.insertBefore(el('p', 'body-lg muted', bb.description || ''), area.querySelector('.addon-pick') || area.querySelector('.stock-line'));
           boardBuy.appendChild(area);
         }
       }
@@ -2426,7 +2555,7 @@
   // the checkout page (site/assets/checkout.js) shares the bag, the catalog and the words for them
   window.JKA = {
     shrinkPhoto: shrinkPhoto,
-    catalog: catalog, loadCatalog: loadCatalog, cart: function () { return cart; }, buyable: buyable,
+    catalog: catalog, loadCatalog: loadCatalog, cart: function () { return cart; }, cartWords: function () { return cartWords; }, buyable: buyable,
     lineName: lineName, pinImage: function (slug) { return PIN_IMG[slug] || BOARD_IMG[slug] || ''; },
     money: money, el: el, svg: svg, save: save, read: read, suggestEmail: suggestEmail, signInTicket: signInTicket,
     shipChoice: shipChoice, shipCents: shipCents, hasPreorder: hasPreorder, preorderTogether: preorderTogether,
