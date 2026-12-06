@@ -1293,3 +1293,24 @@ and for a large pin to show which of the 50 it is when pointed at.
 - **The number tag** ("7 of 50") pops up under a numbered pin on hover, and also when it's picked or reached by
   keyboard, since a phone has no hover. It sits under the pin because the turn handle sits above.
 
+## The bay area board: $60, with a frame and a message as add-ons (2026-12-06)
+The owner set the board at $60 (it was planned at $80, framed), with a light wood frame for $35 more and a custom
+message printed on the map for $15 more.
+- **The $60 board is unframed.** The words on its page and in its search description no longer promise a frame;
+  the photos still show one (that's the board with the frame on).
+- **Add-on prices live in Square, as modifiers** (owner's call), like every other price. The owner makes a
+  "Board add-ons" modifier set in Square and links each add-on to its modifier on `/admin`, the same way sizes are
+  linked. The checkout sends Square the modifier ids on the board's line, so Square prices them, taxes them like
+  the board and shows them on the order. Considered: keeping the two prices in `products.json` like shipping
+  (less setup, but a price change would need a code change).
+- **A board with add-ons is its own bag key** (`bay-area-pin-board+frame+message`), so the bag, the checkout and
+  the pixel all keep working with keys and quantities only, and the server prices everything again. Its stock is
+  the plain board's: boards with and without a frame are counted together at checkout.
+- **The message**: one line, up to 40 letters, printed just as typed (after tidying stray spaces and invisible
+  characters). Every board on one bag line gets the same words: simpler than a message per board, and two boards
+  with different words in one order is rare. It rides on the Square line's note and the payment note, where the
+  owner reads it, and on `/admin`. Kept only in that browser until checkout.
+- **Not a discount**: add-ons only ever add to the price.
+- Shipping is unchanged: an order with a board still pays for shipping (the board still needs its own shipping
+  prices before it goes on sale, see the roadmap).
+

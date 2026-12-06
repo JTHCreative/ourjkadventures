@@ -50,6 +50,7 @@ Work top to bottom. Each phase ships on its own. Tick boxes as you go and add no
 - [x] Owner alerts (2026-11-09): "a review is waiting" (at most 10 a day) to `ADMIN_EMAILS`
 - [x] One letterhead for every email (`server/email-look.js`, 2026-11-09)
 - [ ] Maybe: "it's been delivered" and a "how are your pins?" note a week later. Needs USPS tracking (a free USPS API account) or a paid tracking service: owner to decide
+- [x] Bay Area board at $60 unframed, with a frame (+$35) and a custom message printed on the map (+$15, 40 letters) as add-ons priced by Square modifiers (2026-12-06). Owner: set the board to $60 in Square, make the "Board add-ons" modifier set and link it on `/admin` (`setup/square.md`)
 - [ ] Board shipping prices of its own before the Bay Area board goes on sale: today it would pay pin prices ($7 ground). Owner: weigh and measure one packed board, look up USPS and UPS rates
 - [x] Owner steps in `setup/square.md`
 

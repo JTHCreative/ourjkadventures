@@ -66,6 +66,34 @@ Replace it with the personal access token from step 4.
 Anything not linked shows as sold out. Sandbox and production keep separate links, so practice links
 never leak into the real shop.
 
+### The bay area board: $60, with a frame and a custom message (built 2026-12-06)
+The board sells on its own at $60 (no frame), and buyers can tick two extras on its page: **a light wood frame,
++$35** and **a message printed on the map, +$15** (up to 40 letters, typed by the buyer). All three prices live in
+Square, like every other price; the website only reads them.
+
+1. In the Square dashboard, open **Items & services → Items**, and make (or open) the bay area pin board item.
+   Set its price to **$60.00**, and set up stock for it like the pins (step B).
+2. Go to **Items & services → Modifiers** and press **Create modifier set**. Name it **Board add-ons**. Add two
+   modifiers: **Frame** at **$35.00** and **Custom message** at **$15.00**. Set it to allow picking more than one
+   (or no limit), and leave it optional, not required.
+3. On the same screen, apply the modifier set to the bay area pin board item, and make sure it's available at
+   your location. Save.
+4. On `/admin`, under **products and square → pin boards**, link the board to its Square item. Under it you'll see
+   two new rows, **add-on: frame** and **add-on: custom message**. Pick **Board add-ons: Frame** and
+   **Board add-ons: Custom message**. Press **save links**.
+5. Open the board's page. You should see "make it yours" with the two tick boxes and their prices. An add-on left
+   "not offered" on `/admin` doesn't show on the page and can't be bought.
+
+When an order comes in:
+- In **orders to ship** on `/admin` it reads "bay area pin board, with frame and custom message", with the words to
+  print under it. In the Square dashboard, the frame and message show on the item, and the words are in the
+  item's note ("print on the board: ...") and in the payment note.
+- A board with and without a frame comes off the same stock count in Square, so you only count boards, not frames.
+- To change a price later, change it in Square. To stop offering an add-on for a while, tick it **sold out** in
+  Square, or set it back to "not offered" on `/admin`.
+- Every board on one line of an order gets the same message. Someone wanting two boards with different words
+  places two orders, or writes to us.
+
 ### D. Open the shop
 On `/admin`, flip **shop open**. Every visitor sees it within a minute. Flip it back to close.
 
