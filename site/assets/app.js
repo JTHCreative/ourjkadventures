@@ -1021,7 +1021,7 @@
     var picked = {};
     var namesWrap = el('div', 'field addon-names');
     var namesId = 'names-' + p.slug;
-    var namesLabel = el('label', null, 'the names to paint on it');
+    var namesLabel = el('label', null, 'add names');
     namesLabel.htmlFor = namesId;
     var namesIn = el('input');
     namesIn.id = namesId;
@@ -1029,7 +1029,7 @@
     namesIn.maxLength = NAMES_MAX;
     namesIn.autocomplete = 'off';
     namesIn.setAttribute('aria-describedby', namesId + '-hint');
-    var namesHint = el('p', 'hint', 'like "justin, kitty and luna". we paint them just as you type them.');
+    var namesHint = el('p', 'hint', 'like "justin, kitty and luna". we add them just as you type them.');
     namesHint.id = namesId + '-hint';
     var namesMsg = el('p', 'caption addon-msg', 'add the names you\'d like on it, up to ' + NAMES_MAX + ' letters.');
     namesMsg.id = namesId + '-msg';
@@ -1064,6 +1064,8 @@
           picked[g.id] = c.id;
           paintNames();
           onChange();
+          // the board's picture follows the choices (initBoardMock)
+          try { document.dispatchEvent(new CustomEvent('jka:addons', { detail: { slug: p.slug, addons: picked } })); } catch (e) {}
         });
         var lab = el('label', null, c.id ? c.name + ', +' + money(c.price_cents / 100, catalog.currency).replace(/\.00$/, '') : c.name);
         lab.htmlFor = id;
@@ -2385,10 +2387,30 @@
 
   /* ---------- a board's own page: tap or click to look closer ---------- */
   // like a magnifying glass: zoomed in, the picture follows your mouse, or your finger as you drag
+  // the board's picture on its own page: the map and frame shown are the ones picked beside it. choice ids are the
+  // pictures' names: the "make it yours" choice picks the map (names, emojis, or the plain one), the frame its color
+  function initBoardMock() {
+    var mock = document.querySelector('[data-board-mock]');
+    if (!mock) return;
+    function show(addons) {
+      var map = mock.querySelector('[data-map="' + (addons.custom || '') + '"]') ? addons.custom : 'blank';
+      var frame = addons.frame || 'none';
+      Array.prototype.forEach.call(mock.querySelectorAll('[data-map]'), function (im) { im.classList.toggle('is-on', im.getAttribute('data-map') === map); });
+      Array.prototype.forEach.call(mock.querySelectorAll('[data-frame]'), function (im) {
+        if (im !== mock) im.classList.toggle('is-on', im.getAttribute('data-frame') === frame);
+      });
+      mock.setAttribute('data-frame', frame);
+    }
+    document.addEventListener('jka:addons', function (e) {
+      if (e.detail && e.detail.slug === mock.getAttribute('data-board-mock')) show(e.detail.addons || {});
+    });
+  }
+
   function initZoom() {
     var view = document.querySelector('[data-zoom]');
     if (!view) return;
-    var img = view.querySelector('img');
+    // the picture that grows: the board's layered mock-up, or a plain picture
+    var img = view.querySelector('[data-zoom-target]') || view.querySelector('img');
     var hint = document.querySelector('[data-zoom-hint]');
     var zoomed = false, x = 50, y = 50, drag = null, moved = false;
     function place() { img.style.transformOrigin = x + '% ' + y + '%'; }
@@ -2585,6 +2607,7 @@
     initEmailPage();
     initPinRequest();
     initRoom();
+    initBoardMock();
     initZoom();
     // the cookie note and the meta pixel: its own file, so a page works the same with or without it
     try { import('/assets/pixel.js').catch(function () {}); } catch (e) {}

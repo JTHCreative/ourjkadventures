@@ -52,8 +52,20 @@
     <div class="board-detail">
       <figure class="zoom">
         <button class="zoom-view" type="button" aria-pressed="false" aria-label="look closer at the bay area pin board" data-zoom>
-          <img src="assets/img/bay-area-board-full.webp" width="1118" height="1386" draggable="false"
-            alt="the bay area pin board: a map of the san francisco bay area in deep blues and cream, in a light wood frame.">
+          <!-- the board as it's chosen: the map (plain, names, or names and emojis) with the frame picked over it,
+               switched by the choices beside it (initBoardMock in assets/app.js). the frames' middles are see-through -->
+          <span class="board-mock" data-zoom-target data-board-mock="bay-area-pin-board" data-frame="none">
+            <span class="board-mock__stage">
+              <span class="board-mock__canvas">
+                <img class="is-on" data-map="blank" src="assets/img/board/bay-area-blank-800.webp" srcset="assets/img/board/bay-area-blank-800.webp 800w, assets/img/board/bay-area-blank-1600.webp 1600w" sizes="(max-width: 860px) 90vw, 600px" width="800" height="999" alt="" draggable="false">
+                <img data-map="names" src="assets/img/board/bay-area-names-800.webp" srcset="assets/img/board/bay-area-names-800.webp 800w, assets/img/board/bay-area-names-1600.webp 1600w" sizes="(max-width: 860px) 90vw, 600px" width="800" height="999" alt="" draggable="false">
+                <img data-map="emojis" src="assets/img/board/bay-area-emojis-800.webp" srcset="assets/img/board/bay-area-emojis-800.webp 800w, assets/img/board/bay-area-emojis-1600.webp 1600w" sizes="(max-width: 860px) 90vw, 600px" width="800" height="999" alt="" draggable="false">
+              </span>
+              <img class="board-mock__frame" data-frame="white" src="assets/img/board/frame-white.webp" width="1000" height="1228" alt="" draggable="false">
+              <img class="board-mock__frame" data-frame="black" src="assets/img/board/frame-black.webp" width="1000" height="1228" alt="" draggable="false">
+              <img class="board-mock__frame" data-frame="brown" src="assets/img/board/frame-brown.webp" width="1000" height="1228" alt="" draggable="false">
+            </span>
+          </span>
         </button>
         <figcaption class="caption center" data-zoom-hint>tap or click the board to look closer, and again to step back.</figcaption>
       </figure>
