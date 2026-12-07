@@ -74,8 +74,11 @@ an everyday analogy when a concept is technical.
   (1 to 3 days), express $36 (1 to 2 days), all USPS, set in `products.json` (`shipping`). The browser sends only
   the choice's id; the server sets the price on Square's shipping line. No choice sent means ground. Not live
   carrier rates (see `docs/decisions.md`). Ground is free when the pins in the order come to $40 or more at
-  Square prices (`free_over_cents` on ground; `shippingCharge` in `server/catalog.js`): boards don't count, and an
-  order with a board in it pays for ground until the board has its own shipping prices. Free ground sends no
+  Square prices (`free_over_cents` on ground; `shippingCharge` in `server/catalog.js`). Shipping is for the pins
+  only: a board's shipping is in its price (its $70 includes the $10 Printful charges to send it, and Printful
+  ships it straight to the buyer, on its own). A bag of only boards ships free with no speed to choose (shipping
+  type `board` on the Square order); a board with pins charges the pins' shipping as if the board weren't there.
+  The payment note tells the owner the board ships from Printful. Free ground sends no
   shipping line, and a `payment_note` ("free ground shipping ...") tells the owner how to send it. A standing
   shipping policy, not a discount (see `docs/decisions.md`); the bag says it once, with no countdown to it.
 - We ship to the 50 U.S. states and D.C. only. The checkout page asks where to send it (buyer's email, name,

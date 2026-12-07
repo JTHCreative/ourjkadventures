@@ -311,7 +311,10 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
     });
   }
 
-  const shipWords = ship.name + ' shipping' + (ship.days ? ' (' + ship.days + ')' : '');
+  // a board's shipping is in its price: worked out here, before the shipment is written
+  const charge = shippingCharge(ship, keys.map((k) => ({ kind: catalog.byKey[k].kind, price_cents: catalog.byKey[k].price_cents, qty: qtyByKey[k] })));
+  const hasBoard = keys.some((k) => catalog.byKey[k].kind === 'board');
+  const shipWords = charge.boardsOnly ? 'board shipping, in its price' : ship.name + ' shipping' + (ship.days ? ' (' + ship.days + ')' : '');
   const giftWords = gift ? (gift.message ? 'gift. write on the card: "' + gift.message + '"' : 'gift. blank card, no note') : '';
   const order = { location_id: env.SQUARE_LOCATION_ID, line_items: lines };
   // the address rides on the order itself, so it shows in the Square dashboard with the order and its buyer
@@ -322,7 +325,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
       shipment_details: {
         recipient: { display_name: address.name, email_address: address.email, address: squareAddress(address) },
         carrier: 'USPS',
-        shipping_type: ship.name,
+        shipping_type: charge.boardsOnly ? 'board' : ship.name,
         ...(shipDate ? { expected_shipped_at: shipDate + 'T17:00:00Z' } : {}),
         ...(gift || preorderKeys.length ? { shipping_note: [preorderWords, giftWords].filter(Boolean).join(' / ') } : {})
       }
@@ -341,7 +344,6 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
 
   // the shipping price is a line on the order itself (a "service charge"), not Square's shipping_fee option: see
   // docs/decisions.md. Not taxed. free ground (pins over $40): no line, and a note on the payment says how to send it
-  const charge = shippingCharge(ship, keys.map((k) => ({ kind: catalog.byKey[k].kind, price_cents: catalog.byKey[k].price_cents, qty: qtyByKey[k] })));
   const notes = [];
   // first, so the 500-letter cut never drops it: shows on the payment in the Square dashboard
   if (heard) notes.push('found us: ' + heard.label);
@@ -349,7 +351,11 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (freePin) notes.push("collector's path: a " + freePin.words + ' on us');
   // names and emojis: the buyer is waiting to hear from us about the photo to draw from
   if (orderLines.some((l) => l.picks.some((c) => c.photo))) notes.push('names and emojis: email the buyer for a photo of up to 3');
-  if (charge.free) {
+  // the board comes from the printer on its own, its shipping already paid in its price
+  if (hasBoard) notes.push('board: shipping is in its price, it ships on its own from printful');
+  if (charge.boardsOnly) {
+    // nothing else to send
+  } else if (charge.free) {
     notes.push('free ' + shipWords);
   } else {
     order.service_charges = [{

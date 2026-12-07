@@ -384,22 +384,40 @@
     for (var i = 0; i < catalog.shipping.length; i++) if (catalog.shipping[i].id === saved) return catalog.shipping[i];
     return catalog.shipping[0];
   }
-  // the same rule the server uses (server/catalog.js shippingCharge): free when the pins come to the free line,
-  // and only when everything in the bag is a pin. here it's only for showing; the server decides what's charged
-  function shipCents(o) {
-    if (!o.free_over_cents) return o.cents;
-    var pins = 0, onlyPins = true;
+  // the same rule the server uses (server/catalog.js shippingCharge): shipping is for the pins. a board's shipping is
+  // in its price, so a bag of only boards ships free, and the pins' free line counts pins only. here it's only for
+  // showing; the server decides what's charged
+  function bagKinds() {
+    var out = { pins: 0, pin: false, board: false };
     Object.keys(cart).forEach(function (k) {
       var en = catalog.byKey[lineKey(k)];
       if (!buyable(en)) return;
-      if (en.product.kind === 'pin') pins += en.size.price_cents * cart[k]; else onlyPins = false;
+      if (en.product.kind === 'pin') { out.pin = true; out.pins += en.size.price_cents * cart[k]; } else out.board = true;
     });
-    return onlyPins && pins >= o.free_over_cents ? 0 : o.cents;
+    return out;
+  }
+  function shipCents(o) {
+    var b = bagKinds();
+    if (!b.pin) return 0;
+    return o.free_over_cents && b.pins >= o.free_over_cents ? 0 : o.cents;
+  }
+  // a board in the bag: what to say about its shipping. '' when there's no board
+  function boardShipWords() {
+    var b = bagKinds();
+    if (!b.board) return '';
+    return b.pin ? 'your board\'s shipping is in its price, and it ships to you on its own. the shipping here is for your pins.'
+      : 'shipping is free: it\'s in your board\'s price. your board ships to you on its own.';
   }
   // the shipping choice, into `into` (the summary under the items). changing it updates the total at the bottom
   function paintShipping(sum, into) {
     var box = el('fieldset', 'ship');
     box.appendChild(el('legend', null, 'shipping'));
+    // only boards: nothing to choose, their shipping is in their price
+    if (!bagKinds().pin) {
+      box.appendChild(el('p', 'caption', boardShipWords()));
+      into.appendChild(box);
+      return;
+    }
     function paintGrand() {
       var amount = footEl.querySelector('.total-amount');
       if (amount) amount.textContent = money((sum + shipCents(shipChoice())) / 100, catalog.currency);
@@ -424,12 +442,11 @@
     var freeOne = catalog.shipping.filter(function (o) { return o.free_over_cents; })[0];
     if (freeOne) {
       var line = money(freeOne.free_over_cents / 100, catalog.currency).replace(/\.00$/, '');
-      var notPin = Object.keys(cart).some(function (k) { var en = catalog.byKey[lineKey(k)]; return buyable(en) && en.product.kind !== 'pin'; });
       box.appendChild(el('p', 'caption', shipCents(freeOne) === 0
         ? freeOne.name + ' shipping is on us, since your pins come to ' + line + ' or more.'
-        : notPin ? freeOne.name + ' shipping is free on orders of just pins that come to ' + line + ' or more.'
         : freeOne.name + ' shipping is free when your pins come to ' + line + ' or more.'));
     }
+    if (boardShipWords()) box.appendChild(el('p', 'caption', boardShipWords()));
     into.appendChild(box);
   }
 
@@ -959,6 +976,8 @@
       if (v) addToBag(current.key, btn, 'add to bag', v.addons, v.names);
     });
     area.appendChild(price);
+    // a board's shipping is in its price (server/catalog.js shippingCharge)
+    if (p.kind === 'board') area.appendChild(el('p', 'caption board-ship', 'shipping is included, and it ships to you on its own.'));
     if (p.sizes.length > 1) area.appendChild(sizePicker(p, current, show));
     if (extra) area.appendChild(extra.box);
     area.appendChild(stock);
@@ -2578,7 +2597,7 @@
     lineName: lineName, lineKey: lineKey, lineChoice: lineChoice, lineCents: lineCents, lineExtras: lineExtras,
     lineBuyable: lineBuyable, pinImage: function (slug) { return PIN_IMG[slug] || BOARD_IMG[slug] || ''; },
     money: money, el: el, svg: svg, save: save, read: read, suggestEmail: suggestEmail, signInTicket: signInTicket,
-    shipChoice: shipChoice, shipCents: shipCents, hasPreorder: hasPreorder, preorderTogether: preorderTogether,
+    shipChoice: shipChoice, shipCents: shipCents, bagKinds: bagKinds, boardShipWords: boardShipWords, hasPreorder: hasPreorder, preorderTogether: preorderTogether,
     prettyDate: prettyDate, openBag: openBag, pixel: pixel, contactEmail: CONTACT_EMAIL
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

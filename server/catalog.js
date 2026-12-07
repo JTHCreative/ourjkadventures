@@ -230,11 +230,13 @@ export function shippingOptions(products) {
 
 // what shipping costs for this order: the choice's price, or nothing when its free line is reached.
 // lines: [{ kind, price_cents, qty }] from our own catalog (Square prices), never from the browser.
-// counts pins only, and an order with a board in it pays for shipping until the board has its own prices
+// shipping is for the pins: a board's shipping is in its price (the printer sends it straight to the buyer), so an
+// order of only boards ships free (boardsOnly), and a board never counts toward, or against, the pins' free line
 export function shippingCharge(option, lines) {
-  const pins = lines.filter((l) => l.kind === 'pin').reduce((n, l) => n + l.price_cents * l.qty, 0);
-  const onlyPins = lines.every((l) => l.kind === 'pin');
-  const free = Boolean(option.free_over_cents) && onlyPins && pins >= option.free_over_cents;
+  const pinLines = lines.filter((l) => l.kind === 'pin');
+  if (!pinLines.length) return { cents: 0, free: true, boardsOnly: true };
+  const pins = pinLines.reduce((n, l) => n + l.price_cents * l.qty, 0);
+  const free = Boolean(option.free_over_cents) && pins >= option.free_over_cents;
   return { cents: free ? 0 : option.cents, free };
 }
 

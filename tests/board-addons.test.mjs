@@ -68,8 +68,8 @@ test('the quote adds the frame and names at Square prices', async () => {
   const j = await r.json();
   assert.equal(j.items_cents, 7000 + 3500 + 3000);
   assert.deepEqual(j.lines, [{ key: BOARD, qty: 1, addons: { frame: 'brown', custom: 'emojis' }, names: 'justin, kitty and luna', cents: 13500 }]);
-  // a board isn't a pin: ground shipping is charged
-  assert.equal(j.shipping.free, false);
+  // a board's shipping is in its price
+  assert.deepEqual([j.shipping.free, j.shipping.cents], [true, 0]);
 });
 
 test('the Square order points at the modifiers and carries the names', async () => {

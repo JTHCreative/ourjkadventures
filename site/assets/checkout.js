@@ -214,6 +214,13 @@
     var box = $('[data-co-ship-options]');
     box.textContent = '';
     var chosen = J.shipChoice();
+    var free = $('[data-co-free]');
+    free.textContent = '';
+    // only boards: nothing to choose, their shipping is in their price
+    if (!J.bagKinds().pin) {
+      box.appendChild(el('p', 'caption', J.boardShipWords()));
+      return;
+    }
     catalog.shipping.forEach(function (o) {
       var row = el('label', 'ship-opt');
       var radio = el('input');
@@ -236,16 +243,16 @@
       box.appendChild(row);
     });
     // the standing policy, said plainly once. no countdown to it
-    var free = $('[data-co-free]');
     var freeOne = catalog.shipping.filter(function (o) { return o.free_over_cents; })[0];
-    free.textContent = '';
-    if (!freeOne) return;
-    var line = cents(freeOne.free_over_cents).replace(/\.00$/, '');
-    var notPin = items().some(function (it) { return catalog.byKey[it.key].product.kind !== 'pin'; });
-    free.textContent = J.shipCents(freeOne) === 0
-      ? freeOne.name + ' shipping is on us, since your pins come to ' + line + ' or more.'
-      : notPin ? freeOne.name + ' shipping is free on orders of just pins that come to ' + line + ' or more.'
-        : freeOne.name + ' shipping is free when your pins come to ' + line + ' or more.';
+    var words = [];
+    if (freeOne) {
+      var line = cents(freeOne.free_over_cents).replace(/\.00$/, '');
+      words.push(J.shipCents(freeOne) === 0
+        ? freeOne.name + ' shipping is on us, since your pins come to ' + line + ' or more.'
+        : freeOne.name + ' shipping is free when your pins come to ' + line + ' or more.');
+    }
+    if (J.boardShipWords()) words.push(J.boardShipWords());
+    free.textContent = words.join(' ');
   }
 
   /* ---------- the tip: none to start with, always the buyer's own choice ---------- */

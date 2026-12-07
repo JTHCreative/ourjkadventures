@@ -310,5 +310,7 @@ Good to know:
   `names: "justin & kitty"`. "orders to ship" on `/admin` shows the same.
 - Names and emojis: the payment note says "names and emojis: email the buyer for a photo of up to 3". The buyer was
   told on the page that we'd email them for the photo, so write to them from support@ourjkadventures.com.
-- Shipping: the board still pays the pin shipping prices ($7 ground, and never free). Boards don't have their own
-  shipping prices yet (see `docs/roadmap.md`).
+- Shipping: free for the board. Its $70 includes the $10 Printful charges to ship it, and Printful sends it straight
+  to the buyer. An order of only boards has no shipping to pay; an order with pins too pays shipping for the pins
+  only. The payment note says "board: shipping is in its price, it ships on its own from printful", and on `/admin`
+  the order says the same. Place the board's order with Printful yourself.

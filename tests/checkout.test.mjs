@@ -133,12 +133,25 @@ test('ground is free when the pins come to $40, counted at Square prices; the ot
   assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 1300);
 });
 
-test('the board does not count toward free ground, and an order with a board pays for ground', async () => {
+test('a board ships free (its shipping is in its price), and shipping is only for the pins', async () => {
   const { env, sq } = setup(true, { aussie: 'V_AUS', 'aussie:large': 'V_AUS_L', 'bay-area-pin-board': 'V_AUS_L' });
-  assert.equal((await checkout(env, [{ key: 'bay-area-pin-board', qty: 3 }])).status, 200);
-  assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 700);
+  // only boards: no shipping line whatever speed was picked, and the owner is told the printer sends it
+  assert.equal((await checkout(env, [{ key: 'bay-area-pin-board', qty: 3 }], null, { shipping: 'express' })).status, 200);
+  let made = sq.links.at(-1);
+  assert.equal(made.order.service_charges, undefined);
+  assert.equal(made.order.fulfillments[0].shipment_details.shipping_type, 'board');
+  assert.match(made.payment_note, /board: shipping is in its price, it ships on its own from printful/);
+  assert.doesNotMatch(made.payment_note, /ground/);
+  // a board and $45 of pins: the pins reach free ground by themselves, and the board doesn't get in the way
   assert.equal((await checkout(env, [{ key: 'aussie:large', qty: 3 }, { key: 'bay-area-pin-board', qty: 1 }])).status, 200);
-  assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 700);
+  made = sq.links.at(-1);
+  assert.equal(made.order.service_charges, undefined);
+  assert.match(made.payment_note, /free ground shipping/);
+  // a board and $12 of pins: the pins pay their shipping, at the speed picked
+  assert.equal((await checkout(env, [{ key: 'aussie', qty: 1 }, { key: 'bay-area-pin-board', qty: 1 }], null, { shipping: 'priority' })).status, 200);
+  made = sq.links.at(-1);
+  assert.equal(made.order.service_charges[0].amount_money.amount, 1300);
+  assert.equal(made.order.fulfillments[0].shipment_details.shipping_type, 'priority');
 });
 
 test('checkout refuses a shipping choice we do not offer, and ignores any price sent with it', async () => {

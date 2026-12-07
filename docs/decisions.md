@@ -1318,3 +1318,14 @@ They're not ready, so the owner asked to hide them for now. The home page shows 
 side by side, and the shop's pins card is just the pup club. Their own pages still exist at their addresses (and in
 the sitemap), and the pin request page still lists them as sets, so nothing breaks; bring the cards back when one
 is ready.
+
+## Boards ship free; shipping is for the pins (2026-12-07)
+The owner said the board's $70 already includes the $10 Printful charges to ship it, and Printful sends it straight
+to the buyer. So a board's shipping is in its price, not on top.
+- **Only boards in the order: no shipping line, and no speed to pick.** The speed choices are ours (USPS, from the
+  booth); Printful sends the board its own way, so offering "express" for it would be a promise we can't keep.
+- **A board and pins: the pins pay their own shipping**, as if the board weren't there, and $40 of pins still gets
+  free ground. This replaces the earlier rule that a board in the order always paid for ground and kept the pins
+  from free ground (2026-11-08), which was a stand-in until the board had real shipping costs.
+- **The buyer is told the board ships on its own**, so two parcels arriving apart is no surprise.
+- Not a discount: the board's price is what it is, and its shipping is part of it.
