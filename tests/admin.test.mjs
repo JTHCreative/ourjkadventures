@@ -153,7 +153,7 @@ test('the owner sees every website product, its sizes, and the Square items to c
   assert.ok(body.products.some((p) => p.key === 'bay-area-pin-board'));
   assert.ok(!body.products.some((p) => p.key === 'bay-area-pin-board:large'));
   // archived items and items at another location are not offered
-  assert.deepEqual(body.square.map((s) => s.id).sort(), ['V_AUS', 'V_AUS_L', 'V_POM']);
+  assert.deepEqual(body.square.map((s) => s.id).sort(), ['V_AUS', 'V_AUS_L', 'V_BOARD', 'V_POM']);
   assert.equal(body.square.find((s) => s.id === 'V_AUS_L').stock, 48);
   assert.deepEqual(body.links, {});
 });

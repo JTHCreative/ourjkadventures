@@ -282,3 +282,33 @@ and then sends people to Square's hosted payment page exactly as before (no tip 
 7. **Google Pay** needs nothing from you: the button shows in Chrome and on Android for people with a card saved.
 8. **Tips** show on each payment in the Square Dashboard and in **Reports > Sales summary** under tips. They're the
    buyer's own choice, "no tip" is picked to start with, and they're never taken off anything.
+
+### The bay area pin board and its add-ons (built 2026-12-07)
+The board sells for $70, with a frame (white, black or brown, $35) and names ($15) or names and emojis ($30) to add.
+Every one of those prices lives in Square, like the pins'. The add-ons are Square **modifiers** on the board's item:
+the website reads them from Square by name, so the names below have to match (capital letters don't matter).
+
+1. In the Square dashboard, open **Items** and the bay area pin board's item (make one if it isn't there yet). Set
+   its price to **$70.00** and its stock count.
+2. Under **Modifiers** on the item, add a modifier set called **frame** with three modifiers: **white frame**,
+   **black frame** and **brown frame**, each **$35.00**. Let the buyer pick at most one, and none is fine.
+3. Add a second modifier set called **personalize** with two modifiers: **names** at **$15.00** and **names and
+   emojis** at **$30.00**. Again at most one, and none is fine.
+4. Make sure both sets are switched on for the board's item and save it.
+5. On `/admin`, under **products and square**, link the bay area pin board to that Square item, then switch it to
+   **available**. Its page now shows the price, the frame and names choices, and "add to bag" instead of
+   "i'm interested!".
+6. Check it: on the board's page, pick a brown frame and names and emojis. The price should read $135.00. Add it to
+   the bag; the bag and the checkout page list the choices and the names.
+
+Good to know:
+- A choice the website can't find in Square (say "brown frame" is missing or spelled differently) simply isn't
+  offered. Nothing is ever sold at a price Square doesn't know.
+- Changing a price in Square changes it on the website within a minute. To stop offering a frame color, delete
+  that modifier in Square, or tick it sold out for your location.
+- In the order, Square shows the board with its modifiers, and the line's note has the names to paint, for example
+  `names: "justin & kitty"`. "orders to ship" on `/admin` shows the same.
+- Names and emojis: the payment note says "names and emojis: email the buyer for a photo of up to 3". The buyer was
+  told on the page that we'd email them for the photo, so write to them from support@ourjkadventures.com.
+- Shipping: the board still pays the pin shipping prices ($7 ground, and never free). Boards don't have their own
+  shipping prices yet (see `docs/roadmap.md`).

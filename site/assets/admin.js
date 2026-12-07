@@ -751,7 +751,7 @@ function orderRow(o, data) {
 
   // what's in it, and how it ships
   const what = el('ul', 'order-items');
-  o.items.forEach((it) => what.appendChild(el('li', null, (it.qty > 1 ? it.qty + ' × ' : '') + it.name)));
+  o.items.forEach((it) => what.appendChild(el('li', null, (it.qty > 1 ? it.qty + ' × ' : '') + it.name + (it.names ? ', names to paint: "' + it.names + '"' : ''))));
   const how = [];
   if (o.shipping) how.push('usps ' + o.shipping + ' shipping.');
   if (o.preorder) how.push('has a pre-order: the whole order ships together' + (o.expected ? ' around ' + orderDay(o.expected) : '') + '.');
@@ -1020,7 +1020,7 @@ function historyRow(o, removed) {
     o.total !== null ? el('p', 'body-sm', 'total paid: ' + money(o.total) + (o.refundedAll ? ', refunded in full' + (o.shipped ? '.' : ' before it shipped.') : o.refunded ? ' (part of it refunded: see square).' : '.')) : null,
     el('p', 'caption', 'square order id: ' + o.id)));
   const what = el('ul', 'order-items');
-  o.items.forEach((it) => what.appendChild(el('li', null, (it.qty > 1 ? it.qty + ' × ' : '') + it.name)));
+  o.items.forEach((it) => what.appendChild(el('li', null, (it.qty > 1 ? it.qty + ' × ' : '') + it.name + (it.names ? ', names to paint: "' + it.names + '"' : ''))));
   body.appendChild(orderPart('what was in it', what, o.shipping ? el('p', 'caption', 'usps ' + o.shipping + ' shipping.') : null));
   body.appendChild(orderPart('buyer',
     el('p', 'body-sm', (o.gift ? 'went to: ' : 'name: ') + (o.name || '')),

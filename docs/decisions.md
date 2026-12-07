@@ -1293,3 +1293,28 @@ and for a large pin to show which of the 50 it is when pointed at.
 - **The number tag** ("7 of 50") pops up under a numbered pin on hover, and also when it's picked or reached by
   keyboard, since a phone has no hover. It sits under the pin because the turn handle sits above.
 
+
+## The bay area board goes on sale, with add-ons priced in Square (2026-12-07)
+The owner asked for the board to be for sale at $70, with a frame (white, black or brown, $35) and names ($15) or
+names and emojis ($30, drawn from a photo of up to three people or pets).
+- **Add-on prices are Square modifiers, not numbers in the repo.** Prices only ever come from Square, so the frame
+  and names are modifier sets on the board's Square item, read by name. Like the buttons for extras on a coffee
+  shop's till: the till knows what oat milk costs, the menu board just lists it. The order points at the modifier,
+  so Square prices it, taxes it, and shows it on the order and the receipt. `products.json` only says which choices
+  there are and what to call them (`addons`).
+- **A choice missing from Square isn't offered.** The shop fails closed, here as everywhere.
+- **Names ride on the order line's note**, up to 80 letters, checked on the server. A names choice can't be bought
+  without names.
+- **The emoji photo comes later, by email.** The page says we'll email for it; the payment note reminds the owner.
+  No upload on the checkout page: it would mean storing people's family photos for a step that is easier to do by
+  hand, one order at a time.
+- **In the bag, a board with choices is a line of its own**, its choices and names written after the key
+  ("bay-area-pin-board|custom.names,frame.brown|justin"). Two boards with different names are two lines, both
+  counted against the board's one stock count.
+- **Never a discount**: the add-ons only add.
+
+## The hometown series and chinese zodiac step off the home and shop pages (2026-12-07)
+They're not ready, so the owner asked to hide them for now. The home page shows the pup club and the pin boards
+side by side, and the shop's pins card is just the pup club. Their own pages still exist at their addresses (and in
+the sitemap), and the pin request page still lists them as sets, so nothing breaks; bring the cards back when one
+is ready.

@@ -490,6 +490,9 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .board-btn img { width: 100%; max-width: 190px; height: auto; filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--ink) 18%, transparent)); }
 .board-btn .set-btn-words { align-items: center; }
 .board-btn::after { display: none; }
+/* the pup club, filling the pins card the way the board fills its own */
+.pins-btn-art { display: flex; justify-content: center; align-items: center; min-height: 160px; }
+.pins-btn-art img { width: 96px; height: 96px; object-fit: contain; margin: 0 -6px; filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--ink) 25%, transparent)) drop-shadow(0 4px 8px color-mix(in srgb, var(--ink) 16%, transparent)); }
 
 /* featured: a band across the top of the shop, with the ring of picks turning in it (assets/featured.js) */
 .featured-band { --feat-w: 156px; background: var(--surface-raised); border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); padding: var(--space-6) 0 var(--space-5); margin-top: var(--space-6); overflow: hidden; }
@@ -528,6 +531,8 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
   .set-btn { gap: var(--space-3); padding: var(--space-3); }
   .set-btn-art { width: 72px; }
   .set-btn-art img { width: 26px; height: 26px; }
+  .pins-btn-art { min-height: 120px; }
+  .pins-btn-art img { width: 72px; height: 72px; }
 }
 /* most asked for, on the shop page: same look as the set buttons, numbered */
 .wanted-band { padding-top: 0; }
@@ -727,6 +732,13 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .size-pick label { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--space-4); border: 1.5px solid var(--line-strong); border-radius: var(--radius-pill); font-size: 17px; color: var(--ink-soft); cursor: pointer; background: var(--surface); }
 .size-pick input:checked + label { border-color: var(--ink); color: var(--ink); background: var(--honey-100); }
 .size-pick input:focus-visible + label { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* a board's add-ons (frame, names): the same pills as the sizes, one row per group, with its name above */
+.addons { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-2) 0; text-align: left; }
+.addon-pick { justify-content: flex-start; margin: 0; }
+.addon-legend { width: 100%; padding: 0; margin-bottom: var(--space-1); font-size: 16px; line-height: 22px; font-weight: 500; color: var(--ink); }
+.addon-names[hidden], .addon-photo[hidden], .addon-msg[hidden] { display: none; }
+.addon-msg { color: var(--accent-text); margin: 0; }
+.addon-photo { margin: 0; }
 .stock-line { margin: 0; font-size: 17px; line-height: 24px; color: var(--ink-soft); }
 .early-how { margin: 0; }
 .early-how a { font-size: 18px; color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; }
@@ -1602,6 +1614,9 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
   .board-detail { grid-template-columns: 1fr; gap: var(--space-5); }
   .board-info { text-align: center; }
   .board-info .buy { align-items: center; }
+  .board-info .addons { text-align: center; align-self: stretch; }
+  .board-info .addon-pick { justify-content: center; }
+  .board-info .addon-names input { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) { .zoom-view img { transition: none; } }
 

@@ -50,7 +50,9 @@ Work top to bottom. Each phase ships on its own. Tick boxes as you go and add no
 - [x] Owner alerts (2026-11-09): "a review is waiting" (at most 10 a day) to `ADMIN_EMAILS`
 - [x] One letterhead for every email (`server/email-look.js`, 2026-11-09)
 - [ ] Maybe: "it's been delivered" and a "how are your pins?" note a week later. Needs USPS tracking (a free USPS API account) or a paid tracking service: owner to decide
-- [ ] Board shipping prices of its own before the Bay Area board goes on sale: today it would pay pin prices ($7 ground). Owner: weigh and measure one packed board, look up USPS and UPS rates
+- [ ] Board shipping prices of its own before the Bay Area board goes on sale: today it would pay pin prices ($7 ground). Owner: weigh and measure one packed board, look up USPS and UPS rates (still open: the board went on sale 2026-12-07 with pin shipping prices)
+- [x] The Bay Area board for sale at $70 (2026-12-07), with a frame ($35: white, black or brown) and names ($15) or names and emojis ($30) to add, priced by Square modifiers (`addons` in `products.json`, `server/catalog.js`). Owner: set up the item and modifiers in Square and switch it on (`setup/square.md`)
+- [x] Hometown series and chinese zodiac hidden from the home and shop pages (2026-12-07); pup club and pin boards side by side
 - [x] Owner steps in `setup/square.md`
 
 **Done when:** selling a pin on the Square Reader lowers the count the website shows, and a sold-out item can't be checked out.

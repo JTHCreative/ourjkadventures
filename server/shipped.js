@@ -77,7 +77,13 @@ export async function namer(env, origin, fetchFn) {
     const hit = byVariation[line.catalog_object_id];
     const qty = Number(line.quantity) || 1;
     if (!hit || !hit.product) return { name: String(line.name || 'item').toLowerCase(), qty, slug: null, path: '/shop' };
-    return { name: (hit.size === 'large' ? 'large ' : '') + productNoun(hit.product), qty, slug: hit.product.slug, path: productPath(hit.product) };
+    // a board's add-ons ride on the line as Square modifiers ("brown frame"), and the names to paint in its note
+    const mods = (line.modifiers || []).map((m) => String((m && m.name) || '').toLowerCase().trim()).filter(Boolean);
+    const said = /names: "([^"]*)"/.exec(line.note || '');
+    return {
+      name: (hit.size === 'large' ? 'large ' : '') + productNoun(hit.product) + (mods.length ? ', ' + mods.join(', ') : ''),
+      qty, slug: hit.product.slug, path: productPath(hit.product), ...(said ? { names: said[1] } : {})
+    };
   };
 }
 

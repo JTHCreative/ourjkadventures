@@ -88,10 +88,26 @@
   function cents(c) { return J.money(c / 100, catalog.currency); }
 
   /* ---------- what's in the bag that can be bought ---------- */
+  // each line: its key, how many, and a board's add-ons and names. line is the bag's own name for it, for this page
   function items() {
     var cart = J.cart();
-    return Object.keys(cart).filter(function (k) { return J.buyable(catalog.byKey[k]); })
-      .map(function (k) { return { key: k, qty: Math.min(cart[k], catalog.byKey[k].size.stock) }; });
+    return Object.keys(cart).filter(function (k) { return J.lineBuyable(k); }).map(function (k) {
+      var key = J.lineKey(k);
+      var it = { line: k, key: key, qty: Math.min(cart[k], catalog.byKey[key].size.stock) };
+      var ch = J.lineChoice(k);
+      if (Object.keys(ch.addons).length) it.addons = ch.addons;
+      if (ch.names) it.names = ch.names;
+      return it;
+    });
+  }
+  // what the server is sent: the same, without the page's own name for the line
+  function sendItems() {
+    return items().map(function (it) {
+      var o = { key: it.key, qty: it.qty };
+      if (it.addons) o.addons = it.addons;
+      if (it.names) o.names = it.names;
+      return o;
+    });
   }
 
   /* ---------- the form: remembered in this tab, so a reload or a trip to the bag keeps it ---------- */
@@ -237,7 +253,7 @@
   var tipOwn = $('#co-tip-amount');
   var tipMsg = $('#co-tip-msg');
   function itemsCents() {
-    return items().reduce(function (n, it) { return n + catalog.byKey[it.key].size.price_cents * it.qty; }, 0);
+    return items().reduce(function (n, it) { return n + J.lineCents(it.line) * it.qty; }, 0);
   }
   // what the server is asked for: { percent } or { cents }, or null for none. the server works out the percentages
   function tipAsk() {
@@ -317,9 +333,10 @@
       li.appendChild(pic);
       var words = el('span', 'co-line-name', J.lineName(it.key));
       words.appendChild(el('span', 'sr-only', ', ' + it.qty + ' of them'));
+      J.lineExtras(it.line).forEach(function (w) { words.appendChild(el('span', 'co-line-note', w)); });
       if (en.size.preorder) words.appendChild(el('span', 'co-line-note', 'pre-order'));
       li.appendChild(words);
-      li.appendChild(el('span', 'co-line-price', cents(en.size.price_cents * it.qty)));
+      li.appendChild(el('span', 'co-line-price', cents(J.lineCents(it.line) * it.qty)));
       list.appendChild(li);
     });
     // the pin on us: its own line, with no price
@@ -394,13 +411,14 @@
     var key = quoteKey();
     var mine = ++quoteAsk;
     var tip = cardMode ? tipAsk() : null;
-    var ask = { items: its, shipping: J.shipChoice().id, tip: tip };
+    var ask = { items: sendItems(), shipping: J.shipChoice().id, tip: tip };
     if (freeKey) ask.free_pin = freeKey;
     // with their sign-in ticket when they have one, so the server can say whether a pin on us is waiting
     return post('/api/checkout/quote', ask).then(function (res) {
       var r = res.r, j = res.j;
       if (j.error === 'free_pin') return freePinRefused(j);
       if (j.error === 'early') return collectorsFirst(j);
+      if (j.error === 'addons') return addonsChanged(j);
       if (r.status === 409 || r.status === 403) return shelfChanged(j, r.status === 403);
       if (!r.ok) throw new Error('quote');
       if (mine !== quoteAsk) return null;
@@ -473,6 +491,16 @@
       + ' with our collectors first for now, and nothing was charged. take ' + (names.length > 1 ? 'them' : 'it') + ' out of your bag to carry on, or sign in if you\'re a collector.');
     $('[data-co-tax]').textContent = 'added when you pay';
     return null;
+  }
+
+  // a board's frame or names choice isn't offered just now (or its names went missing): nothing is charged, and the
+  // page says how to carry on
+  function addonsChanged(j) {
+    showError(j.reason === 'names'
+      ? 'the names for your ' + J.lineName(j.key || '') + ' didn\'t come through. take it out of your bag and add it again from its page, with the names.'
+      : 'one of the choices for your ' + J.lineName(j.key || '') + ' isn\'t available just now, and nothing was charged. take it out of your bag and pick again from its page.');
+    $('[data-co-tax]').textContent = 'added when you pay';
+    return J.loadCatalog(true).then(function () { repaint(); return null; }, function () { return null; });
   }
 
   // someone else got there first, or the shop just closed: show the order as it really is now
@@ -654,7 +682,7 @@
   }
   function order(o) {
     return {
-      items: items(), shipping: J.shipChoice().id,
+      items: sendItems(), shipping: J.shipChoice().id,
       ship_to: { name: o.name, email: o.email, line1: o.line1, line2: o.line2, city: o.city, state: o.state, zip: o.zip },
       gift: o.gift ? { gift: true, message: o.message.trim() } : null,
       heard_from: o.heard
@@ -680,6 +708,7 @@
     var r = res.r, j = res.j;
     if (j.error === 'free_pin') { freePinRefused(j); showError('nothing was charged. take a look at your order, then press pay again.'); return true; }
     if (j.error === 'early') { collectorsFirst(j); return true; }
+    if (j.error === 'addons') { addonsChanged(j); return true; }
     if (r.status === 409 && j.error === 'total') {
       // a price changed in Square while they were checking out: nothing was charged. show the new total to confirm
       lastQuote = null;
@@ -829,7 +858,7 @@
     fold();
     repaint();
     if (cardMode && catalog.open && items().length) startCard();
-    if (catalog.open && items().length) J.pixel('InitiateCheckout', items());
+    if (catalog.open && items().length) J.pixel('InitiateCheckout', items().map(function (it) { return { key: it.key, qty: it.qty }; }));
   }).catch(function () {
     $('[data-co-loading]').textContent = 'we couldn\'t open your bag just now. try again in a moment, or write to us at ' + J.contactEmail + '.';
   });

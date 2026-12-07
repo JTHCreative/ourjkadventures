@@ -30,6 +30,8 @@ const MAX_LINES = 30;
 export const lineUid = (key) => key.replace(/:/g, '.');
 const MAX_QTY = 20;
 export const TIP_PERCENTS = [5, 10, 15];
+// the names painted on a personalized board: one short line
+export const NAMES_MAX = 80;
 export const TIP_MAX_CENTS = 10000;
 
 function json(body, status) {
@@ -82,6 +84,38 @@ export function cleanTip(raw, itemsCents) {
   const c = raw.cents;
   if (!Number.isInteger(c) || c < 0 || c > TIP_MAX_CENTS) return { error: 'tip' };
   return { cents: c };
+}
+
+/* ---------- add-ons: a board's frame and its names ---------- */
+// The browser says which choice it wants in each group ({ frame: 'brown', custom: 'names' }) and, for names, what to
+// paint. The choices and their prices are ours (the catalog, from Square's modifiers): a choice we don't offer is
+// refused, never guessed. Returns { picks, names } or { error }.
+export function cleanAddons(en, w) {
+  const raw = w.addons;
+  const picks = [];
+  if (raw !== undefined && raw !== null) {
+    if (typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).length > 5) return { error: 'choice' };
+    for (const [gid, cid] of Object.entries(raw)) {
+      if (cid === null || cid === '' || cid === undefined) continue;
+      const g = (en.addons || []).find((x) => x.id === gid);
+      const c = g && typeof cid === 'string' && g.choices.find((x) => x.id === cid);
+      if (!c) return { error: 'choice' };
+      picks.push({ group: g.id, ...c });
+    }
+  }
+  const wantsNames = picks.some((c) => c.names);
+  if (!wantsNames) return { picks, names: '' };
+  const names = typeof w.names === 'string' ? w.names.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
+  if (!names) return { error: 'names' };
+  if (names.length > NAMES_MAX) return { error: 'names' };
+  return { picks, names };
+}
+// one line's words for Square: what to paint, and that we'll ask for a photo for the emojis
+function addonNote(line) {
+  return [
+    line.names ? 'names: "' + line.names + '"' : '',
+    line.picks.some((c) => c.photo) ? "we'll email you for a photo of up to three to draw as emojis" : ''
+  ].filter(Boolean).join(' / ');
 }
 
 /* ---------- the collector's path: a pin on us at ten (docs/collectors-path-spec.md) ---------- */
@@ -178,14 +212,35 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   const heard = addressNeeded ? cleanHeardFrom(body.heard_from) : null;
   if (addressNeeded && !heard) return { res: json({ error: 'heard_from' }, 400) };
 
+  // each line of the order: a key, how many, and its add-ons (a board's frame and names). the same thing twice is one
+  // line; the same board with other choices is a line of its own
   const qtyByKey = {};
+  const bySig = {};
+  const orderLines = [];
   for (const w of wanted) {
     const key = w && w.key;
     const qty = Math.floor(Number(w && w.qty));
     if (typeof key !== 'string' || !catalog.byKey[key] || !(qty >= 1) || qty > MAX_QTY) return { res: json({ error: 'bad item' }, 400) };
+    const extra = cleanAddons(catalog.byKey[key], w);
+    if (extra.error) return { res: json({ error: 'addons', key, reason: extra.error }, extra.error === 'names' ? 400 : 409) };
     qtyByKey[key] = (qtyByKey[key] || 0) + qty;
     if (qtyByKey[key] > MAX_QTY) return { res: json({ error: 'bad item' }, 400) };
+    const sig = JSON.stringify([key, extra.picks.map((c) => c.group + '.' + c.id).sort(), extra.names]);
+    if (bySig[sig]) { bySig[sig].qty += qty; continue; }
+    const line = { key, qty, picks: extra.picks, names: extra.names };
+    bySig[sig] = line;
+    orderLines.push(line);
   }
+  // each line's uid is its key with the ":" swapped for "." ("aussie.large"): Square allows only letters, numbers,
+  // dots, underscores and hyphens there, and slugs never have a dot. a line with add-ons gets a number after it
+  const seen = {};
+  orderLines.forEach((l) => {
+    if (!l.picks.length && !l.names) { l.uid = lineUid(l.key); return; }
+    seen[l.key] = (seen[l.key] || 0) + 1;
+    l.uid = lineUid(l.key) + '-' + seen[l.key];
+    l.unit_cents = catalog.byKey[l.key].price_cents + l.picks.reduce((n, c) => n + c.price_cents, 0);
+  });
+  orderLines.forEach((l) => { if (l.unit_cents === undefined) l.unit_cents = catalog.byKey[l.key].price_cents; });
 
   // collectors first: a pin the owner has switched to "collectors first" can only be bought by a signed-in account
   // with a first look (three pins registered at some point, a confirmed email). checked here, never in the browser
@@ -237,15 +292,18 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   const shipDate = preorderKeys.length ? preorderKeys.map(dateOf).sort().pop() : null;
   const preorderWords = preorderKeys.length ? 'pre-order: the whole order ships together ' + whenWords(shipDate, today) : '';
 
-  // pointing at the Square item (not typing a name and price) is what lets Square lower the stock count.
-  // each line's uid is its key with the ":" swapped for "." ("aussie.large"): Square allows only letters, numbers,
-  // dots, underscores and hyphens there, and slugs never have a dot, so each line stays its own
-  const lines = keys.map((k) => ({
-    uid: lineUid(k), catalog_object_id: catalog.byKey[k].variation_id, quantity: String(qtyByKey[k]),
-    ...(catalog.byKey[k].preorder ? { note: pinWords(k) } : {})
-  }));
+  // pointing at the Square item (not typing a name and price) is what lets Square lower the stock count. add-ons point
+  // at Square's own modifiers, so Square prices them too
+  const lines = orderLines.map((l) => {
+    const note = [catalog.byKey[l.key].preorder ? pinWords(l.key) : '', addonNote(l)].filter(Boolean).join(' / ');
+    return {
+      uid: l.uid, catalog_object_id: catalog.byKey[l.key].variation_id, quantity: String(l.qty),
+      ...(l.picks.length ? { modifiers: l.picks.map((c) => ({ catalog_object_id: c.modifier_id })) } : {}),
+      ...(note ? { note } : {})
+    };
+  });
   const currency = catalog.currency;
-  const itemsCents = keys.reduce((n, k) => n + catalog.byKey[k].price_cents * qtyByKey[k], 0);
+  const itemsCents = orderLines.reduce((n, l) => n + l.unit_cents * l.qty, 0);
   if (freePin) {
     lines.push({
       uid: FREE_PIN_UID, name: "collector's path pin: " + freePin.words, quantity: '1', base_price_money: { amount: 0, currency },
@@ -289,6 +347,8 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (heard) notes.push('found us: ' + heard.label);
   if (preorderKeys.length) notes.push(preorderWords);
   if (freePin) notes.push("collector's path: a " + freePin.words + ' on us');
+  // names and emojis: the buyer is waiting to hear from us about the photo to draw from
+  if (orderLines.some((l) => l.picks.some((c) => c.photo))) notes.push('names and emojis: email the buyer for a photo of up to 3');
   if (charge.free) {
     notes.push('free ' + shipWords);
   } else {
@@ -301,7 +361,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (gift) notes.push(giftWords + ' ship to: ' + addressLine(address));
 
   return {
-    catalog, keys, qtyByKey, order, address, gift, ship, charge, shipDate, currency, itemsCents, freePin,
+    catalog, keys, qtyByKey, orderLines, order, address, gift, ship, charge, shipDate, currency, itemsCents, freePin,
     // Square takes at most 500 characters here; the full note and address are on the shipment too
     paymentNote: notes.length ? notes.join(' / ').slice(0, 500) : null
   };
@@ -347,9 +407,11 @@ async function quote(request, env, url, body) {
   }
   const byUid = {};
   (o.line_items || []).forEach((l) => { byUid[l.uid] = l; });
-  const lines = p.keys.map((k) => ({
-    key: k, qty: p.qtyByKey[k],
-    cents: byUid[lineUid(k)] ? amountOf(byUid[lineUid(k)].gross_sales_money) || amountOf(byUid[lineUid(k)].base_price_money) * p.qtyByKey[k] : p.catalog.byKey[k].price_cents * p.qtyByKey[k]
+  const lines = p.orderLines.map((l) => ({
+    key: l.key, qty: l.qty,
+    ...(l.picks.length ? { addons: Object.fromEntries(l.picks.map((c) => [c.group, c.id])) } : {}),
+    ...(l.names ? { names: l.names } : {}),
+    cents: byUid[l.uid] ? amountOf(byUid[l.uid].gross_sales_money) || amountOf(byUid[l.uid].base_price_money) * l.qty : l.unit_cents * l.qty
   }));
   const total = amountOf(o.total_money);
   return json({
