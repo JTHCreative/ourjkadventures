@@ -1,7 +1,8 @@
 /* j+k adventures: shop and bag. The shelf comes from /api/catalog (our products, with Square's prices and stock);
    "check out" goes to our own checkout page (/checkout, site/assets/checkout.js, server/checkout.js). The bag holds keys: "aussie" is the standard
    aussie pin, "aussie:large" the large one. A board with add-ons is a line of its own, its choices and names after
-   the key: "bay-area-pin-board|custom.names,frame.brown|justin%20%26%20kitty". */
+   the key: "bay-area-pin-board|custom.names,frame.brown|justin%20%26%20kitty", and photos for its emojis after that
+   ("|<id>.<id>"). */
 (function () {
   'use strict';
 
@@ -50,6 +51,8 @@
       catalog.heardFrom = Array.isArray(j.heard_from) ? j.heard_from : [];
       // the checkout page's embedded card form (Square's Web Payments SDK), or null for Square's hosted page
       catalog.card = j.card || null;
+      // whether photos for a board's emojis can be added on its page (server/emoji-photos.js)
+      catalog.emojiPhotos = j.emoji_photos === true;
       (j.items || []).forEach(function (p) {
         p.sizes = p.sizes || [];
         catalog.items[p.slug] = p;
@@ -98,7 +101,7 @@
   /* ---------- the bag: lives in this browser until checkout ---------- */
   var cart = {};
   // a bag line: a key, and for a board its add-ons ("frame.brown") and the names to paint, like a ticket clipped to it
-  var LINE_RE = /^[a-z0-9-]{1,40}(:large)?(\|[a-z0-9.,-]{1,120}(\|[^|]{1,500})?)?$/;
+  var LINE_RE = /^[a-z0-9-]{1,40}(:large)?(\|[a-z0-9.,-]{1,120}(\|[^|]{0,500}(\|[a-f0-9.]{32,98})?)?)?$/;
   function lineKey(id) { return String(id).split('|')[0]; }
   function lineChoice(id) {
     var parts = String(id).split('|');
@@ -109,13 +112,15 @@
     });
     var names = '';
     try { names = parts[2] ? decodeURIComponent(parts[2]) : ''; } catch (e) {}
-    return { addons: addons, names: names };
+    var photos = (parts[3] || '').split('.').filter(function (id) { return /^[a-f0-9]{32}$/.test(id); });
+    return { addons: addons, names: names, photos: photos };
   }
-  function makeLine(key, addons, names) {
+  function makeLine(key, addons, names, photos) {
     var picks = Object.keys(addons || {}).filter(function (g) { return addons[g]; }).sort()
       .map(function (g) { return g + '.' + addons[g]; });
     if (!picks.length) return key;
-    return key + '|' + picks.join(',') + (names ? '|' + encodeURIComponent(names) : '');
+    var pics = (photos || []).join('.');
+    return key + '|' + picks.join(',') + (names || pics ? '|' + encodeURIComponent(names || '') : '') + (pics ? '|' + pics : '');
   }
   // the line's add-ons as the shop offers them now: [{ group, choice }], or null when one isn't offered any more
   function linePicks(id) {
@@ -142,8 +147,9 @@
   // "brown frame", "names: justin & kitty"
   function lineExtras(id) {
     var words = (linePicks(id) || []).map(function (p) { return p.choice.name; });
-    var names = lineChoice(id).names;
-    if (names) words.push('names: ' + names);
+    var ch = lineChoice(id);
+    if (ch.names) words.push('names: ' + ch.names);
+    if (ch.photos.length) words.push(ch.photos.length + (ch.photos.length > 1 ? ' photos' : ' photo') + ' for the emojis');
     return words;
   }
   function lineBuyable(id) { return buyable(catalog.byKey[lineKey(id)]) && linePicks(id) !== null; }
@@ -502,10 +508,11 @@
 
   /* ---------- adding things ---------- */
   // addons and names: a board's choices ({ frame: 'brown' }) and what to paint on it, or nothing
-  function addToBag(key, btn, label, addons, names) {
+  // photos: the ids of photos for a board's emojis. true when it went in the bag
+  function addToBag(key, btn, label, addons, names, photos) {
     var entry = catalog.byKey[key];
-    if (!buyable(entry)) return;
-    var id = makeLine(key, addons, names);
+    if (!buyable(entry)) return false;
+    var id = makeLine(key, addons, names, photos);
     var before = cart[id] || 0;
     cart[id] = Math.min(before + 1, maxQty(entry));
     saveCart();
@@ -514,6 +521,7 @@
     btn.disabled = true;
     btn.textContent = cart[id] > before ? 'in your bag.' : 'that is all we have.';
     setTimeout(function () { btn.textContent = label; btn.disabled = false; }, 1600);
+    return cart[id] > before;
   }
 
   /* ---------- the shop ---------- */
@@ -973,7 +981,8 @@
       if (!current) return;
       if (!extra) { addToBag(current.key, btn, 'add to bag'); return; }
       var v = extra.value();
-      if (v) addToBag(current.key, btn, 'add to bag', v.addons, v.names);
+      // the photos go with this board: the next board starts with none
+      if (v && addToBag(current.key, btn, 'add to bag', v.addons, v.names, v.photos)) extra.added();
     });
     area.appendChild(price);
     // a board's shipping is in its price (server/catalog.js shippingCharge)
@@ -1038,7 +1047,8 @@
     namesWrap.appendChild(namesIn);
     namesWrap.appendChild(namesHint);
     namesWrap.appendChild(namesMsg);
-    var photo = el('p', 'caption addon-photo', 'after you order, we\'ll email you to ask for a photo of up to three of your crew, people or pets, and draw each one as a little emoji.');
+    var photo = catalog.emojiPhotos ? emojiPhotoBox(p) : null;
+    var photoBox = photo ? photo.box : el('p', 'caption addon-photo', 'after you order, we\'ll email you to ask for a photo of up to three of your crew, people or pets, and draw each one as a little emoji.');
     namesIn.addEventListener('input', function () { namesIn.removeAttribute('aria-invalid'); namesMsg.hidden = true; });
 
     function chosen(g) { return g.choices.filter(function (c) { return c.id === picked[g.id]; })[0] || null; }
@@ -1046,7 +1056,7 @@
     function paintNames() {
       var cs = all();
       namesWrap.hidden = !cs.some(function (c) { return c.names; });
-      photo.hidden = !cs.some(function (c) { return c.photo; });
+      photoBox.hidden = !cs.some(function (c) { return c.photo; });
     }
     groups.forEach(function (g) {
       var fs = el('fieldset', 'size-pick addon-pick');
@@ -1075,7 +1085,7 @@
       box.appendChild(fs);
     });
     box.appendChild(namesWrap);
-    box.appendChild(photo);
+    box.appendChild(photoBox);
     paintNames();
     return {
       box: box,
@@ -1084,7 +1094,7 @@
         var addons = {};
         all().forEach(function (c) { groups.forEach(function (g) { if (chosen(g) === c) addons[g.id] = c.id; }); });
         var names = namesIn.value.replace(/\s+/g, ' ').trim();
-        if (namesWrap.hidden) return { addons: addons, names: '' };
+        if (namesWrap.hidden) return { addons: addons, names: '', photos: [] };
         if (!names) {
           namesIn.setAttribute('aria-invalid', 'true');
           namesIn.setAttribute('aria-describedby', namesId + '-hint ' + namesId + '-msg');
@@ -1092,7 +1102,130 @@
           namesIn.focus();
           return null;
         }
-        return { addons: addons, names: names };
+        // photos only go with a choice that draws from them, and not while one is still on its way up
+        var wantsPhotos = !photoBox.hidden && photo;
+        if (wantsPhotos && !photo.ready()) return null;
+        return { addons: addons, names: names, photos: wantsPhotos ? photo.ids() : [] };
+      },
+      // the board went in the bag with its photos: the next one starts fresh
+      added: function () { if (photo) photo.clear(); }
+    };
+  }
+
+  // photos for a board's emojis: up to three, each shrunk to a jpeg on this device first (camera details and all left
+  // out, like review photos), then sent to us at once, so "add to bag" only has to carry their numbers.
+  // optional: without any, we email the buyer for some after the order
+  var EMOJI_PHOTOS_MAX = 3;
+  function emojiPhotoBox(p) {
+    var box = el('div', 'addon-photos');
+    var items = []; // { id, src }
+    var working = 0;
+    var inputId = 'emoji-photos-' + p.slug;
+    box.appendChild(el('p', 'addon-legend', 'photos for the emojis'));
+    box.appendChild(el('p', 'hint', 'up to three of your crew, people or pets, with faces easy to see. we\'ll draw each one as a little emoji. no photos handy? skip this, and we\'ll email you for them after you order.'));
+    var row = el('div', 'addon-photo-row');
+    var input = el('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = true;
+    input.id = inputId;
+    input.className = 'sr-only';
+    var add = el('label', 'jka-btn jka-btn--quiet jka-btn--sm addon-photo-add', 'add photos');
+    add.htmlFor = inputId;
+    add.tabIndex = 0;
+    add.setAttribute('role', 'button');
+    add.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+    var status = el('p', 'caption addon-msg');
+    status.setAttribute('aria-live', 'polite');
+    status.hidden = true;
+    function say(words, problem) {
+      status.textContent = words || '';
+      status.hidden = !words;
+      status.classList.toggle('addon-msg--ok', !problem);
+    }
+    function paint() {
+      row.textContent = '';
+      items.forEach(function (it, i) {
+        var fig = el('figure', 'addon-photo');
+        var img = el('img');
+        img.src = it.src;
+        img.alt = 'your photo ' + (i + 1);
+        img.width = 72;
+        img.height = 72;
+        var rm = el('button', 'addon-photo-rm');
+        rm.type = 'button';
+        rm.setAttribute('aria-label', 'remove photo ' + (i + 1));
+        rm.appendChild(svg(['M6 6l12 12', 'M18 6L6 18']));
+        rm.addEventListener('click', function () {
+          items.splice(i, 1);
+          try { URL.revokeObjectURL(it.src); } catch (e) {}
+          paint();
+          say('photo removed.');
+          add.focus();
+        });
+        fig.appendChild(img);
+        fig.appendChild(rm);
+        row.appendChild(fig);
+      });
+      for (var w = 0; w < working; w++) row.appendChild(el('span', 'addon-photo addon-photo--busy', '…'));
+      row.hidden = !items.length && !working;
+      var full = items.length + working >= EMOJI_PHOTOS_MAX;
+      add.hidden = full;
+      input.disabled = full;
+    }
+    // one photo: shrunk, sent, and shown. resolves to null, or what went wrong ("limit", "closed", "photo")
+    function send(file) {
+      working++;
+      paint();
+      var counted = true;
+      function done() { if (counted) { counted = false; working--; } }
+      return shrinkPhoto(file).then(function (pic) {
+        return fetch('/api/emoji-photos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jpeg: pic.jpeg }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j, blob: pic.blob }; }); });
+      }).then(function (res) {
+        done();
+        if (!res.ok || !res.j.id) throw new Error(res.j.error || 'photo');
+        items.push({ id: res.j.id, src: URL.createObjectURL(res.blob) });
+        paint();
+        return null;
+      }).catch(function (e) {
+        done();
+        paint();
+        return e && /^(limit|closed)$/.test(e.message) ? e.message : 'photo';
+      });
+    }
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || [], 0, Math.max(0, EMOJI_PHOTOS_MAX - items.length - working));
+      var extra = (input.files || []).length - files.length;
+      input.value = '';
+      if (!files.length) return;
+      say(files.length > 1 ? 'adding your photos.' : 'adding your photo.');
+      Promise.all(files.map(send)).then(function (problems) {
+        var bad = problems.filter(Boolean);
+        if (bad.indexOf('limit') >= 0) say('that\'s all the photos we can take from here today. you can still add your board to the bag, and we\'ll email you for photos.', true);
+        else if (bad.indexOf('closed') >= 0) say('the shop is closed just now, so photos can\'t be added yet.', true);
+        else if (bad.length) say((bad.length === problems.length ? 'that photo didn\'t go through' : 'one of those didn\'t go through') + '. try another, or skip it and we\'ll email you for photos.', true);
+        else say(extra > 0 ? 'added. that\'s three, the most a board can have.' : (items.length === 1 ? 'photo added.' : 'photos added.'));
+      });
+    });
+    box.appendChild(row);
+    box.appendChild(add);
+    box.appendChild(input);
+    box.appendChild(status);
+    paint();
+    return {
+      box: box,
+      ids: function () { return items.map(function (it) { return it.id; }); },
+      ready: function () {
+        if (!working) return true;
+        say('one moment, your photos are still being added.', true);
+        return false;
+      },
+      clear: function () {
+        items.forEach(function (it) { try { URL.revokeObjectURL(it.src); } catch (e) {} });
+        items = [];
+        paint();
+        say('your photos went in the bag with your board.');
       }
     };
   }

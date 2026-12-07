@@ -1329,3 +1329,20 @@ to the buyer. So a board's shipping is in its price, not on top.
   from free ground (2026-11-08), which was a stand-in until the board had real shipping costs.
 - **The buyer is told the board ships on its own**, so two parcels arriving apart is no surprise.
 - Not a discount: the board's price is what it is, and its shipping is part of it.
+
+## Emoji photos can be added on the board's page (2026-12-07)
+The owner asked for buyers to upload their photos for the emojis on the site, instead of only by email (this changes
+the "the emoji photo comes later, by email" point from earlier today).
+- **Optional, with email as the backup** (the owner's choice). Nobody is stuck if a photo won't go up or they don't
+  have one ready; we email them as before.
+- **Up to three per board, the same care as review photos**: shrunk to a JPEG on the buyer's device (where it was
+  taken and the camera's other notes left out), checked and cleaned again on the server, kept in the private R2
+  bucket under `emoji/`. Only the owner sees them, on `/admin`.
+- **Sent as soon as they're picked, clipped to the order at checkout.** Like a photo handed over the counter in an
+  envelope with a long random number: the bag keeps only the numbers, and the server checks each is one of ours and
+  not on another order. The Square order lists them in its metadata, so `/admin` shows them with the order.
+- **Kept until the owner deletes them** (their choice, over "30 days after shipping" or "deleted at shipping"), with
+  a "delete these photos" button per order. Photos no order took are cleared after two days, a few at a time on
+  later uploads and when `/admin` opens its orders: no scheduled job needed.
+- **A few uploads a day per connection (15)**, only while the shop is open, so the bucket can't be used as free
+  storage. The privacy page says what's kept and for how long.

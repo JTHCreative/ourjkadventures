@@ -746,6 +746,22 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .addon-names[hidden], .addon-photo[hidden], .addon-msg[hidden] { display: none; }
 .addon-msg { color: var(--accent-text); margin: 0; }
 .addon-photo { margin: 0; }
+/* photos for the emojis: little squares with a round remove button on each corner */
+.addon-photos { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.addon-photos[hidden] { display: none; }
+.addon-photos .hint { font-size: 16px; line-height: 22px; color: var(--ink-muted); margin: 0; }
+.addon-photo-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.addon-photo-row[hidden], .addon-photo-add[hidden] { display: none; }
+.addon-photos .addon-photo { position: relative; width: 72px; height: 72px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-sunken); }
+.addon-photos .addon-photo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+.addon-photo--busy { display: inline-flex; align-items: center; justify-content: center; color: var(--ink-muted); }
+.addon-photo-rm {
+  position: absolute; top: -10px; right: -10px; width: 28px; height: 28px; padding: 5px; border-radius: 50%;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.addon-photo-rm svg { width: 100%; height: 100%; display: block; }
+.addon-photo-add { cursor: pointer; }
+.addon-msg--ok { color: var(--ink-muted); }
 .stock-line { margin: 0; font-size: 17px; line-height: 24px; color: var(--ink-soft); }
 .early-how { margin: 0; }
 .early-how a { font-size: 18px; color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; }
@@ -1624,6 +1640,8 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
   .board-info .addons { text-align: center; align-self: stretch; }
   .board-info .addon-pick { justify-content: center; }
   .board-info .addon-names input { text-align: left; }
+  .board-info .addon-photos { align-items: center; }
+  .board-info .addon-photo-row { justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .zoom-view > img, .zoom-view [data-zoom-target] { transition: none; } }
 /* the board as it's chosen (bay-area-pin-board.html, initBoardMock in app.js): the map on the bottom, the frame picked

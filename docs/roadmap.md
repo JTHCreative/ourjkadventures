@@ -52,6 +52,7 @@ Work top to bottom. Each phase ships on its own. Tick boxes as you go and add no
 - [ ] Maybe: "it's been delivered" and a "how are your pins?" note a week later. Needs USPS tracking (a free USPS API account) or a paid tracking service: owner to decide
 - [x] Board shipping (2026-12-07): free, as the board's price includes the $10 Printful charges to send it. Shipping is charged for the pins only
 - [x] The Bay Area board for sale at $70 (2026-12-07), with a frame ($35: white, black or brown) and names ($15) or names and emojis ($30) to add, priced by Square modifiers (`addons` in `products.json`, `server/catalog.js`). Owner: set up the item and modifiers in Square and switch it on (`setup/square.md`)
+- [x] Emoji photos on the board's page (2026-12-07): up to three, optional, private, clipped to the order and shown on `/admin` until the owner deletes them (`server/emoji-photos.js`)
 - [x] Hometown series and chinese zodiac hidden from the home and shop pages (2026-12-07); pup club and pin boards side by side
 - [x] Owner steps in `setup/square.md`
 

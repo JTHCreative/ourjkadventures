@@ -19,6 +19,7 @@ import { emailPage, para, section, itemTable, TEXT_SIGNOFF } from './email-look.
 import { readShopStates } from './interest.js';
 import { shopToday, whenWords, prettyDate } from './preorder-words.js';
 import { giftMessage } from './ship-to.js';
+import { emojiPhotoIds } from './emoji-photos.js';
 
 const OPEN_STEPS = ['PROPOSED', 'RESERVED', 'PREPARED'];
 // Square moves a fulfillment along one step at a time: proposed, reserved, prepared, completed (= shipped)
@@ -107,6 +108,8 @@ export function view(o, nameLine, origin, states) {
     note: d.shipping_note || '',
     gift: meta.gift === 'yes',
     giftNote: meta.gift === 'yes' ? giftMessage(o) : '',
+    // photos the buyer sent for a board's emojis (server/emoji-photos.js), kept until the owner deletes them
+    emojiPhotos: emojiPhotoIds(meta),
     preorder: meta.preorder === 'yes',
     expected: d.expected_shipped_at || '',
     total: o.total_money && typeof o.total_money.amount === 'number' ? o.total_money.amount : null,
@@ -185,6 +188,8 @@ export function pastView(o, nameLine) {
     tracking: cleanTracking(d.tracking_number) || '',
     gift: meta.gift === 'yes',
     giftNote: meta.gift === 'yes' ? giftMessage(o) : '',
+    // photos the buyer sent for a board's emojis (server/emoji-photos.js), kept until the owner deletes them
+    emojiPhotos: emojiPhotoIds(meta),
     preorder: meta.preorder === 'yes',
     shipped: f.state === 'COMPLETED',
     // any refund at all, and whether it was the whole order

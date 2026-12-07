@@ -97,6 +97,7 @@
       var ch = J.lineChoice(k);
       if (Object.keys(ch.addons).length) it.addons = ch.addons;
       if (ch.names) it.names = ch.names;
+      if (ch.photos.length) it.photos = ch.photos;
       return it;
     });
   }
@@ -106,6 +107,7 @@
       var o = { key: it.key, qty: it.qty };
       if (it.addons) o.addons = it.addons;
       if (it.names) o.names = it.names;
+      if (it.photos) o.photos = it.photos;
       return o;
     });
   }
@@ -505,6 +507,8 @@
   function addonsChanged(j) {
     showError(j.reason === 'names'
       ? 'the names for your ' + J.lineName(j.key || '') + ' didn\'t come through. take it out of your bag and add it again from its page, with the names.'
+      : j.reason === 'photos'
+      ? 'the photos for your ' + (j.key ? J.lineName(j.key) : 'board') + ' have expired (we keep them two days before an order), and nothing was charged. take it out of your bag and add it again from its page, or without photos, and we\'ll email you for some.'
       : 'one of the choices for your ' + J.lineName(j.key || '') + ' isn\'t available just now, and nothing was charged. take it out of your bag and pick again from its page.');
     $('[data-co-tax]').textContent = 'added when you pay';
     return J.loadCatalog(true).then(function () { repaint(); return null; }, function () { return null; });

@@ -25,6 +25,7 @@ import { APPLE_PAY_PATH, applePayFile } from '../server/apple-pay.js';
 import { interestRoute } from '../server/interest.js';
 import { notifyRoute } from '../server/notify.js';
 import { pinRequestRoute } from '../server/pin-requests.js';
+import { emojiPhotoRoute } from '../server/emoji-photos.js';
 import { codesRoute } from '../server/codes.js';
 import { squareWebhook } from '../server/square-webhook.js';
 import { accountEmailRoute } from '../server/account-emails.js';
@@ -63,6 +64,8 @@ export default {
     if (url.pathname === '/api/interest') return interestRoute(request, env, fetch, noteInterest);
     if (url.pathname === '/api/notify' || url.pathname.startsWith('/api/notify/')) return notifyRoute(request, env);
     if (url.pathname === '/api/pin-request') return pinRequestRoute(request, env);
+    // photos for a pin board's emojis, before the order is made (server/emoji-photos.js)
+    if (url.pathname === '/api/emoji-photos') return emojiPhotoRoute(request, env);
     // code cards: registering a pin, and the pins someone has registered (server/codes.js)
     if (url.pathname === '/api/codes/register' || url.pathname === '/api/collection' || url.pathname === '/api/collection/board') return codesRoute(request, env);
     if (url.pathname === '/api/admin' || url.pathname.startsWith('/api/admin/')) return admin(request, env);

@@ -308,8 +308,13 @@ Good to know:
   that modifier in Square, or tick it sold out for your location.
 - In the order, Square shows the board with its modifiers, and the line's note has the names to paint, for example
   `names: "justin & kitty"`. "orders to ship" on `/admin` shows the same.
-- Names and emojis: the payment note says "names and emojis: email the buyer for a photo of up to 3". The buyer was
-  told on the page that we'd email them for the photo, so write to them from support@ourjkadventures.com.
+- Names and emojis: buyers can add up to three photos on the board's page (optional). When they did, the payment
+  note says "names and emojis: 3 photos with the order, on /admin", and the order on `/admin` (orders to ship, and
+  order history) shows them under "photos for the emojis": tap one to open it full size and save it. They stay
+  until you press "delete these photos" there; delete them once the board is done, or straight away if a buyer asks.
+  When they didn't add any, the note says "names and emojis: email the buyer for a photo of up to 3", and they were
+  told we'd email them, so write to them from support@ourjkadventures.com. Nothing to set up: the photos use the
+  same private storage as review photos.
 - Shipping: free for the board. Its $70 includes the $10 Printful charges to ship it, and Printful sends it straight
   to the buyer. An order of only boards has no shipping to pay; an order with pins too pays shipping for the pins
   only. The payment note says "board: shipping is in its price, it ships on its own from printful", and on `/admin`
