@@ -1021,7 +1021,7 @@
     var picked = {};
     var namesWrap = el('div', 'field addon-names');
     var namesId = 'names-' + p.slug;
-    var namesLabel = el('label', null, 'the names to paint on it');
+    var namesLabel = el('label', null, 'add names');
     namesLabel.htmlFor = namesId;
     var namesIn = el('input');
     namesIn.id = namesId;
@@ -1029,7 +1029,7 @@
     namesIn.maxLength = NAMES_MAX;
     namesIn.autocomplete = 'off';
     namesIn.setAttribute('aria-describedby', namesId + '-hint');
-    var namesHint = el('p', 'hint', 'like "justin, kitty and luna". we paint them just as you type them.');
+    var namesHint = el('p', 'hint', 'like "justin, kitty and luna". we add them just as you type them.');
     namesHint.id = namesId + '-hint';
     var namesMsg = el('p', 'caption addon-msg', 'add the names you\'d like on it, up to ' + NAMES_MAX + ' letters.');
     namesMsg.id = namesId + '-msg';

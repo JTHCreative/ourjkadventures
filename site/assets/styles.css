@@ -423,6 +423,13 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 .collection-card .soon { min-height: 84px; display: flex; align-items: center; }
 /* the pin boards card on the home page spans all three set columns; a framed board stands a little taller than pins */
 .collection-card .pins img.board-thumb { height: 112px; }
+/* a whole card that's one link (the home page's sets): the words under it look like a link, and the card lifts a
+   little when pointed at, like the shop's set buttons */
+.collection-card--link { cursor: pointer; transition: transform .2s ease; }
+.collection-card--link .card-go { color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; font-size: 18px; margin-top: auto; }
+.collection-card--link:hover { transform: translateY(-2px); }
+.collection-card--link:hover .card-go { text-decoration-thickness: 2px; }
+@media (prefers-reduced-motion: reduce) { .collection-card--link, .collection-card--link:hover { transition: none; transform: none; } }
 
 /* product cards */
 

@@ -133,24 +133,25 @@
   <div class="wrap sun-cards">
     <!-- the pup club and the pin boards, side by side. the hometown series and chinese zodiac stay off the page for now -->
     <div class="grid grid-2">
-      <article class="card clean collection-card">
-        <div class="pins">
-          <img src="assets/img/pins/aussie.webp" width="900" height="900" loading="lazy" alt="the aussie pin">
-          <img src="assets/img/pins/corgi.webp" width="900" height="900" loading="lazy" alt="the corgi pin">
-          <img src="assets/img/pins/shiba.webp" width="900" height="900" loading="lazy" alt="the shiba pin">
-        </div>
+      <!-- each card is one big link: a tap anywhere on it goes to the set -->
+      <a class="card clean collection-card collection-card--link" href="/pup-club">
+        <span class="pins" aria-hidden="true">
+          <img src="assets/img/pins/aussie.webp" width="900" height="900" loading="lazy" alt="">
+          <img src="assets/img/pins/corgi.webp" width="900" height="900" loading="lazy" alt="">
+          <img src="assets/img/pins/shiba.webp" width="900" height="900" loading="lazy" alt="">
+        </span>
         <h3 class="title">pup club</h3>
-        <p class="muted">sixteen dogs. pins from $12.</p>
-        <a href="/pup-club">meet the pack</a>
-      </article>
-      <article class="card clean collection-card">
-        <div class="pins">
-          <img class="board-thumb" src="assets/img/bay-area-board-wall.webp" width="280" height="347" loading="lazy" alt="the bay area pin board">
-        </div>
+        <span class="muted">sixteen dogs. pins from $12.</span>
+        <span class="card-go">meet the pack</span>
+      </a>
+      <a class="card clean collection-card collection-card--link" href="/pin-boards">
+        <span class="pins" aria-hidden="true">
+          <img class="board-thumb" src="assets/img/bay-area-board-wall.webp" width="280" height="347" loading="lazy" alt="">
+        </span>
         <h3 class="title">pin boards</h3>
-        <p class="muted">your adventures, pinned to the wall for friends and family to see. from $70, shipping included.</p>
-        <a href="/pin-boards">see the boards</a>
-      </article>
+        <span class="muted">your adventures, pinned to the wall for friends and family to see. from $70, shipping included.</span>
+        <span class="card-go">see the boards</span>
+      </a>
     </div>
   </div>
 </section>
