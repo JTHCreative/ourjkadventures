@@ -12,10 +12,14 @@
 //                      products the owner put in the featured carousel (only ones in stock, at most eight)
 //
 // A pin's standard size has the key "aussie"; its large size "aussie:large". The bag uses these keys.
+//
+// Add-ons (a board's frame, its names): products.json names the choices ("white frame", "names"); the price of each is
+// a modifier on the linked Square item, matched by name, like the oat milk button on a coffee shop's till. A choice
+// with no matching modifier in Square isn't offered, so nothing is ever sold at a price Square doesn't know.
 
 import { configured, firestoreGet, firestoreSet } from './firebase.js';
 import { isShopOpen } from './shop.js';
-import { squareConfigured, squareMode, getVariations, stockCounts } from './square.js';
+import { squareConfigured, squareMode, getVariations, getModifiers, stockCounts } from './square.js';
 import { readShopStates, isAvailable, isPreorder, isEarly, readTallies } from './interest.js';
 import { preorderDateFor } from './preorder-words.js';
 import { emailConfigured } from './email.js';
@@ -94,6 +98,7 @@ async function build(env, origin, fetchFn) {
   let preorder = {};
   let dates = {};
   let early = {};
+  let modifiers = [];
   let ok = true;
   try {
     if (configured(env)) {
@@ -110,6 +115,15 @@ async function build(env, origin, fetchFn) {
     console.log('catalog: ' + e.message);
     ok = false;
     links = {};
+  }
+
+  // the add-ons' prices: the modifier lists on the Square items of products that offer add-ons. if they can't be
+  // read, the products are still for sale, just without add-ons
+  const addonSlugs = new Set((products.items || []).filter((p) => Array.isArray(p.addons) && p.addons.length).map((p) => p.slug));
+  const listIds = [...new Set(siteKeys(products).filter((k) => addonSlugs.has(k.slug))
+    .flatMap((k) => (variations[links[k.key]] && variations[links[k.key]].modifier_lists) || []))];
+  if (listIds.length) {
+    try { modifiers = await getModifiers(env, listIds, fetchFn); } catch (e) { console.log('add-ons: ' + e.message); }
   }
 
   // the tallies are only a nice-to-have: if they can't be read, the buttons still work and the counts read 0
@@ -137,8 +151,9 @@ async function build(env, origin, fetchFn) {
       const v = variations[links[k.key]];
       if (!v || !v.sellable || v.price_cents === null) continue;
       const stock = onPreorder ? PREORDER_MAX : v.marked_sold_out ? 0 : (counts[v.id] || 0);
-      byKey[k.key] = { variation_id: v.id, price_cents: v.price_cents, currency: v.currency, stock, marked_sold_out: onPreorder ? false : v.marked_sold_out, slug: p.slug, size: k.size, kind: p.kind, ...(onPreorder ? { preorder: true } : {}), ...(collectorsFirst ? { early: true } : {}) };
-      sizes.push({ size: k.size, key: k.key, price_cents: v.price_cents, stock, ...(onPreorder ? { preorder: true } : {}) });
+      const addons = addonsFor(p, v, modifiers);
+      byKey[k.key] = { variation_id: v.id, price_cents: v.price_cents, currency: v.currency, stock, marked_sold_out: onPreorder ? false : v.marked_sold_out, slug: p.slug, size: k.size, kind: p.kind, ...(onPreorder ? { preorder: true } : {}), ...(collectorsFirst ? { early: true } : {}), ...(addons.length ? { addons } : {}) };
+      sizes.push({ size: k.size, key: k.key, price_cents: v.price_cents, stock, ...(onPreorder ? { preorder: true } : {}), ...(addons.length ? { addons: publicAddons(addons) } : {}) });
     }
     return {
       slug: p.slug, name: p.name, kind: p.kind, series: p.series || '', description: p.description || '', sizes,
@@ -175,6 +190,31 @@ async function build(env, origin, fetchFn) {
   };
 }
 
+// a product's add-on groups for one linked Square variation: each choice from products.json that has a modifier of the
+// same name on one of the item's modifier lists, with Square's price. a group with no such choice is left out
+export function addonsFor(p, v, modifiers) {
+  if (!Array.isArray(p.addons) || !v) return [];
+  const mine = new Set(v.modifier_lists || []);
+  const lists = modifiers.filter((m) => mine.has(m.list_id));
+  const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  const out = [];
+  for (const g of p.addons) {
+    if (!g || typeof g.id !== 'string' || !Array.isArray(g.choices)) continue;
+    const choices = [];
+    for (const c of g.choices) {
+      const m = c && typeof c.id === 'string' && lists.find((x) => same(x.name, c.name));
+      if (!m) continue;
+      choices.push({ id: c.id, name: String(c.name), price_cents: m.price_cents, modifier_id: m.id, ...(c.names ? { names: true } : {}), ...(c.photo ? { photo: true } : {}) });
+    }
+    if (choices.length) out.push({ id: g.id, name: String(g.name || g.id), none: String(g.none || 'none'), choices });
+  }
+  return out;
+}
+// what the browser sees of them: no Square ids
+export function publicAddons(addons) {
+  return addons.map((g) => ({ ...g, choices: g.choices.map(({ modifier_id, ...c }) => c) }));
+}
+
 // the shipping choices in the bag (ground, priority, express), from products.json. the first is the default.
 // the price the customer pays is always this one: the browser only says which choice it wants
 export function shippingOptions(products) {
@@ -190,11 +230,13 @@ export function shippingOptions(products) {
 
 // what shipping costs for this order: the choice's price, or nothing when its free line is reached.
 // lines: [{ kind, price_cents, qty }] from our own catalog (Square prices), never from the browser.
-// counts pins only, and an order with a board in it pays for shipping until the board has its own prices
+// shipping is for the pins: a board's shipping is in its price (the printer sends it straight to the buyer), so an
+// order of only boards ships free (boardsOnly), and a board never counts toward, or against, the pins' free line
 export function shippingCharge(option, lines) {
-  const pins = lines.filter((l) => l.kind === 'pin').reduce((n, l) => n + l.price_cents * l.qty, 0);
-  const onlyPins = lines.every((l) => l.kind === 'pin');
-  const free = Boolean(option.free_over_cents) && onlyPins && pins >= option.free_over_cents;
+  const pinLines = lines.filter((l) => l.kind === 'pin');
+  if (!pinLines.length) return { cents: 0, free: true, boardsOnly: true };
+  const pins = pinLines.reduce((n, l) => n + l.price_cents * l.qty, 0);
+  const free = Boolean(option.free_over_cents) && pins >= option.free_over_cents;
   return { cents: free ? 0 : option.cents, free };
 }
 
@@ -225,7 +267,7 @@ export function publicCatalog(c) {
     shipping: c.shipping || [],
     items: c.items.map((p) => ({
       ...p,
-      sizes: p.sizes.map((s) => ({ size: s.size, key: s.key, price_cents: s.price_cents, stock: c.open ? s.stock : 0, ...(s.preorder ? { preorder: true } : {}) }))
+      sizes: p.sizes.map((s) => ({ size: s.size, key: s.key, price_cents: s.price_cents, stock: c.open ? s.stock : 0, ...(s.preorder ? { preorder: true } : {}), ...(s.addons ? { addons: s.addons } : {}) }))
     }))
   };
 }

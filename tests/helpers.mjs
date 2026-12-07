@@ -112,6 +112,7 @@ function sqItem(id, name, varId, cents, opts = {}) {
     type: 'ITEM', id, is_deleted: false, present_at_all_locations: false, present_at_location_ids: [opts.loc || LOC],
     item_data: {
       name, is_archived: !!opts.archived,
+      ...(opts.lists ? { modifier_list_info: opts.lists.map((l) => ({ modifier_list_id: l, enabled: l !== 'ML_OFF' })) } : {}),
       variations: [{
         type: 'ITEM_VARIATION', id: varId, is_deleted: false, present_at_all_locations: false, present_at_location_ids: [opts.loc || LOC],
         item_variation_data: {
@@ -129,9 +130,23 @@ export function fakeSquare() {
     sqItem('I_AUS_L', 'Large Aussie Pin (Exclusive)', 'V_AUS_L', 1500),
     sqItem('I_POM', 'Pomeranian Standard Pin', 'V_POM', 1200, { soldOutTick: true }),
     sqItem('I_OLD', 'Old Pin', 'V_OLD', 1000, { archived: true }),
-    sqItem('I_ELSE', 'Elsewhere Pin', 'V_ELSE', 1000, { loc: 'other-loc' })
+    sqItem('I_ELSE', 'Elsewhere Pin', 'V_ELSE', 1000, { loc: 'other-loc' }),
+    // a board with add-ons: its frame and personalize choices are Square modifier lists on the item
+    sqItem('I_BOARD', 'Bay Area Pin Board', 'V_BOARD', 7000, { lists: ['ML_FRAME', 'ML_CUSTOM', 'ML_OFF'] })
   ];
-  const stock = { V_AUS: 3, V_AUS_L: 48, V_POM: 5, V_OLD: 9, V_ELSE: 9 };
+  const mod = (id, name, cents, extra = {}) => ({ type: 'MODIFIER', id, is_deleted: false, present_at_all_locations: true, modifier_data: { name, price_money: { amount: cents, currency: 'USD' }, ...extra } });
+  const modifierLists = [
+    { type: 'MODIFIER_LIST', id: 'ML_FRAME', is_deleted: false, present_at_all_locations: true, modifier_list_data: { name: 'Frame', modifiers: [
+      mod('M_WHITE', 'White Frame', 3500), mod('M_BLACK', 'black frame', 3500), mod('M_BROWN', 'Brown frame', 3500)
+    ] } },
+    { type: 'MODIFIER_LIST', id: 'ML_CUSTOM', is_deleted: false, present_at_all_locations: true, modifier_list_data: { name: 'Personalize', modifiers: [
+      mod('M_NAMES', 'Names', 1500), mod('M_EMOJI', 'Names and emojis', 3000)
+    ] } },
+    // switched off on the item: never offered
+    { type: 'MODIFIER_LIST', id: 'ML_OFF', is_deleted: false, present_at_all_locations: true, modifier_list_data: { name: 'Old', modifiers: [mod('M_GOLD', 'white frame', 1)] } }
+  ];
+  const modifiers = () => modifierLists.flatMap((l) => l.modifier_list_data.modifiers);
+  const stock = { V_AUS: 3, V_AUS_L: 48, V_POM: 5, V_OLD: 9, V_ELSE: 9, V_BOARD: 4 };
   const links = [];
   const orders = [];
   const payments = [];
@@ -142,6 +157,7 @@ export function fakeSquare() {
     if (url.includes('/v2/catalog/list')) return Response.json({ objects: items });
     if (url.endsWith('/v2/catalog/batch-retrieve')) {
       const ids = JSON.parse(opts.body).object_ids;
+      if (ids.every((id) => id.startsWith('ML_'))) return Response.json({ objects: modifierLists.filter((l) => ids.includes(l.id)) });
       const objects = variations().filter((v) => ids.includes(v.id));
       const related = items.filter((i) => objects.some((v) => v.item_variation_data.item_id === i.id));
       return Response.json({ objects, related_objects: related });
@@ -176,11 +192,15 @@ export function fakeSquare() {
       const line_items = o.line_items.map((l) => {
         // a line typed in by hand (no catalog item) carries its own name and price, like the real one
         const v = l.catalog_object_id ? variations().find((x) => x.id === l.catalog_object_id) : null;
-        const price = v ? v.item_variation_data.price_money.amount : l.base_price_money.amount;
+        // modifiers add their own Square price to each one, like the real one. an unknown one is refused
+        const adds = (l.modifiers || []).map((m) => modifiers().find((x) => x.id === m.catalog_object_id));
+        if (adds.some((m) => !m)) return null;
+        const price = (v ? v.item_variation_data.price_money.amount : l.base_price_money.amount) + adds.reduce((n, m) => n + m.modifier_data.price_money.amount, 0);
         const gross = price * Number(l.quantity);
         const tax = o.pricing_options && o.pricing_options.auto_apply_taxes ? Math.round(gross * 0.09375) : 0;
         return { ...l, base_price_money: { amount: price, currency: 'USD' }, gross_sales_money: { amount: gross, currency: 'USD' }, total_tax_money: { amount: tax, currency: 'USD' }, total_money: { amount: gross + tax, currency: 'USD' } };
       });
+      if (line_items.includes(null)) return Response.json({ errors: [{ code: 'NOT_FOUND', category: 'INVALID_REQUEST_ERROR' }] }, { status: 400 });
       const tax = line_items.reduce((n, l) => n + l.total_tax_money.amount, 0);
       const svc = (o.service_charges || []).reduce((n, c) => n + c.amount_money.amount, 0);
       const total = line_items.reduce((n, l) => n + l.total_money.amount, 0) + svc;

@@ -44,9 +44,14 @@ function describe(item, variation, loc) {
   const money = over.price_money || d.price_money;
   const itemName = (item && item.item_data && item.item_data.name) || '';
   const vName = d.name || '';
+  // the item's modifier lists that are switched on for it (the board's frame and personalize choices)
+  const lists = ((item && item.item_data && item.item_data.modifier_list_info) || [])
+    .filter((m) => m && m.modifier_list_id && m.enabled !== false).map((m) => m.modifier_list_id);
   return {
     id: variation.id,
     item: itemName,
+    item_id: (item && item.id) || '',
+    modifier_lists: lists,
     // "Regular" is Square's name for "the only one", so it is left off
     label: itemName + (vName && vName.toLowerCase() !== 'regular' ? ', ' + vName : ''),
     sku: d.sku || '',
@@ -117,6 +122,38 @@ export async function stockCounts(env, ids, fetchFn = fetch) {
       }
       cursor = data.cursor;
       if (!cursor) break;
+    }
+  }
+  return out;
+}
+
+// a modifier list, or a modifier inside one, is everywhere unless Square says otherwise (nested ones often carry
+// no location details at all)
+function notAway(obj, loc) {
+  if (!obj || obj.is_deleted) return false;
+  if ((obj.absent_at_location_ids || []).includes(loc)) return false;
+  if (obj.present_at_all_locations === false) return (obj.present_at_location_ids || []).includes(loc);
+  return true;
+}
+
+// The named modifier lists' modifiers (a board's "white frame", "names"), as [{ id, name, price_cents, list }].
+// Like the price tags on the add-ons shelf: only ones with a fixed price, sold at our location, are given back.
+export async function getModifiers(env, listIds, fetchFn = fetch) {
+  const out = [];
+  if (!listIds.length) return out;
+  const loc = env.SQUARE_LOCATION_ID;
+  const data = await call(env, 'POST', '/v2/catalog/batch-retrieve', { object_ids: listIds.slice(0, 1000) }, fetchFn);
+  for (const l of data.objects || []) {
+    if (l.type !== 'MODIFIER_LIST' || !notAway(l, loc)) continue;
+    const ld = l.modifier_list_data || {};
+    for (const m of ld.modifiers || []) {
+      const d = (m && m.modifier_data) || {};
+      if (!notAway(m, loc)) continue;
+      const over = (d.location_overrides || []).find((o) => o.location_id === loc) || {};
+      if (over.sold_out === true) continue;
+      const money = over.price_money || d.price_money;
+      if (!money || !Number.isInteger(money.amount) || money.amount < 0) continue;
+      out.push({ id: m.id, name: String(d.name || ''), price_cents: money.amount, currency: money.currency || 'USD', list_id: l.id, list: String(ld.name || '') });
     }
   }
   return out;

@@ -65,15 +65,20 @@ an everyday analogy when a concept is technical.
 - Plating (`plating` in `products.json`, read from each pin's 3D model, whose metal parts are named `gold_...` or `silver_...`; a test keeps the two in step): gold are the corgi, dachshund, doodle, german shepherd, goldie, pomeranian, rottweiler and shiba; silver are the aussie, beagle, husky, pit bull and pug. The cavalier, french bulldog and yorkie have no model yet, aren't marked, and count as silver: ask the owner.
 - The doodle pin was the poodle until 2026-11-08. Old `/pup-club/poodle` and `pup-club.html#poodle` links move to the doodle (`RENAMED_PUPS` in `_worker.js` and `app.js`), and a poodle in a saved bag becomes a doodle. Owner steps: `docs/setup/square.md`.
 - Hover bubble text is `<breed> woof!`. The "i'm interested!" button, its "thank you!" line and the "it's here!" email keep their exclamation marks too.
-- Prices live in Square, not the repo. Today standard pins are $12 and the two large pins (aussie, pomeranian) are $15. The Bay Area board is planned at $80 but isn't in Square yet.
+- Prices live in Square, not the repo. Today standard pins are $12 and the two large pins (aussie, pomeranian) are $15. The Bay Area board is $70.
+- Board add-ons: the Bay Area board offers a frame (white, black or brown, $35) and "make it yours": names ($15) or names and emojis ($30, from a photo of up to three we ask for by email after the order). Prices are Square modifiers on the board's item, matched by name to `addons` in `products.json` (`addonsFor` in `server/catalog.js`); a choice not found in Square isn't offered. The browser sends `addons: { frame, custom }` and `names` (up to 80 letters, required with a names choice) per line; the order line points at the modifiers and its note says `names: "..."`. In the bag a board with choices is its own line, `bay-area-pin-board|custom.names,frame.brown|<names>` (`lineKey`, `makeLine` in `app.js`). Owner steps: `docs/setup/square.md`.
+- The hometown series and chinese zodiac are hidden from the home and shop pages for now (their pages still exist). Home shows pup club and pin boards side by side; the shop's pins card is just the pup club.
 - The shop is open or closed by the switch on `/admin` (Firestore `settings/shop`). It started closed.
 - Each website product and size is linked to a Square item on `/admin`. Unlinked means sold out.
 - Shipping: the customer picks one of three fixed choices in the bag: ground $7 (2 to 5 days), priority $13
   (1 to 3 days), express $36 (1 to 2 days), all USPS, set in `products.json` (`shipping`). The browser sends only
   the choice's id; the server sets the price on Square's shipping line. No choice sent means ground. Not live
   carrier rates (see `docs/decisions.md`). Ground is free when the pins in the order come to $40 or more at
-  Square prices (`free_over_cents` on ground; `shippingCharge` in `server/catalog.js`): boards don't count, and an
-  order with a board in it pays for ground until the board has its own shipping prices. Free ground sends no
+  Square prices (`free_over_cents` on ground; `shippingCharge` in `server/catalog.js`). Shipping is for the pins
+  only: a board's shipping is in its price (its $70 includes the $10 Printful charges to send it, and Printful
+  ships it straight to the buyer, on its own). A bag of only boards ships free with no speed to choose (shipping
+  type `board` on the Square order); a board with pins charges the pins' shipping as if the board weren't there.
+  The payment note tells the owner the board ships from Printful. Free ground sends no
   shipping line, and a `payment_note` ("free ground shipping ...") tells the owner how to send it. A standing
   shipping policy, not a discount (see `docs/decisions.md`); the bag says it once, with no countdown to it.
 - We ship to the 50 U.S. states and D.C. only. The checkout page asks where to send it (buyer's email, name,
