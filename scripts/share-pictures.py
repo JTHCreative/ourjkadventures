@@ -39,7 +39,7 @@ os.makedirs(OUT, exist_ok=True)
 def shop_front():
     """the bay area board with a few pups beside it, for the home page and the shop's general pages"""
     im = Image.new('RGBA', SIZE, CREAM + (255,))
-    board = Image.open('site/assets/img/bay-area-board-full.webp').convert('RGBA')
+    board = Image.open('site/assets/img/bay-area-board-brown-1118.webp').convert('RGBA')
     board.thumbnail((SIZE[0], 560), Image.LANCZOS)
     im.alpha_composite(board, (90, (SIZE[1] - board.height) // 2))
     left = 90 + board.width + 40
@@ -66,6 +66,6 @@ def pack(slugs):
 
 save(shop_front(), 'home')
 save(pack(['aussie', 'corgi', 'golden', 'shiba', 'pug']), 'pup-club')
-save(centred('site/assets/img/bay-area-board-full.webp', 590), 'bay-area-pin-board')
+save(centred('site/assets/img/bay-area-board-brown-1118.webp', 590), 'bay-area-pin-board')
 for f in sorted(glob.glob('site/assets/img/pins/*.webp')):
     save(centred(f, 500), os.path.basename(f)[:-5])

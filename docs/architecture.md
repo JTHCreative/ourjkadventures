@@ -178,12 +178,12 @@ browser ──► Cloudflare Worker ──► static files in site/ (HTML, CSS, 
 - **Pin boards:** `pin-boards.html` opens with a gallery wall in a living room (`.room` in the page;
   `room-living.webp` and `room-living-900.webp`). `.room-wall` holds six `.room-slot` spots, three across and two
   rows over the sofa, placed in percentages so they line up at any width; phones see the middle of the room,
-  closer. The Bay Area board (`bay-area-board-wall.webp`, 280 wide) hangs in the first spot; the other five are
+  closer. The Bay Area board (`bay-area-board-brown-280.webp`, 280 wide, in its brown frame; `-1118` for sharp screens) hangs in the first spot; the other five are
   empty. To hang a new board, put its `<a class="room-board">` in the next empty spot. Each board's `data-name` shows in a
   bubble under it on hover, focus or a long press, like the pups' "woof!" (below, not above, so it isn't cut
   off at the top of the photo). The page has no separate buy card: buying happens on the board's own page. Hover, focus or a long
   press wiggles it like a pup pin (`initRoom()` reuses `addHoldShake` and `pup-wiggle`); a tap or click opens
-  `bay-area-pin-board.html`. That page shows `bay-area-board-full.webp` (1118×1386) with a magnifier
+  `bay-area-pin-board.html`. That page shows the board as chosen (the map, plain, with names or names and emojis, under the frame picked: `site/assets/img/board/`, `initBoardMock()`) with a magnifier
   (`initZoom()`: click or tap to zoom 2.4× where you pointed; the mouse or a dragging finger moves around;
   arrow keys and Escape work too) next to the description, price, stock and add-to-bag (`#board-buy`).
   Made from the owner's PNGs with Pillow, WebP quality 78 to 88; the originals live in git history.

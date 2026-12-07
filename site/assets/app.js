@@ -2256,8 +2256,8 @@
 
   /* ---------- the shop: featured carousel ---------- */
   // the framed board: a small copy, and the full-size one for sharp screens
-  var BOARD_IMG = { 'bay-area-pin-board': 'assets/img/bay-area-board-wall.webp' };
-  var BOARD_SRCSET = { 'bay-area-pin-board': 'assets/img/bay-area-board-wall.webp 280w, assets/img/bay-area-board-full.webp 1118w' };
+  var BOARD_IMG = { 'bay-area-pin-board': 'assets/img/bay-area-board-brown-280.webp' };
+  var BOARD_SRCSET = { 'bay-area-pin-board': 'assets/img/bay-area-board-brown-280.webp 280w, assets/img/bay-area-board-brown-1118.webp 1118w' };
   var SERIES_PAGE = { 'pup-club': '/pup-club', hometown: '/hometown-series', zodiac: '/chinese-zodiac' };
   // where a featured product's picture is, and which page it opens
   function featuredItem(p) {

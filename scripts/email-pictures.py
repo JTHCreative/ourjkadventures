@@ -14,7 +14,7 @@ from PIL import Image
 
 OUT = 'site/assets/img/email'
 # products whose picture isn't in the pins folder
-OTHERS = {'bay-area-pin-board': 'site/assets/img/bay-area-board-full.webp'}
+OTHERS = {'bay-area-pin-board': 'site/assets/img/bay-area-board-brown-1118.webp'}
 
 
 def save(src, slug, box):
