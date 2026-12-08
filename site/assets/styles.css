@@ -505,8 +505,10 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .featured-band { --feat-w: 156px; background: var(--surface-raised); border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); padding: var(--space-6) 0 var(--space-5); margin-top: var(--space-6); overflow: hidden; }
 .featured-band[hidden] { display: none; }
 .featured-hint { margin-top: var(--space-1); }
+/* isolation: the ring stacks its picks with z-index up to 1000 (featured.js). this keeps those numbers among the picks,
+   like a pile of its own, so the bag and anything else laid over the page always stays on top */
 .feat-stage {
-  position: relative; height: calc(var(--feat-w) * 1.72 + 56px); margin-top: var(--space-3);
+  position: relative; isolation: isolate; height: calc(var(--feat-w) * 1.72 + 56px); margin-top: var(--space-3);
   touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
 }
 .feat-stage.is-dragging { cursor: grabbing; }
