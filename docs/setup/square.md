@@ -319,3 +319,7 @@ Good to know:
   to the buyer. An order of only boards has no shipping to pay; an order with pins too pays shipping for the pins
   only. The payment note says "board: shipping is in its price, it ships on its own from printful", and on `/admin`
   the order says the same. Place the board's order with Printful yourself.
+- In person: a second Square item, **Bay Area Pin Board (In Person)**, is for craft fairs only (made 2026-12-08).
+  It's **$60.00**, the website's $70 without the $10 Printful shipping, and it uses the same **frame** modifier set
+  ($35, so changing a frame price there changes it for both boards). It has no personalize set and no stock count.
+  **Never link the website's board to it on `/admin`**: the website would then sell the board for $60.
