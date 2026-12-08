@@ -25,6 +25,7 @@ import { cleanShipTo, cleanGift, squareAddress, addressLine, noteGift } from './
 import { shopToday, whenWords } from './preorder-words.js';
 import { cleanHeardFrom } from './heard-from.js';
 import { purchaseDetails, purchaseEvent } from './meta.js';
+import { checkEmojiPhotos, attachEmojiPhotos, emojiPhotoMetadata, ORDER_PHOTOS_MAX } from './emoji-photos.js';
 
 const MAX_LINES = 30;
 export const lineUid = (key) => key.replace(/:/g, '.');
@@ -110,11 +111,14 @@ export function cleanAddons(en, w) {
   if (names.length > NAMES_MAX) return { error: 'names' };
   return { picks, names };
 }
-// one line's words for Square: what to paint, and that we'll ask for a photo for the emojis
+// one line's words for Square: the names, and the photos for the emojis (sent with the order, or to come by email)
 function addonNote(line) {
+  const photos = line.photos || [];
   return [
     line.names ? 'names: "' + line.names + '"' : '',
-    line.picks.some((c) => c.photo) ? "we'll email you for a photo of up to three to draw as emojis" : ''
+    line.picks.some((c) => c.photo)
+      ? (photos.length ? photos.length + ' photo' + (photos.length > 1 ? 's' : '') + ' for the emojis, sent with the order' : "we'll email you for a photo of up to three to draw as emojis")
+      : ''
   ].filter(Boolean).join(' / ');
 }
 
@@ -223,17 +227,29 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
     if (typeof key !== 'string' || !catalog.byKey[key] || !(qty >= 1) || qty > MAX_QTY) return { res: json({ error: 'bad item' }, 400) };
     const extra = cleanAddons(catalog.byKey[key], w);
     if (extra.error) return { res: json({ error: 'addons', key, reason: extra.error }, extra.error === 'names' ? 400 : 409) };
+    // photos for the emojis: only with a choice that draws from them, each one ours and not on another order yet
+    let photos = [];
+    if (w.photos !== undefined && w.photos !== null && !(Array.isArray(w.photos) && !w.photos.length)) {
+      if (!extra.picks.some((c) => c.photo)) return { res: json({ error: 'addons', key, reason: 'photos' }, 400) };
+      let got;
+      try { got = await checkEmojiPhotos(env, w.photos); } catch (e) { return { res: json({ error: 'photos' }, 503) }; }
+      if (got.error) return { res: json({ error: 'addons', key, reason: 'photos' }, 409) };
+      photos = got.ids;
+    }
     qtyByKey[key] = (qtyByKey[key] || 0) + qty;
     if (qtyByKey[key] > MAX_QTY) return { res: json({ error: 'bad item' }, 400) };
-    const sig = JSON.stringify([key, extra.picks.map((c) => c.group + '.' + c.id).sort(), extra.names]);
+    const sig = JSON.stringify([key, extra.picks.map((c) => c.group + '.' + c.id).sort(), extra.names, photos]);
     if (bySig[sig]) { bySig[sig].qty += qty; continue; }
-    const line = { key, qty, picks: extra.picks, names: extra.names };
+    const line = { key, qty, picks: extra.picks, names: extra.names, photos };
     bySig[sig] = line;
     orderLines.push(line);
   }
   // each line's uid is its key with the ":" swapped for "." ("aussie.large"): Square allows only letters, numbers,
   // dots, underscores and hyphens there, and slugs never have a dot. a line with add-ons gets a number after it
   const seen = {};
+  // a photo goes with one board line only, and an order carries a few boards' worth at most
+  const allPhotos = orderLines.flatMap((l) => l.photos);
+  if (new Set(allPhotos).size !== allPhotos.length || allPhotos.length > ORDER_PHOTOS_MAX) return { res: json({ error: 'addons', reason: 'photos' }, 400) };
   orderLines.forEach((l) => {
     if (!l.picks.length && !l.names) { l.uid = lineUid(l.key); return; }
     seen[l.key] = (seen[l.key] || 0) + 1;
@@ -337,6 +353,8 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   // where they heard about us, tagged on the order so we can count it later
   if (heard) order.metadata = { ...(order.metadata || {}), heard_from: heard.id };
   if (freePin) order.metadata = { ...(order.metadata || {}), free_pin: freePin.key };
+  // the emoji photos' numbers, so /admin can show them with the order
+  if (allPhotos.length) order.metadata = { ...(order.metadata || {}), ...emojiPhotoMetadata(allPhotos) };
   // sales tax: Square applies each item's own tax, the same one the booth uses (today "Millbrae Sales Tax"), so
   // web and booth sales sit under one tax in Square's reports and the rate lives in one place. the shipping line
   // is marked not taxable. (TAX_PERCENT in Cloudflare is no longer read: setting it can't add tax twice)
@@ -349,8 +367,9 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (heard) notes.push('found us: ' + heard.label);
   if (preorderKeys.length) notes.push(preorderWords);
   if (freePin) notes.push("collector's path: a " + freePin.words + ' on us');
-  // names and emojis: the buyer is waiting to hear from us about the photo to draw from
-  if (orderLines.some((l) => l.picks.some((c) => c.photo))) notes.push('names and emojis: email the buyer for a photo of up to 3');
+  // names and emojis: the photos came with the order (they're on /admin), or the buyer waits to hear from us for some
+  if (allPhotos.length) notes.push('names and emojis: ' + allPhotos.length + ' photo' + (allPhotos.length > 1 ? 's' : '') + ' with the order, on /admin');
+  if (orderLines.some((l) => l.picks.some((c) => c.photo) && !l.photos.length)) notes.push('names and emojis: email the buyer for a photo of up to 3');
   // the board comes from the printer on its own, its shipping already paid in its price
   if (hasBoard) notes.push('board: shipping is in its price, it ships on its own from printful');
   if (charge.boardsOnly) {
@@ -367,7 +386,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (gift) notes.push(giftWords + ' ship to: ' + addressLine(address));
 
   return {
-    catalog, keys, qtyByKey, orderLines, order, address, gift, ship, charge, shipDate, currency, itemsCents, freePin,
+    catalog, keys, qtyByKey, orderLines, allPhotos, order, address, gift, ship, charge, shipDate, currency, itemsCents, freePin,
     // Square takes at most 500 characters here; the full note and address are on the shipment too
     paymentNote: notes.length ? notes.join(' / ').slice(0, 500) : null
   };
@@ -389,6 +408,12 @@ async function afterOrder(env, buyer, gift, orderId) {
   if (gift && orderId && firebaseConfigured(env)) {
     try { await noteGift(env, orderId, fetch); } catch (e) { console.log('gift note failed', e.message); }
   }
+}
+
+// the emoji photos are the order's now, so they're kept. never blocks the sale: the order lists them either way
+async function keepPhotos(env, ids, orderId) {
+  if (!ids || !ids.length || !orderId) return;
+  try { await attachEmojiPhotos(env, ids, orderId); } catch (e) { console.log('emoji photos not kept', e.message); }
 }
 
 function thankYou(url, shipDate) {
@@ -530,6 +555,7 @@ async function charge(request, env, url, body, ctx, p, tip, buyer, source, attem
     return json({ error: 'square' }, 502);
   }
   await afterOrder(env, buyer, p.gift, order.id);
+  await keepPhotos(env, p.allPhotos, order.id);
   // the pin on us is used. the sale is done either way; if this can't be written the hold
   // goes stale by itself and their pin is still waiting, which errs in the collector's favour
   if (p.freePin) {
@@ -610,5 +636,6 @@ async function paymentLink(request, env, url, body) {
     return json({ error: 'square' }, 502);
   }
   await afterOrder(env, buyer, p.gift, link.order_id);
+  await keepPhotos(env, p.allPhotos, link.order_id);
   return json({ url: target });
 }

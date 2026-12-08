@@ -717,6 +717,53 @@ function orderPart(title, ...kids) {
   kids.filter(Boolean).forEach((k) => part.appendChild(k));
   return part;
 }
+// photos a buyer sent for a board's emojis (server/emoji-photos.js): fetched with the owner's ticket, since they're
+// private. tap one to open it full size (and save it from there). kept until the owner deletes them here
+function emojiPhotosPart(o) {
+  if (!o.emojiPhotos || !o.emojiPhotos.length) return null;
+  const n = o.emojiPhotos.length;
+  const row = el('div', 'admin-review-photos');
+  o.emojiPhotos.forEach(async (id, i) => {
+    const link = el('a');
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const img = el('img');
+    img.alt = 'emoji photo ' + (i + 1) + ' of ' + n + ' for order ' + o.number;
+    img.width = 96;
+    img.height = 96;
+    link.appendChild(img);
+    row.appendChild(link);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/admin/emoji-photo?id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + token } });
+      if (!res.ok) throw new Error('photo ' + res.status);
+      const url = URL.createObjectURL(await res.blob());
+      img.src = url;
+      link.href = url;
+      link.download = 'order-' + o.number.toLowerCase() + '-emoji-' + (i + 1) + '.jpg';
+    } catch (e) { link.replaceWith(el('span', 'caption', 'photo ' + (i + 1) + " didn't load.")); }
+  });
+  const status = el('p', 'caption');
+  status.setAttribute('aria-live', 'polite');
+  const del = el('button', 'jka-btn jka-btn--quiet jka-btn--sm', 'delete these photos');
+  del.type = 'button';
+  del.addEventListener('click', async () => {
+    if (!confirm('delete the ' + n + ' emoji photo' + (n > 1 ? 's' : '') + ' for order ' + o.number + '? this can\'t be undone.')) return;
+    del.disabled = true;
+    status.textContent = 'deleting.';
+    try {
+      await api('DELETE', '/api/admin/emoji-photos', { id: o.id });
+      row.replaceWith(el('p', 'body-sm', 'photos deleted.'));
+      del.remove();
+      status.textContent = '';
+    } catch (e) {
+      del.disabled = false;
+      status.textContent = 'that didn\'t work. try again in a moment.';
+    }
+  });
+  return orderPart('photos for the emojis', row, el('p', 'caption', 'tap one to open it full size. they stay here until you delete them.'), del, status);
+}
+
 function addressLines(name, a) {
   const p = el('p', 'body-sm gift-address');
   [name, a.line1, a.line2, a.city + ', ' + a.state + ' ' + a.zip].filter(Boolean).forEach((l, i) => {
@@ -791,6 +838,8 @@ function orderRow(o, data) {
 
   // a gift: the card to write, and "card written"
   if (o.gift) body.appendChild(orderPart('gift card', giftCard(o.id, o.number, o.giftNote)));
+  const photos = emojiPhotosPart(o);
+  if (photos) body.appendChild(photos);
 
   // shipping it: the tracking number, "mark shipped", and the email the buyer will get
   const form = el('form', 'admin-actions order-ship');
@@ -1030,6 +1079,8 @@ function historyRow(o, removed) {
     el('p', 'body-sm notify-email', 'email: ' + o.email)));
   body.appendChild(orderPart(o.shipped ? 'shipped to' : 'was going to', addressLines(o.name, o.address)));
   if (o.gift) body.appendChild(orderPart('gift card', el('p', 'gift-note', o.giftNote ? '\u201c' + o.giftNote + '\u201d' : 'no note: a blank card.')));
+  const photos = emojiPhotosPart(o);
+  if (photos) body.appendChild(photos);
   if (o.tracking) {
     const a = el('a', null, o.tracking);
     a.href = 'https://tools.usps.com/go/TrackConfirmAction?tLabels=' + encodeURIComponent(o.tracking);

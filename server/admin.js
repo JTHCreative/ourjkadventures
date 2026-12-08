@@ -36,6 +36,8 @@
 //                            (a gift's card then counts as written)
 //   POST /api/admin/orders   { id, moved: true }  a pre-order whose date moved since it was paid: email the buyer the
 //                            new date and put it on the Square order (each order in the list carries moved: { from, to })
+//   GET  /api/admin/emoji-photo?id=…  one photo a buyer sent for a board's emojis (server/emoji-photos.js)
+//   DELETE /api/admin/emoji-photos { id }  delete one order's emoji photos: gone from storage, and off the Square order
 //   GET  /api/admin/gifts    paid gift orders: the note to write on the card, the buyer's email, the address it ships to
 //   POST /api/admin/gifts    { id }  the card is written: off the list
 //   GET  /api/admin/heard-from?period=30d|90d|year|all   where buyers come from: the "how did you hear about us?"
@@ -69,7 +71,8 @@ import { shopToday } from './preorder-words.js';
 import { notifySummary, sendItsHere, removeWaiting, restoreWaiting } from './notify.js';
 import { adminMedia, addMedia, removeMedia, editMedia, orderMedia } from './media.js';
 import { giftList, giftDone } from './ship-to.js';
-import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHistory } from './shipped.js';
+import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHistory, square as squareCall } from './shipped.js';
+import { ownerEmojiPhoto, deleteEmojiPhotos, emojiPhotoIds, sweepLeftPhotos } from './emoji-photos.js';
 import { emailConfigured } from './email.js';
 import { listRequests, removeRequest } from './pin-requests.js';
 import { readMenu, saveMenu } from './admin-menu.js';
@@ -309,9 +312,36 @@ export async function admin(request, env, fetchFn = fetch) {
       return json({ ...(await orderHistory(env, url.origin, cursor, fetchFn)), square: true });
     }
 
+    if (route === 'emoji-photo') {
+      if (request.method !== 'GET') return json({ error: 'method' }, 405);
+      return ownerEmojiPhoto(env, url.searchParams.get('id'));
+    }
+
+    if (route === 'emoji-photos') {
+      if (request.method !== 'DELETE') return json({ error: 'method' }, 405);
+      if (!squareConfigured(env)) return json({ error: 'square' }, 503);
+      const body = await readJson(request);
+      if (typeof body.id !== 'string' || !/^[A-Za-z0-9]{10,64}$/.test(body.id)) return json({ error: 'bad id' }, 400);
+      let o;
+      try { o = (await squareCall(env, 'GET', '/v2/orders/' + body.id, null, fetchFn)).order; } catch (e) { return json({ error: 'no such order' }, 404); }
+      if (!o) return json({ error: 'no such order' }, 404);
+      const ids = emojiPhotoIds(o.metadata);
+      await deleteEmojiPhotos(env, ids, fetchFn);
+      // off the order too, so /admin stops showing them
+      if (ids.length) {
+        await squareCall(env, 'PUT', '/v2/orders/' + body.id, {
+          order: { location_id: env.SQUARE_LOCATION_ID, version: o.version },
+          fields_to_clear: ['metadata.emoji_photos', 'metadata.emoji_photos_2']
+        }, fetchFn);
+      }
+      return json({ ok: true, id: body.id, deleted: ids.length });
+    }
+
     if (route === 'orders') {
       if (!squareConfigured(env)) return json({ orders: [], square: false });
       const origin = url.origin;
+      // photos left in bags that no order took: cleared now and then (never holds up the list)
+      if (request.method === 'GET') { try { await sweepLeftPhotos(env, 20, fetchFn); } catch (e) { console.log('emoji photo sweep', e.message); } }
       const list = async (extra) => json({ ...extra, orders: await ordersToShip(env, origin, fetchFn), square: true, email: emailConfigured(env) });
       if (request.method === 'GET') return list({});
       if (request.method !== 'POST') return json({ error: 'method' }, 405);
