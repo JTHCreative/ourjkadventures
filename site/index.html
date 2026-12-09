@@ -79,22 +79,16 @@
     <h1 class="reel-title" id="reel-title">wear your story</h1>
     <p class="reel-sub">pins for the things you love. displays so the world will know.</p>
     <a class="jka-btn jka-btn--on-media" href="/shop">visit our shop</a>
+    <!-- december giving: a little card under the button, shown only in december (givingOn in app.js); hidden otherwise -->
+    <aside class="giving-float" aria-label="our december giving" data-giving hidden>
+      <img class="giving-logo" src="assets/img/giving/peninsula-humane-society-spca.webp" width="300" height="105" decoding="async" alt="peninsula humane society &amp; spca">
+      <p>all through december, 20% of every <a href="/pup-club">pup club pin</a> sold goes to the peninsula humane society &amp; spca.</p>
+    </aside>
   </div>
   <button class="reel-toggle" type="button" aria-label="pause the video" hidden>
     <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
     <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>
   </button>
-</section>
-
-<!-- december giving: shown only between data-from and data-until (pacific time) by showDated in app.js; hidden otherwise -->
-<section class="giving" aria-labelledby="giving-title" data-from="2026-12-01" data-until="2026-12-31" hidden>
-  <div class="wrap giving-inner">
-    <img class="giving-logo" src="assets/img/giving/peninsula-humane-society-spca.webp" width="300" height="105" loading="lazy" decoding="async" alt="peninsula humane society &amp; spca">
-    <div class="giving-text">
-      <h2 class="giving-title" id="giving-title">all through december, 20% of every purchase goes to the peninsula humane society &amp; spca.</h2>
-      <p>our story began with the shelter doggos at the spca, so this one means a lot to us. thank you for helping them find their people!</p>
-    </div>
-  </div>
 </section>
 
 <section class="section story">
