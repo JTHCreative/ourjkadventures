@@ -384,6 +384,21 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 .reel-toggle .icon-play, .reel--paused .reel-toggle .icon-pause { display: none; }
 .reel--paused .reel-toggle .icon-play { display: block; }
 
+/* ---------- home: december giving band (under the reel) ---------- */
+
+.giving { padding: var(--space-6) 0; background: var(--surface-raised); border-bottom: 1px solid var(--line); }
+.giving[hidden] { display: none; }
+.giving-inner { display: flex; align-items: center; justify-content: center; gap: var(--space-5) var(--space-6); }
+.giving-logo { flex: none; width: 220px; height: auto; border-radius: var(--radius-sm); }
+.giving-text { max-width: 600px; }
+.giving-title { font-size: 24px; line-height: 32px; font-weight: 500; color: var(--ink); }
+.giving-text p { margin-top: var(--space-2); font-size: 18px; line-height: 27px; color: var(--ink); }
+@media (max-width: 640px) {
+  .giving-inner { flex-direction: column; text-align: center; }
+  .giving-logo { width: 200px; }
+  .giving-title { font-size: 21px; line-height: 29px; }
+}
+
 /* ---------- home: the story (big words left, the why on the right) ---------- */
 
 .story { padding: var(--space-8) 0; }

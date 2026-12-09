@@ -2714,6 +2714,16 @@
     place();
   }
 
+  /* ---------- things shown only for a while (data-from / data-until, dates in pacific time) ---------- */
+  // like a sign in the shop window that goes up on the first day and comes down after the last
+  function showDated() {
+    var today;
+    try { today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()); } catch (e) { return; }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-from][data-until]'), function (n) {
+      n.hidden = !(today >= n.getAttribute('data-from') && today <= n.getAttribute('data-until'));
+    });
+  }
+
   /* ---------- start ---------- */
   function init() {
     buildFloatShop();
@@ -2735,6 +2745,7 @@
     paintCount();
     paintAccountLink();
     initReel();
+    showDated();
     initKindWords();
     loadShop();
     initEmailPage();
