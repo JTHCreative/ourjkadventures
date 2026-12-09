@@ -357,6 +357,7 @@
   // onGo null: the button shows but can't be pressed (the shop is closed, or nothing in the bag can be bought)
   function paintFoot(cents, label, onGo) {
     footEl.textContent = '';
+    if (givingOn()) footEl.appendChild(el('p', 'bag-giving', GIVING_WORDS));
     var row = el('div', 'foot-row');
     var total = el('div', 'total');
     total.appendChild(el('span', 'total-label', 'total'));
@@ -2714,6 +2715,23 @@
     place();
   }
 
+  /* ---------- december giving: 20% of every pup club pin sold goes to the peninsula humane society & spca ---------- */
+  // like a sign in the shop window that goes up on the first day and comes down after the last. the dates are in
+  // pacific time; change these two to run it again. everything marked data-giving (the home page card, the pup club
+  // page's band, the shop's pup club card) and the line in the bag follow them
+  var GIVING_FROM = '2026-12-01';
+  var GIVING_UNTIL = '2026-12-31';
+  var GIVING_WORDS = 'all through december, 20% of every pup club pin sold goes to the peninsula humane society & spca.';
+  function givingOn() {
+    var today;
+    try { today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()); } catch (e) { return false; }
+    return today >= GIVING_FROM && today <= GIVING_UNTIL;
+  }
+  function showGiving() {
+    var on = givingOn();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-giving]'), function (n) { n.hidden = !on; });
+  }
+
   /* ---------- start ---------- */
   function init() {
     buildFloatShop();
@@ -2735,6 +2753,7 @@
     paintCount();
     paintAccountLink();
     initReel();
+    showGiving();
     initKindWords();
     loadShop();
     initEmailPage();

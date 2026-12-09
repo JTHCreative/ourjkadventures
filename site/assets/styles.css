@@ -384,6 +384,33 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 .reel-toggle .icon-play, .reel--paused .reel-toggle .icon-pause { display: none; }
 .reel--paused .reel-toggle .icon-play { display: block; }
 
+/* ---------- december giving (givingOn in app.js) ---------- */
+
+[data-giving][hidden] { display: none !important; }
+/* home: a little card floating under "visit our shop" */
+.giving-float { display: flex; align-items: center; gap: var(--space-4); max-width: 520px; margin: var(--space-6) auto 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); text-align: left; text-shadow: none; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28); }
+.giving-float .giving-logo { flex: none; width: 140px; height: auto; }
+.giving-float p { font-size: 18px; line-height: 26px; }
+.giving-float a { color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; }
+.reel .giving-float a:focus-visible { outline-color: var(--cobalt); }
+/* the pup club page: the band under the heading */
+.giving-wrap { padding-top: var(--space-6); }
+.giving { display: flex; align-items: center; justify-content: center; gap: var(--space-5) var(--space-6); padding: var(--space-5) var(--space-6); border-radius: var(--radius-lg); background: var(--surface-raised); border: 1px solid var(--line); }
+.giving .giving-logo { flex: none; width: 220px; height: auto; border-radius: var(--radius-sm); }
+.giving-text { max-width: 600px; }
+.giving-title { font-size: 24px; line-height: 32px; font-weight: 500; color: var(--ink); }
+.giving-text p { margin-top: var(--space-2); font-size: 18px; line-height: 27px; color: var(--ink); }
+/* the shop's pup club card, and the bag above the total */
+.giving-note { margin-top: var(--space-3); font-size: 16px; line-height: 23px; color: var(--ink-muted); text-align: center; }
+.bag-giving { font-size: 16px; line-height: 22px; color: var(--ink-muted); }
+@media (max-width: 640px) {
+  .giving-float { flex-direction: column; text-align: center; gap: var(--space-2); }
+  .giving-float .giving-logo { width: 150px; }
+  .giving { flex-direction: column; text-align: center; padding: var(--space-5) var(--space-4); }
+  .giving .giving-logo { width: 200px; }
+  .giving-title { font-size: 21px; line-height: 29px; }
+}
+
 /* ---------- home: the story (big words left, the why on the right) ---------- */
 
 .story { padding: var(--space-8) 0; }
