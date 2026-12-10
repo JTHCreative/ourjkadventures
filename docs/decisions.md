@@ -1360,3 +1360,18 @@ everyone who was interested. Before, sending "it's here" threw each slip away.
 - **Only used for "it's here"**, as the privacy page now says. Using these addresses for anything else (a newsletter,
   say) would need the privacy page changed first, and is the owner's call.
 
+## The Collector's Path becomes a map, and the milestones say "something special" (2026-12-10)
+The owner wanted the path on my collection to feel like a journey, and isn't sure yet what to offer at 3, 6 and 10.
+- **A map, not a list.** A pen-drawn map in a little window (ink lines, no colour, no words on it), with a dotted
+  path and ten stops. Each registered pin lands on the next stop, like a stamp in the next box of a passport; the
+  milestones get a gold marker with a crown. It can be dragged and zoomed like a map on a phone. Mocked up first
+  (`docs/mockups/collectors-path-map.html`) and shaped with the owner over several rounds.
+- **The order is the order registered**, counting only pins that earned a step (a pin on us and pins past ten are
+  left off), so the stops always match the count the server keeps.
+- **Words only, for now.** Every customer-facing mention of what 3, 6 and 10 bring now says "something special.
+  we're still working out what it'll be." (my collection, and the line after registering a pin). The rewards
+  themselves keep running as before (a first look, the extra at 6, a pin on us at 10 at checkout), so nobody loses
+  what they've earned; the owner chose this over switching them off. Turning them off, or naming new ones, is a
+  later change.
+- **No new colours, fonts or files from elsewhere.** The map is drawn in the site's own tokens, inline in
+  `path-map.js`.
