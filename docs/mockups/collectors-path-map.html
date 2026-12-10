@@ -198,10 +198,13 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .path-steps li.is-reached strong::after { content: " \2713"; color: var(--honey-800); }
 
 /* clouds drift a little */
-.pm-cloud { animation: pm-drift 40s ease-in-out infinite alternate; }
-.pm-cloud.c2 { animation-duration: 55s; animation-delay: -20s; }
-.pm-cloud.c3 { animation-duration: 48s; animation-delay: -35s; }
-@keyframes pm-drift { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
+/* clouds cross the map slowly, all facing the same way, and come round again; their shadows travel with them */
+.pm-cloud { transform: translateX(var(--rest)); animation: pm-cross 150s linear infinite; }
+.pm-cloud.c1 { animation-delay: -40s; }
+.pm-cloud.c2 { animation-duration: 190s; animation-delay: -110s; }
+.pm-cloud.c3 { animation-duration: 170s; animation-delay: -150s; }
+@keyframes pm-cross { from { transform: translateX(-160px); } to { transform: translateX(1360px); } }
+.pm-shade { opacity: .13; filter: url(#cloud-blur); }
 .pm-walked { transition: stroke-dashoffset 1s ease; }
 
 @media (max-width: 600px) {
@@ -264,6 +267,8 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
                 <!-- a long flat base with three round puffs on it: a small one, a big one a little left of middle, a middle-sized one -->
                 <path d="M-55 0 q-7 0 -7 -5 q0 -5 7 -6 L-26 -13 a14 14 0 0 1 17 -19 a26 26 0 1 1 48 -14 a17 17 0 0 1 8 33 L55 -13 q7 0 7 7 q0 6 -7 6 Z" fill="var(--cream-50)"/>
               </g>
+              <g id="cloud-shadow"><path d="M-55 0 q-7 0 -7 -5 q0 -5 7 -6 L-26 -13 a14 14 0 0 1 17 -19 a26 26 0 1 1 48 -14 a17 17 0 0 1 8 33 L55 -13 q7 0 7 7 q0 6 -7 6 Z" fill="var(--ink)" stroke="none"/></g>
+              <filter id="cloud-blur" x="-40%" y="-150%" width="180%" height="400%"><feGaussianBlur stdDeviation="6"/></filter>
               <mask id="walked-mask" maskUnits="userSpaceOnUse">
                 <path id="walked-reveal" class="pm-walked" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round"/>
               </mask>
@@ -300,9 +305,19 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
               <path d="M1000 158 q38 -28 76 0"/>
 
               <!-- clouds -->
-              <g class="pm-cloud"><use href="#cloud" transform="translate(1040 720) scale(.75)"/></g>
-              <g class="pm-cloud c2"><use href="#cloud" transform="translate(140 300) scale(-.6 .6)"/></g>
-              <g class="pm-cloud c3"><use href="#cloud" transform="translate(220 170) scale(.95)"/></g>
+              <!-- clouds float across the whole map, left to right, each with a soft shadow on the ground below it -->
+              <g class="pm-cloud c1" style="--rest: 220px">
+                <use class="pm-shade" href="#cloud-shadow" transform="translate(18 236) scale(.95 .32)"/>
+                <use href="#cloud" transform="translate(0 170) scale(.95)"/>
+              </g>
+              <g class="pm-cloud c2" style="--rest: 760px">
+                <use class="pm-shade" href="#cloud-shadow" transform="translate(12 462) scale(.6 .22)"/>
+                <use href="#cloud" transform="translate(0 420) scale(.6)"/>
+              </g>
+              <g class="pm-cloud c3" style="--rest: 1040px">
+                <use class="pm-shade" href="#cloud-shadow" transform="translate(15 760) scale(.75 .26)"/>
+                <use href="#cloud" transform="translate(0 706) scale(.75)"/>
+              </g>
             </g>
             <path id="pm-path" d="M140 680 C 300 720, 430 650, 420 560 S 250 430, 360 350 S 640 360, 690 470 S 880 610, 960 520 S 1060 330, 940 290 S 660 250, 640 160 S 840 70, 1040 128"
                   fill="none" stroke="var(--line-strong)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 16" opacity=".55"/>
