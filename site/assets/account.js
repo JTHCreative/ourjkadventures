@@ -525,27 +525,19 @@ function paintTrack(charges) {
   }
   return n;
 }
-function paintPath(charges, rewards) {
+// the collector's path on my collection: the line, the ten lights, the ticks on the steps reached. what each step
+// brings is "something special" for now (the owner is still deciding), so nothing here names a reward
+function paintPath(charges) {
   const n = paintTrack(charges);
   $('[data-path-line]').textContent = pathWords(n);
-  // what's theirs right now, and what has already been sent
-  const r = rewards || {};
-  const notes = {
-    3: r.early ? 'yours.' : '',
-    6: r.gift === 'coming' ? 'yours. it\'ll be in your next order from our shop.' : r.gift === 'sent' ? 'sent with one of your orders.' : '',
-    10: r.pin === 'ready' ? 'it\'s ready! pick your pin at checkout, the next time you order.' : r.pin === 'used' ? 'sent with one of your orders. thank you for collecting with us!' : ''
-  };
   document.querySelectorAll('[data-path-step]').forEach(function (li) {
-    const step = li.getAttribute('data-path-step');
-    li.classList.toggle('is-reached', !!notes[step] || n >= Number(step));
-    const note = li.querySelector('[data-path-note]');
-    if (note) { note.textContent = notes[step]; note.hidden = !notes[step]; }
+    li.classList.toggle('is-reached', n >= Number(li.getAttribute('data-path-step')));
   });
 }
 const REACHED_WORDS = {
-  early: 'that\'s three: you\'ll get a first look at new pins from now on.',
-  gift: 'that\'s six: a little something extra will be in your next order from our shop.',
-  pin: 'that\'s ten: your next order comes with a pin on us. pick it at checkout.'
+  early: 'that\'s three: you reached your first milestone. something special lives there, and we\'re still working out what.',
+  gift: 'that\'s six: another milestone. something special lives there too, and we\'re still working out what.',
+  pin: 'that\'s ten: you made it to the end of the path! something special waits there, and we\'re still working out what.'
 };
 async function collectionPage() {
   const user = await signedIn();
@@ -566,8 +558,16 @@ async function collectionPage() {
     notice.hidden = false;
     return;
   }
-  paintPath(mine.charges, mine.rewards);
+  paintPath(mine.charges);
   $('#collection-view').hidden = false;
+  // the map needs its window on screen to measure it, so it's drawn once the page is showing
+  let map = null;
+  try {
+    const mapKit = await import('./path-map.js');
+    map = mapKit.mountPathMap($('[data-path-map]'), { pins: mine.pins, charges: mine.charges });
+  } catch (e) {
+    $('[data-path-map]').hidden = true;
+  }
   const board = kit.mountBoard({
     board: $('[data-board]'), tools: $('[data-board-tools]'), toolsName: $('[data-board-name]'), trayWrap: $('[data-tray-wrap]'),
     tray: $('[data-tray]'), empty: $('[data-board-empty]'), status: $('[data-board-status]'), pins: mine.pins,
@@ -597,7 +597,8 @@ async function collectionPage() {
     fkit.say('your ' + pinSays(out.pin) + ' is in your collection. thank you! you\'ll find it under the board, ready to put up.' + (REACHED_WORDS[out.reached] ? ' ' + REACHED_WORDS[out.reached] : ''), true);
     try {
       const now = await read();
-      paintPath(now.charges, now.rewards);
+      paintPath(now.charges);
+      if (map) map.update(now.pins, now.charges, true);
       board.setPins(now.pins);
     } catch (err) {}
   });

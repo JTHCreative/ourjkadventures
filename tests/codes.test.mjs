@@ -8,6 +8,7 @@ import { _resetCaches } from '../server/firebase.js';
 import { cleanCode, cleanPlace, rewardChanges, numberRanges, codePins, randomTail, LETTERS, TRIES_PER_HOUR, BATCH_MAX } from '../server/codes.js';
 import { fakeWorld, sign, env as baseEnv } from './helpers.mjs';
 import { inside, tidyTurn, landing } from '../site/assets/collection.js';
+import { pathPins, dayWords, PATH_END, MARKS } from '../site/assets/path-map.js';
 
 const OWNER = 'owner@example.com';
 const products = JSON.parse(fs.readFileSync(new URL('../site/products.json', import.meta.url), 'utf8'));
@@ -274,7 +275,29 @@ test('a card for a pin on us joins the collection without adding a step', async 
   assert.deepEqual([r.status, r.charges, r.counted], ['registered', 0, false]);
   assert.ok(s.g.docs['users/juniper/collection/' + run.codes[0].code]);
   assert.equal(s.str('users/juniper', 'charges'), undefined);
+  // the collection says so, and the path map leaves it off
+  const mine = await (await s.call('GET', '/api/collection', { token: await sign({ sub: 'juniper' }) })).json();
+  assert.equal(mine.pins[0].free, true);
+  assert.deepEqual(pathPins(mine.pins, mine.charges), []);
   assert.equal((await s.asOwner('POST', '/api/admin/codes', { slug: 'corgi', count: 1, free: 'yes' })).status, 400);
+});
+
+test('the path map puts the counted pins on its stops, oldest first, up to ten', () => {
+  const pin = (slug, at, extra) => ({ slug, name: slug, at, ...extra });
+  const pins = [pin('pug', '2026-10-30T10:00:00Z'), pin('aussie', '2026-08-14T10:00:00Z'), pin('corgi', '2026-09-02T10:00:00Z', { free: true }), pin('shiba', '2026-10-05T10:00:00Z')];
+  assert.deepEqual(pathPins(pins, 3).map((p) => p.slug), ['aussie', 'shiba', 'pug']);
+  // the count is what the server says: a pin past it isn't on the map
+  assert.deepEqual(pathPins(pins, 2).map((p) => p.slug), ['aussie', 'shiba']);
+  assert.deepEqual(pathPins(pins, 0), []);
+  const many = Array.from({ length: 12 }, (_, i) => pin('beagle', '2026-01-' + String(i + 10) + 'T10:00:00Z'));
+  assert.equal(pathPins(many, 12).length, PATH_END);
+  assert.deepEqual(MARKS, [3, 6, 10]);
+  assert.equal(dayWords(''), '');
+  assert.match(dayWords('2026-09-20T18:00:00Z'), /^september (20|21), 2026$/);
+  // no reward is named on the page while the owner decides what the milestones bring
+  const page = fs.readFileSync(new URL('../site/collection.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /first look|something extra|pin on us/);
+  assert.equal((page.match(/something special/g) || []).length, 3);
 });
 
 test('large pins are numbered out of 50: each card carries its number, and no two working cards share one', async () => {
