@@ -1,6 +1,7 @@
 // j+k adventures: "email me when it's here", for products that are not in the shop yet.
 // Like leaving your name at the counter: you write it down, and when the pin arrives the owner presses one button on
-// /admin and everyone waiting gets one email. Then the slip is thrown away.
+// /admin and everyone waiting gets one email. The slip is kept, stamped "emailed", so the owner keeps a list of
+// everyone who asked (and no one gets the same email twice).
 //
 //   POST /api/notify          { slug, email }  -> { status: "added" | "already" | "limit" } or { error: "email" | "domain" }
 //   POST /api/notify/stop     { code }         the stop link (also one-click from mail apps) -> { stopped: true }
@@ -13,8 +14,10 @@
 // "did you mean ...@gmail.com?" for common slips before anything is sent.
 //
 // Firestore, server only. "<mode>" is the Square mode, so practising never touches the real list:
-//   notify_<mode>/{slug}_{who}    { slug, email, who, createdAt }
-//                                 who = the email scrambled (HMAC), so one address is on a pin's list once
+//   notify_<mode>/{slug}_{who}    { slug, email, who, createdAt, sentAt? }
+//                                 who = the email scrambled (HMAC), so one address is on a pin's list once.
+//                                 sentAt: when "it's here" went to them. without it they're still waiting. signing up
+//                                 again after that puts them back to waiting (the pin went away and they want it again)
 //   notify_ips_<mode>/{h}         sign-ups from one connection on one day (scrambled with the day, like the votes)
 // Rules that keep this from being used to bother people:
 //   - at most SIGNUPS_PER_DAY sign-ups a day from one connection
@@ -160,7 +163,8 @@ async function signUp(env, request, body, fetchFn) {
 
   const who = await scramble(env, 'email|' + email);
   const path = list(env) + '/' + encodeURIComponent(p.slug + '_' + who);
-  if (await firestoreGet(env, path, fetchFn)) return [{ status: 'already' }];
+  const had = await firestoreGet(env, path, fetchFn);
+  if (had && !had.sentAt) return [{ status: 'already' }];
 
   const day = new Date().toISOString().slice(0, 10);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -176,6 +180,7 @@ async function signUp(env, request, body, fetchFn) {
   return [{ status: 'added' }];
 }
 
+// the stop link takes them off every list for good, emailed or not: they asked us to forget them
 async function stop(env, code, fetchFn) {
   const m = /^([0-9a-f]{32})\.([0-9a-f]{32})$/.exec(typeof code === 'string' ? code : '');
   if (!m || (await stopCode(env, m[1])) !== code) return [{ stopped: false }, 400];
@@ -202,38 +207,42 @@ export async function removeWaiting(env, origin, slug, email, fetchFn = fetch) {
   const had = await firestoreGet(env, p.path, fetchFn);
   if (!had) return { error: 'not on the list', status: 404 };
   await firestoreCommit(env, [{ remove: p.path, any: true }], fetchFn);
-  return { removed: { slug, email: p.email, at: had.createdAt || '' } };
+  return { removed: { slug, email: p.email, at: had.createdAt || '', sent: had.sentAt || '' } };
 }
-// at: when they first signed up (from removeWaiting), so they keep their place. { restored: true } or { error, status }
-export async function restoreWaiting(env, origin, slug, email, at, fetchFn = fetch) {
+// at: when they first signed up (from removeWaiting), so they keep their place; sent: when they were emailed, if they
+// were, so undo doesn't put them back in line for a second email. { restored: true } or { error, status }
+const pastDate = (s) => { const d = new Date(typeof s === 'string' ? s : ''); return isNaN(d) || d > new Date() ? null : d; };
+export async function restoreWaiting(env, origin, slug, email, at, sent, fetchFn = fetch) {
   const p = await personPath(env, origin, slug, email);
   if (p.error) return { ...p, status: 400 };
-  const when = new Date(typeof at === 'string' ? at : '');
-  const createdAt = isNaN(when) || when > new Date() ? new Date() : when;
-  await firestoreSet(env, p.path, { slug, email: p.email, who: p.who, createdAt }, fetchFn);
+  const createdAt = pastDate(at) || new Date();
+  const sentAt = pastDate(sent);
+  await firestoreSet(env, p.path, { slug, email: p.email, who: p.who, createdAt, ...(sentAt ? { sentAt } : {}) }, fetchFn);
   return { restored: true };
 }
 
-// who is waiting for what, today's email count, and a preview of each "it's here" email
+// who is waiting for what (and who's already had their email), today's email count, and a preview of each "it's here" email
 export async function notifySummary(env, origin, fetchFn = fetch) {
   const items = await products(env, origin);
   const { available: availability, preorder } = await readShopStates(env, fetchFn);
   const rows = {};
+  const emailed = {};
   // who's on each list, oldest sign-up first. only ever sent to the owner (server/admin.js checks first)
   const people = {};
   for (const d of await firestoreQuery(env, list(env), {}, 5000, fetchFn)) {
-    rows[d.slug] = (rows[d.slug] || 0) + 1;
-    (people[d.slug] = people[d.slug] || []).push({ email: d.email, at: d.createdAt || '' });
+    if (d.sentAt) emailed[d.slug] = (emailed[d.slug] || 0) + 1;
+    else rows[d.slug] = (rows[d.slug] || 0) + 1;
+    (people[d.slug] = people[d.slug] || []).push({ email: d.email, at: d.createdAt || '', sent: d.sentAt || '' });
   }
   for (const l of Object.values(people)) l.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const pics = emailImages(origin);
   const out = [];
-  for (const p of items.filter((x) => rows[x.slug])) {
+  for (const p of items.filter((x) => people[x.slug])) {
     const pictures = { logo: pics.logo, product: (await hasPicture(env, origin, p.slug)) ? pics.product(p.slug) : null };
     const preview = itsHereEmail(p, origin + productPath(p), origin + '/email.html?stop=...', pictures);
-    out.push({ slug: p.slug, name: productNoun(p), available: isAvailable(availability, p.slug), preorder: isPreorder(preorder, p.slug), waiting: rows[p.slug], people: people[p.slug], preview });
+    out.push({ slug: p.slug, name: productNoun(p), available: isAvailable(availability, p.slug), preorder: isPreorder(preorder, p.slug), waiting: rows[p.slug] || 0, emailed: emailed[p.slug] || 0, people: people[p.slug], preview });
   }
-  out.sort((a, b) => b.waiting - a.waiting);
+  out.sort((a, b) => b.waiting - a.waiting || b.emailed - a.emailed);
   return {
     configured: emailConfigured(env),
     limit: dailyLimit(env),
@@ -242,7 +251,7 @@ export async function notifySummary(env, origin, fetchFn = fetch) {
   };
 }
 
-// one press of "send": up to today's allowance (and 100 at a time). sent slips are thrown away
+// one press of "send": up to today's allowance (and 100 at a time). sent slips are kept, stamped with when
 export async function sendItsHere(env, origin, slug, fetchFn = fetch) {
   if (!emailConfigured(env)) return { error: 'email not set up', status: 503 };
   const p = (await products(env, origin)).find((x) => x.slug === slug);
@@ -252,7 +261,7 @@ export async function sendItsHere(env, origin, slug, fetchFn = fetch) {
   if (!isAvailable((await readShopStates(env, fetchFn)).available, slug)) return { error: 'not available' };
   if (!(await readShopSwitch(env, fetchFn)).open) return { error: 'shop closed' };
 
-  const waiting = await firestoreQuery(env, list(env), { slug }, 5000, fetchFn);
+  const waiting = (await firestoreQuery(env, list(env), { slug }, 5000, fetchFn)).filter((d) => !d.sentAt);
   const room = Math.min(BATCH, await emailsLeftToday(env, fetchFn));
   const now = waiting.slice(0, room);
   if (!now.length) return { sent: 0, left: waiting.length, full: waiting.length > 0 };
@@ -268,7 +277,8 @@ export async function sendItsHere(env, origin, slug, fetchFn = fetch) {
   // the same people for the same pin on the same day: a second press after a hiccup isn't sent twice
   const key = 'its-here-' + slug + '-' + (await scramble(env, now.map((d) => d.id).sort().join(','))).slice(0, 24);
   await sendBatch(env, messages, key, fetchFn);
-  await firestoreCommit(env, now.map((d) => ({ remove: list(env) + '/' + encodeURIComponent(d.id), any: true })), fetchFn);
+  const sentAt = new Date();
+  await firestoreCommit(env, now.map((d) => ({ change: list(env) + '/' + encodeURIComponent(d.id), data: { sentAt } })), fetchFn);
   const left = waiting.length - now.length;
   // everyone has their email: this pin's "i'm interested" round is over, and starts fresh if it's ever switched off
   // again. never undoes the send: the emails are out either way

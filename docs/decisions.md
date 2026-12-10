@@ -1346,3 +1346,17 @@ the "the emoji photo comes later, by email" point from earlier today).
   later uploads and when `/admin` opens its orders: no scheduled job needed.
 - **A few uploads a day per connection (15)**, only while the shop is open, so the bucket can't be used as free
   storage. The privacy page says what's kept and for how long.
+
+## "It's here" keeps the address, marked emailed (2026-12-10)
+The owner asked to keep the "email me when it's here" addresses after the email goes out, to have a record of
+everyone who was interested. Before, sending "it's here" threw each slip away.
+- **Kept, stamped with when it was sent** (`sentAt` on `notify_<mode>/*`). Like keeping the sign-up sheet at the
+  counter and ticking each name once they've been called, instead of tearing the sheet up. `/admin` shows them as
+  "emailed dec 9" beside the ones still waiting, and "copy the addresses" copies everyone.
+- **Never emailed twice for the same arrival.** Send only goes to slips without `sentAt`; undoing a remove keeps it.
+- **Asking again starts a new wait.** If a pin goes away and someone signs up for it again, their slip goes back to
+  waiting, so the next "it's here" reaches them.
+- **The stop link still removes the address from every list**, emailed or not: they asked us to forget them.
+- **Only used for "it's here"**, as the privacy page now says. Using these addresses for anything else (a newsletter,
+  say) would need the privacy page changed first, and is the owner's call.
+

@@ -172,10 +172,14 @@ test('the owner sends "it\'s here" once the pin is back: everyone waiting, once 
     assert.match(m.headers['List-Unsubscribe'], /^<https:\/\/x\.test\/api\/notify\/stop\?code=[0-9a-f]{32}\.[0-9a-f]{32}>/);
     assert.equal(m.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
   }
-  // sent slips are thrown away: pressing again sends nothing more
+  // sent slips are kept, marked emailed: pressing again sends nothing more
   assert.equal((await (await pressSend(s, 'corgi')).json()).sent, 0);
   assert.equal(s.sent.length, 2);
-  assert.deepEqual(await waiting(s), []);
+  assert.deepEqual(await waiting(s), [['corgi', 0]]);
+  const row = (await (await s.call('GET', '/api/admin/notify', { token: await owner() })).json()).products[0];
+  assert.equal(row.emailed, 2);
+  assert.deepEqual(row.people.map((p) => p.email).sort(), ['a@example.com', 'b@example.com']);
+  assert.ok(row.people.every((p) => !isNaN(new Date(p.sent))));
 });
 
 test('a big list goes out over more than one day', async () => {
@@ -247,7 +251,7 @@ test('the pin board gets "email me when it\'s here" too, sent from /admin like a
   assert.equal(m.subject, 'the bay area pin board is here!');
   assert.ok(m.html.includes('<img src="https://x.test/assets/img/email/bay-area-pin-board.png"'));
   assert.ok(m.html.includes('href="https://x.test/bay-area-pin-board"'));
-  assert.deepEqual(await waiting(s), []);
+  assert.deepEqual(await waiting(s), [[slug, 0]]);
 });
 
 test('the owner sees each address on a list, oldest first; no one else does', async () => {
@@ -273,7 +277,7 @@ test('the owner can take an address off a list by hand, and undo puts it back wi
   const r = await s.call('DELETE', '/api/admin/notify/person', { token: await owner(), body: { slug: 'corgi', email: 'Test@Example.com' } });
   assert.equal(r.status, 200);
   const res = await r.json();
-  assert.deepEqual(res.removed, { slug: 'corgi', email: 'test@example.com', at });
+  assert.deepEqual(res.removed, { slug: 'corgi', email: 'test@example.com', at, sent: '' });
   assert.deepEqual(res.products[0].people.map((p) => p.email), ['keep@example.com']);
   // gone means gone: removing again says so
   assert.equal((await s.call('DELETE', '/api/admin/notify/person', { token: await owner(), body: { slug: 'corgi', email: 'test@example.com' } })).status, 404);
@@ -342,4 +346,29 @@ test('a send that leaves people waiting (the day\'s emails ran out) keeps the ro
   const sent = await (await s.call('POST', '/api/admin/notify', { token: await owner(), body: { slug: 'corgi' } })).json();
   assert.equal(sent.left, 1);
   assert.equal(s.g.docs['interest_sandbox/corgi'].count.integerValue, '1');
+});
+
+test('an emailed address stays on the list; signing up again puts it back to waiting, and undo keeps it emailed', async () => {
+  const s = setup();
+  await signUp(s, 'corgi', 'pup@example.com');
+  await flip(s, 'corgi', true);
+  assert.equal((await (await pressSend(s, 'corgi')).json()).sent, 1);
+  let row = (await (await s.call('GET', '/api/admin/notify', { token: await owner() })).json()).products[0];
+  assert.deepEqual([row.waiting, row.emailed], [0, 1]);
+  const { at, sent } = row.people[0];
+
+  // taken off by hand and put back: still marked emailed, so no second email
+  const r = await (await s.call('DELETE', '/api/admin/notify/person', { token: await owner(), body: { slug: 'corgi', email: 'pup@example.com' } })).json();
+  assert.equal(r.removed.sent, sent);
+  await s.call('PUT', '/api/admin/notify/person', { token: await owner(), body: { slug: 'corgi', email: 'pup@example.com', at, sent } });
+  assert.equal((await (await pressSend(s, 'corgi')).json()).sent, 0);
+
+  // the pin goes away again and they ask again: waiting once more, and the next send reaches them
+  await flip(s, 'corgi', false);
+  assert.equal((await signUp(s, 'corgi', 'pup@example.com')).status, 'added');
+  assert.equal((await signUp(s, 'corgi', 'pup@example.com')).status, 'already');
+  row = (await (await s.call('GET', '/api/admin/notify', { token: await owner() })).json()).products[0];
+  assert.deepEqual([row.waiting, row.emailed], [1, 0]);
+  await flip(s, 'corgi', true);
+  assert.equal((await (await pressSend(s, 'corgi')).json()).sent, 1);
 });

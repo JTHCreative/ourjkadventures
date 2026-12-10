@@ -398,7 +398,11 @@ const WANTED_MAX = 6;
 function paintInterest(data) { askingProducts = data; paintAsking(); }
 
 /* ---------- email when it's here ---------- */
-function waitingWords(r) { return (r.waiting === 1 ? '1 person' : r.waiting + ' people') + ' waiting.'; }
+// "2 people waiting. 5 already emailed." the emailed ones stay on the list, so it's a record of everyone who asked
+function waitingWords(r) {
+  const w = !r.waiting ? 'no one waiting.' : (r.waiting === 1 ? '1 person' : r.waiting + ' people') + ' waiting.';
+  return r.emailed ? w + ' ' + r.emailed + ' already emailed.' : w;
+}
 // "nov 4"
 function shortDate(iso) {
   const d = new Date(iso);
@@ -410,13 +414,14 @@ function shortDate(iso) {
 let removedPeople = [];
 const openWaiting = new Set();
 
-// who's on a product's list, folded away like the email preview: each address, the day they signed up and a
-// remove button (an old test address, say), and one button to copy them all (one per line) to paste somewhere else
+// who's on a product's list, folded away like the email preview: each address, the day they signed up (or "emailed
+// dec 9" once "it's here" went to them) and a remove button (an old test address, say), and one button to copy them
+// all, waiting and emailed, one per line, to paste somewhere else
 function whoIsWaiting(r) {
   const peek = el('details', 'notify-preview');
   peek.open = openWaiting.has(r.slug);
   peek.addEventListener('toggle', () => { if (peek.open) openWaiting.add(r.slug); else openWaiting.delete(r.slug); });
-  peek.appendChild(el('summary', 'link-btn', 'see who\'s waiting'));
+  peek.appendChild(el('summary', 'link-btn', r.emailed ? 'see everyone who asked' : 'see who\'s waiting'));
   const said = el('span', 'caption');
   said.setAttribute('role', 'status');
   const ul = el('ul', 'notify-people');
@@ -431,7 +436,7 @@ function whoIsWaiting(r) {
       said.textContent = 'removing.';
       try {
         const res = await api('DELETE', '/api/admin/notify/person', { slug: r.slug, email: p.email });
-        removedPeople.unshift({ slug: r.slug, name: r.name, email: res.removed.email, at: res.removed.at });
+        removedPeople.unshift({ slug: r.slug, name: r.name, email: res.removed.email, at: res.removed.at, sent: res.removed.sent });
         paintNotify(res);
       } catch (e) {
         said.textContent = e.status === 404 ? 'that address was already off the list.' : 'that didn\'t go through. try again in a moment.';
@@ -439,7 +444,7 @@ function whoIsWaiting(r) {
         if (e.status === 404) loadNotify();
       }
     });
-    end.append(el('span', 'caption', shortDate(p.at)), remove);
+    end.append(el('span', 'caption', p.sent ? 'emailed ' + shortDate(p.sent) : shortDate(p.at)), remove);
     li.append(el('span', 'notify-email', p.email), end);
     ul.appendChild(li);
   });
@@ -463,7 +468,7 @@ function whoIsWaiting(r) {
 // "removed jka-test@mailinator.com from the doodle list. undo", for each one taken off this visit
 function removedBox() {
   const box = el('div', 'notify-removed');
-  box.appendChild(el('p', 'caption', 'removed this visit. undo puts an address back with the day it signed up.'));
+  box.appendChild(el('p', 'caption', 'removed this visit. undo puts an address back as it was, with the day it signed up.'));
   const ul = el('ul', 'notify-people');
   removedPeople.forEach((p) => {
     const li = el('li');
@@ -475,7 +480,7 @@ function removedBox() {
     undo.addEventListener('click', async () => {
       undo.disabled = true;
       try {
-        const res = await api('PUT', '/api/admin/notify/person', { slug: p.slug, email: p.email, at: p.at });
+        const res = await api('PUT', '/api/admin/notify/person', { slug: p.slug, email: p.email, at: p.at, sent: p.sent });
         removedPeople = removedPeople.filter((x) => x !== p);
         paintNotify(res);
       } catch (e) {
@@ -523,7 +528,7 @@ function emailBits(r, done) {
         const res = await api('POST', '/api/admin/notify', { slug: r.slug });
         paintNotify(res, { slug: r.slug, words: res.left
           ? 'sent to ' + res.sent + '. ' + res.left + ' still waiting: that\'s today\'s emails used up, so press send again tomorrow.'
-          : 'sent to ' + res.sent + '.' });
+          : 'sent to ' + res.sent + '. they stay on the list, marked emailed.' });
       } catch (e) {
         const why = e.data && e.data.error;
         note.textContent = why === 'shop closed' ? 'the shop is closed. open it first, so the link leads somewhere.'
@@ -603,6 +608,7 @@ function paintAsking() {
     const bits = [];
     if (r.interest) bits.push(r.interest + ' interested');
     if (r.list && r.list.waiting) bits.push(r.list.waiting + ' waiting');
+    if (r.list && r.list.emailed) bits.push(r.list.emailed + ' emailed');
     if (shopPlace[r.slug]) bits.push('no. ' + shopPlace[r.slug] + ' in the shop');
     else if (r.interest) bits.push('not on the shop\'s list');
     sum.appendChild(el('span', 'caption', bits.join(' · ')));
