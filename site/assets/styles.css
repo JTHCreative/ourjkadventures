@@ -1326,6 +1326,138 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .path-steps em { font-style: normal; font-weight: 500; color: var(--honey-800); }
 .path-steps em[hidden] { display: none; }
 .path-steps li.is-reached strong::after { content: " \2713"; color: var(--honey-800); }
+
+/* the collector's path map on my collection (path-map.js): a pen-drawn map in a window. the drawing is moved and
+   scaled as one picture; the stops sit in their own layer on top and stay the same size at every zoom */
+.pm-window {
+  /* the window that holds the map */
+  position: relative; height: 440px; border-radius: var(--radius-md); overflow: hidden;
+  background: var(--parchment); border: 1.5px solid var(--ink);
+  box-shadow: inset 0 0 0 4px var(--parchment), inset 0 0 0 5px rgba(58,53,50,.25), inset 0 0 40px rgba(138,90,28,.12);
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.pm-window.is-dragging { cursor: grabbing; }
+.pm-world { position: absolute; left: 0; top: 0; width: 1320px; height: 940px; transform-origin: 0 0; will-change: transform; }
+.pm-world svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pm-pins { position: absolute; inset: 0; pointer-events: none; }
+
+/* a stop on the path: a button that stays the same size at every zoom */
+.pm-stop {
+  position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: none;
+  pointer-events: auto; cursor: pointer; border-radius: 50%;
+}
+.pm-stop .dot { position: absolute; left: 50%; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
+.pm-stop .dot-out { width: 26px; height: 26px; background: var(--cream-50); border: 2px solid var(--ink); box-shadow: 0 2px 0 rgba(58,53,50,.18); }
+.pm-stop .dot-in { width: 10px; height: 10px; background: var(--line-strong); }
+.pm-stop.is-mark .dot-out { width: 34px; height: 34px; border-width: 2.5px; border-style: dashed; }
+.pm-stop.is-mark .dot-in { width: 14px; height: 14px; background: var(--honey); border: 1.5px solid var(--honey-800); }
+.pm-stop.is-done .dot-in { background: var(--accent); }
+.pm-stop.is-mark.is-done .dot-out { border-style: solid; background: var(--honey-100); }
+.pm-stop:hover .dot-out, .pm-stop.is-open .dot-out { transform: translate(-50%, -50%) scale(1.12); }
+.pm-stop .dot-out { transition: transform .2s ease; }
+
+/* the location marker that lands on a reached stop */
+.pm-stop .mark {
+  position: absolute; left: 50%; bottom: 50%; width: 34px; height: 46px; margin-left: -17px; margin-bottom: 2px;
+  transform-origin: 50% 100%; pointer-events: none; display: none;
+}
+.pm-stop.is-done .mark { display: block; }
+.pm-stop.is-mark .mark { width: 40px; height: 66px; margin-left: -20px; }
+.pm-stop .mark svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 2px 1px rgba(58,53,50,.25)); }
+.pm-stop.is-landing .mark { animation: pm-land .7s cubic-bezier(.3,.7,.4,1) both; }
+@keyframes pm-land {
+  0% { transform: translateY(-90px) scale(.8); opacity: 0; }
+  45% { transform: translateY(0) scale(1.15, .82); opacity: 1; }
+  65% { transform: translateY(-10px) scale(.95, 1.06); }
+  85% { transform: translateY(0) scale(1.04, .96); }
+  100% { transform: none; }
+}
+.pm-stop.is-done:hover .mark, .pm-stop.is-done.is-open .mark { animation: pm-wiggle .5s ease; }
+@keyframes pm-wiggle { 30% { transform: translateY(-5px) rotate(-6deg); } 60% { transform: translateY(0) rotate(4deg); } }
+.pm-stop .crown-sparkle { position: absolute; left: 50%; bottom: calc(50% + 66px); width: 0; height: 0; pointer-events: none; display: none; }
+.pm-stop.is-mark.is-done .crown-sparkle { display: block; }
+.crown-sparkle i { position: absolute; width: 6px; height: 6px; margin: -3px; background: var(--honey); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: pm-twinkle 2.4s ease-in-out infinite; }
+.crown-sparkle i:nth-child(1) { left: -18px; top: 2px; }
+.crown-sparkle i:nth-child(2) { left: 17px; top: -4px; animation-delay: .8s; width: 8px; height: 8px; margin: -4px; }
+.crown-sparkle i:nth-child(3) { left: 4px; top: -16px; animation-delay: 1.6s; }
+@keyframes pm-twinkle { 0%, 100% { transform: scale(0); opacity: 0; } 40%, 60% { transform: scale(1) rotate(45deg); opacity: 1; } }
+.pm-puff { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.pm-puff i { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--cream-50); border: 1.5px solid var(--line-strong); animation: pm-puff .6s ease-out forwards; }
+@keyframes pm-puff { from { transform: translate(0,0) scale(.6); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(1.2); opacity: 0; } }
+
+/* the pop up */
+.pm-pop {
+  position: absolute; left: 0; top: 0; width: 212px; padding: var(--space-3); z-index: 7;
+  background: #fcfcfa; border: 1.5px solid var(--ink); border-radius: var(--radius-md); box-shadow: var(--shadow-card);
+  text-align: center; pointer-events: auto; cursor: default;
+  transform-origin: 50% calc(100% + 12px); opacity: 0; visibility: hidden;
+  transform: translate(var(--px), var(--py)) translateY(10px) scale(.6);
+  transition: opacity .18s ease, transform .38s cubic-bezier(.34,1.56,.64,1), visibility 0s .38s;
+}
+.pm-pop.is-open { opacity: 1; visibility: visible; transform: translate(var(--px), var(--py)); transition: opacity .18s ease, transform .38s cubic-bezier(.34,1.56,.64,1), visibility 0s; }
+.pm-pop::after { /* the little tail */
+  content: ""; position: absolute; left: calc(50% + var(--tail, 0px)); bottom: -9px; width: 16px; height: 16px; margin-left: -8px;
+  background: #fcfcfa; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: rotate(45deg);
+}
+.pm-pop.is-below { transform-origin: 50% -12px; }
+.pm-pop.is-side { transform-origin: 50% 50%; }
+.pm-pop.is-side::after { display: none; }
+.pm-pop.is-below::after { bottom: auto; top: -9px; transform: rotate(225deg); }
+.pm-pop .art { position: relative; height: 84px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: var(--space-2); }
+.pm-pop .art img { height: 74px; width: auto; filter: drop-shadow(0 1px 1px rgba(58,53,50,.25)) drop-shadow(0 3px 6px rgba(58,53,50,.18)); transform-origin: 50% 100%; }
+.pm-pop.is-open .art img { animation: pm-hop 3.2s ease-in-out .5s infinite; }
+.pm-pop .art .shadow { position: absolute; bottom: -2px; left: 50%; width: 64px; height: 8px; margin-left: -32px; border-radius: 50%; background: rgba(58,53,50,.16); }
+.pm-pop.is-open .art .shadow { animation: pm-hop-shadow 3.2s ease-in-out .5s infinite; }
+@keyframes pm-hop {
+  0%, 62%, 100% { transform: none; }
+  66% { transform: scale(1.06, .92); }
+  74% { transform: translateY(-16px) rotate(-5deg) scale(.97, 1.04); }
+  82% { transform: scale(1.05, .94); }
+  87% { transform: translateY(-6px) rotate(3deg); }
+  92% { transform: scale(1.02, .98); }
+}
+@keyframes pm-hop-shadow { 0%, 62%, 100% { transform: none; opacity: 1; } 74% { transform: scale(.6); opacity: .5; } 87% { transform: scale(.85); opacity: .8; } }
+.pm-pop .art.is-empty { height: 64px; align-items: center; }
+.pm-pop .ghost { width: 56px; height: 56px; border-radius: 50%; border: 2px dashed var(--line-strong); display: grid; place-items: center; color: var(--ink-muted); font-size: 22px; font-weight: 600; }
+.pm-pop .pop-step { font-size: 16px; line-height: 20px; font-weight: 600; letter-spacing: .08em; color: var(--honey-800); margin: 0; }
+.pm-pop .pop-name { font-size: 22px; line-height: 26px; font-weight: 500; margin: 2px 0 0; }
+.pm-pop .pop-when { font-size: 16px; line-height: 22px; color: var(--ink-muted); margin: 2px 0 0; }
+.pm-pop .pop-special { margin: var(--space-2) 0 0; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--honey-100); font-size: 16px; line-height: 22px; color: var(--honey-800); }
+
+/* zoom buttons and hints */
+.pm-tools { position: absolute; right: var(--space-3); top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); z-index: 6; }
+.pm-tool {
+  width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 50%;
+  background: #fcfcfa; border: 1.5px solid var(--ink); color: var(--ink); cursor: pointer; box-shadow: var(--shadow-paper);
+}
+.pm-tool:hover { background: var(--cream-200); }
+.pm-tool svg { width: 20px; height: 20px; }
+.pm-hint {
+  position: absolute; left: 50%; bottom: var(--space-3); transform: translateX(-50%); z-index: 6; pointer-events: none;
+  padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: rgba(58,53,50,.82); color: var(--cream-50);
+  font-size: 16px; line-height: 24px; white-space: nowrap; opacity: 0; transition: opacity .25s;
+}
+.pm-hint.is-on { opacity: 1; }
+.pm-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); font-size: 16px; line-height: 22px; color: var(--ink-soft); margin: 0; padding: 0; list-style: none; }
+.pm-legend li { display: flex; align-items: center; gap: var(--space-2); }
+.pm-legend svg { width: 22px; height: 26px; flex: none; }
+
+/* clouds cross the map slowly, all facing the same way, and come round again; their shadows travel with them */
+.pm-cloud { transform: translateX(var(--rest)); animation: pm-cross 150s linear infinite; }
+.pm-cloud.c1 { animation-delay: -40s; }
+.pm-cloud.c2 { animation-duration: 190s; animation-delay: -110s; }
+.pm-cloud.c3 { animation-duration: 170s; animation-delay: -150s; }
+@keyframes pm-cross { from { transform: translateX(-160px); } to { transform: translateX(1360px); } }
+.pm-shade { opacity: .13; filter: url(#pm-cloud-blur); }
+.pm-walked { transition: stroke-dashoffset 1s ease; }
+@media (max-width: 600px) { .pm-window { height: 380px; } }
+@media (prefers-reduced-motion: reduce) {
+  .pm-pop, .pm-pop.is-open { transition: opacity .01s, visibility 0s; transform: translate(var(--px), var(--py)); }
+  .pm-pop.is-open .art img, .pm-pop.is-open .art .shadow, .pm-stop.is-landing .mark, .pm-stop.is-done:hover .mark,
+  .pm-stop.is-done.is-open .mark, .crown-sparkle i, .pm-cloud, .pm-puff i { animation: none; }
+  .crown-sparkle i { opacity: 0; }
+  .pm-walked { transition: none; }
+}
 .cb-board {
   position: relative; isolation: isolate; width: 100%; max-width: 640px; aspect-ratio: 1 / 1; margin: var(--space-2) auto 0;
   border-radius: 4px; touch-action: pan-y;

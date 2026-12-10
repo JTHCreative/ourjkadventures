@@ -93,9 +93,15 @@ than 20 in a day) is flagged for the owner to review. It isn't blocked automatic
 
 ## My collection (`/collection`, built 2026-11-28)
 An account page (noindex, no Meta Pixel), linked from `/account` and from the "it's yours" card on `/register`.
-- **The Collector's Path** at the top: how many pins so far on the way to 10, a ten-step track, and what 3, 6
-  and 10 bring. It moved here from the account page, which shows the same ten lights, the words beside them and a
-  "see my collection" button.
+- **The Collector's Path** at the top: how many pins so far on the way to 10, a ten-step track, the path map,
+  and 3, 6 and 10 each marked "something special. we're still working out what it'll be." It moved here from the
+  account page, which shows the same ten lights, the words beside them and a "see my collection" button.
+- **The path map** (`site/assets/path-map.js`, 2026-12-10): a pen-drawn map in a window with a dotted path and ten
+  stops. Each pin that counted goes on the next stop in the order registered (`pathPins`: a pin on us and pins past
+  ten are left off, so the map always matches the count). Reached stops get a red location marker, milestones a
+  gold one with a crown; a card over a stop shows the pin, its number and the day it was registered. The map can be
+  dragged, pinched and zoomed; it opens on the newest pin. The rewards below still work as written, but no page
+  names them while the owner decides what the milestones bring (see `docs/decisions.md`).
 - **The pin board** (`site/assets/collection.js`): every registered pin. A new pin waits in a tray under the
   board; a tap puts it up. On the board a pin can be dragged, turned with its round handle, turned in steps
   with buttons, brought to the front, or taken back down to the tray. Keyboard: arrow keys move (shift for

@@ -96,6 +96,8 @@ Stage 1, code cards:
 
 Stage 2, my collection:
 - [x] `/collection` (2026-11-28): the Collector's Path (pins so far and what 3, 6, 10 bring) moved here from `/account`
+- [x] The path map (2026-12-10): the Collector's Path drawn as a map with ten stops, a marker per pin registered and a crown at 3, 6 and 10 (`assets/path-map.js`); the milestones say "something special" for now
+- [ ] Decide what 3, 6 and 10 bring, then name it on my collection (the rewards still run quietly until then)
 - [x] The virtual pin board (2026-11-28): registered pins in a tray, placed, moved and turned by the collector, saved to the account (`assets/collection.js`, `POST /api/collection/board`)
 
 Stage 3, rewards:
