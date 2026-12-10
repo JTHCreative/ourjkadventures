@@ -231,7 +231,9 @@ async function collection(env, uid, pins, fetchFn) {
   const num = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
   const list = rows.map((r) => ({
     id: r.id, ...pinView(pins, r.slug, r.size, r.number), at: r.at ? new Date(r.at).toISOString() : '',
-    on: r.on === true, x: num(r.x, 0.5), y: num(r.y, 0.5), r: num(r.r, 0), z: num(r.z, 0)
+    on: r.on === true, x: num(r.x, 0.5), y: num(r.y, 0.5), r: num(r.r, 0), z: num(r.z, 0),
+    // a pin on us joins the collection without taking a step, so the path map leaves it off
+    ...(r.free === true ? { free: true } : {})
   }));
   list.sort((a, b) => b.at.localeCompare(a.at));
   return { charges: (me && me.charges) || 0, rewards: rewardView(me || {}), pins: list };
