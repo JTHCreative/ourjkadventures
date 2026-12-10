@@ -25,10 +25,6 @@
   --radius-sm: 6px; --radius-md: 12px; --radius-lg: 20px; --radius-pill: 999px;
   --shadow-paper: 0 1px 2px rgba(58,53,50,.10);
   --shadow-card: 0 2px 4px rgba(58,53,50,.06), 0 12px 28px rgba(58,53,50,.10);
-
-  /* NEW for the map (would be added to :root): two greens for trees and grass. everything else is an existing token */
-  --map-sage: #a7b38e;
-  --map-sage-deep: #6f7d58;
 }
 * { box-sizing: border-box; }
 body {
@@ -262,21 +258,21 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
               <!-- a pine, a round tree, a mountain, a tuft of grass: drawn once, used all over -->
               <g id="pine">
                 <path d="M0 0 v10" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
-                <path d="M0 -46 L14 -20 H7 L19 2 H-19 L-7 -20 H-14 Z" fill="var(--map-sage)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
-                <path d="M-4 -28 l-5 6 M3 -10 l7 7" stroke="var(--map-sage-deep)" stroke-width="2" stroke-linecap="round" fill="none"/>
+                <path d="M0 -46 L14 -20 H7 L19 2 H-19 L-7 -20 H-14 Z" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M-4 -28 l-5 6 M3 -10 l7 7" stroke="var(--ink-soft)" stroke-width="2" stroke-linecap="round" fill="none"/>
               </g>
               <g id="tree">
                 <path d="M0 -8 v18" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
-                <path d="M-15 -14 a15 15 0 0 1 4 -20 a14 14 0 0 1 22 0 a15 15 0 0 1 4 20 a12 12 0 0 1 -30 0 z" fill="var(--map-sage)" stroke="var(--ink)" stroke-width="2"/>
-                <path d="M-6 -24 a8 8 0 0 1 8 -5" stroke="var(--cream-50)" stroke-width="2" stroke-linecap="round" fill="none" opacity=".7"/>
+                <path d="M-15 -14 a15 15 0 0 1 4 -20 a14 14 0 0 1 22 0 a15 15 0 0 1 4 20 a12 12 0 0 1 -30 0 z" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="2"/>
+                <path d="M-6 -24 a8 8 0 0 1 8 -5" stroke="var(--line-strong)" stroke-width="1.6" stroke-linecap="round" fill="none"/>
               </g>
               <g id="mountain">
-                <path d="M-80 0 L-22 -96 L-2 -66 L22 -112 L84 0 Z" fill="var(--cream-300)" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M-80 0 L-22 -96 L-2 -66 L22 -112 L84 0 Z" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round"/>
                 <path d="M-36 -73 L-22 -96 L-10 -78 L-16 -72 L-22 -78 L-29 -70 Z" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
                 <path d="M9 -87 L22 -112 L36 -86 L29 -80 L22 -88 L15 -79 Z" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
                 <path d="M30 -60 l14 18 M40 -40 l16 22 M52 -28 l12 18 M-12 -40 l10 16" stroke="var(--line-strong)" stroke-width="1.6" stroke-linecap="round"/>
               </g>
-              <g id="tuft"><path d="M-8 0 q2 -9 4 -10 M0 0 q0 -11 1 -13 M7 0 q-1 -8 3 -10" stroke="var(--map-sage-deep)" stroke-width="2" stroke-linecap="round" fill="none"/></g>
+              <g id="tuft"><path d="M-8 0 q2 -9 4 -10 M0 0 q0 -11 1 -13 M7 0 q-1 -8 3 -10" stroke="var(--ink-soft)" stroke-width="2" stroke-linecap="round" fill="none"/></g>
               <mask id="walked-mask" maskUnits="userSpaceOnUse">
                 <path id="walked-reveal" class="pm-walked" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round"/>
               </mask>
@@ -288,13 +284,12 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
               <path d="M40 60 Q300 20 600 50 T1160 40 Q1190 400 1165 760 Q600 790 30 765 Q10 400 40 60 Z" fill="var(--cream-200)" stroke="var(--line-strong)" stroke-width="1.5" stroke-dasharray="2 6" stroke-linecap="round"/>
 
               <!-- big lake, top left, and a little pond, bottom right -->
-              <path d="M110 150 q30 -60 120 -50 q90 5 110 55 q15 50 -50 75 q-80 30 -150 0 q-50 -25 -30 -80 z" fill="var(--cobalt-100)" stroke="var(--cobalt-700)" stroke-width="2"/>
-              <path d="M160 160 q20 -6 40 0 M220 190 q25 -7 46 0 M190 225 q18 -5 36 0" stroke="var(--cobalt-700)" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".55"/>
-              <path d="M1000 640 q15 -38 80 -34 q55 6 52 40 q-6 36 -70 36 q-70 -2 -62 -42 z" fill="var(--cobalt-100)" stroke="var(--cobalt-700)" stroke-width="2"/>
-              <path d="M1040 650 q16 -5 32 0 M1060 674 q14 -4 28 0" stroke="var(--cobalt-700)" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".55"/>
+              <path d="M110 150 q30 -60 120 -50 q90 5 110 55 q15 50 -50 75 q-80 30 -150 0 q-50 -25 -30 -80 z" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="2"/>
+              <path d="M160 160 q20 -6 40 0 M220 190 q25 -7 46 0 M190 225 q18 -5 36 0" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".55"/>
+              <path d="M1000 640 q15 -38 80 -34 q55 6 52 40 q-6 36 -70 36 q-70 -2 -62 -42 z" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="2"/>
+              <path d="M1040 650 q16 -5 32 0 M1060 674 q14 -4 28 0" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".55"/>
               <!-- a stream from the big lake -->
-              <path d="M300 230 q40 50 10 100 q-30 50 20 90" stroke="var(--cobalt-700)" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/>
-              <path d="M310 232 q40 50 10 100 q-30 50 20 90" stroke="var(--cobalt-100)" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>
+              <path d="M300 230 q40 50 10 100 q-30 50 20 90" stroke="var(--ink)" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/>
 
               <!-- mountains along the top -->
               <use href="#mountain" x="560" y="210"/>
@@ -317,21 +312,21 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
 
               <!-- home, where the path starts -->
               <g transform="translate(112 690)">
-                <path d="M-26 0 V-30 L0 -52 L26 -30 V0 Z" fill="var(--balloon-100)" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round"/>
-                <path d="M-34 -24 L0 -58 L34 -24" fill="none" stroke="var(--balloon-700)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-                <rect x="-7" y="-20" width="14" height="20" fill="var(--honey-400)" stroke="var(--ink)" stroke-width="1.8"/>
-                <path d="M14 -46 v-12 h7 v18" fill="var(--cream-300)" stroke="var(--ink)" stroke-width="1.8"/>
+                <path d="M-26 0 V-30 L0 -52 L26 -30 V0 Z" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M-34 -24 L0 -58 L34 -24" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="-7" y="-20" width="14" height="20" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="1.8"/>
+                <path d="M14 -46 v-12 h7 v18" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="1.8"/>
               </g>
               <!-- the end: a flag on a hill -->
               <g transform="translate(1046 140)">
-                <path d="M-50 18 q50 -36 100 0 z" fill="var(--map-sage)" stroke="var(--ink)" stroke-width="2"/>
+                <path d="M-50 18 q50 -36 100 0 z" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="2"/>
               </g>
 
               <!-- compass -->
               <g transform="translate(1100 720)" opacity=".85">
                 <circle r="26" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="1.8"/>
-                <path d="M0 -22 L6 0 L0 22 L-6 0 Z" fill="var(--cream-300)" stroke="var(--ink)" stroke-width="1.5"/>
-                <path d="M0 -22 L6 0 L-6 0 Z" fill="var(--balloon-500)"/>
+                <path d="M0 -22 L6 0 L0 22 L-6 0 Z" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="1.5"/>
+                <path d="M0 -22 L6 0 L-6 0 Z" fill="var(--ink)"/>
                 <text y="-32" text-anchor="middle" font-family="EB Garamond, serif" font-size="18" font-weight="600" fill="var(--ink)">n</text>
               </g>
 
