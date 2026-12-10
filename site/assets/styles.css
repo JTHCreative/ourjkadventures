@@ -539,7 +539,7 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
   touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
 }
 .feat-stage.is-dragging { cursor: grabbing; }
-.feat-stage .feat-item { position: absolute; left: 50%; top: calc(var(--feat-w) * 0.34); transform-origin: 50% 100%; will-change: transform, opacity; }
+.feat-stage .feat-item { position: absolute; left: 50%; top: calc(var(--feat-w) * 0.34); transform-origin: 50% 100%; will-change: transform; }
 .feat-item {
   width: var(--feat-w); display: flex; flex-direction: column; align-items: center;
   color: var(--ink); text-decoration: none; border-radius: var(--radius-md); -webkit-user-drag: none;
@@ -547,6 +547,12 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .feat-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .feat-float { display: block; width: 100%; position: relative; z-index: 1; }
 .feat-float img { display: block; width: 100%; height: var(--feat-w); object-fit: contain; pointer-events: none; }
+/* the fog over a pin further back round the ring (featured.js sets how thick): the band's colour, cut to the picture */
+.feat-fog {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; background: var(--surface-raised);
+  -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+}
 /* the little shadow on the floor under each pin: it travels with it round the ring, and shrinks as the pin floats up */
 .feat-shadow {
   position: absolute; left: 50%; top: calc(var(--feat-w) * 0.93); width: 62%; height: calc(var(--feat-w) * 0.1);

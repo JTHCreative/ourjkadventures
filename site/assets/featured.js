@@ -22,6 +22,7 @@
   var MAX_SPIN = 900;       // the fastest a flick can spin it, degrees a second
   var BOB = 5;              // px each item floats up and down
   var BOB_SECONDS = 3.4;
+  var FOG = 0.6;            // how deep the back of the ring sits in the fog: 0 clear, 1 gone into the band
 
   function mod(a, n) { return ((a % n) + n) % n; }
 
@@ -103,6 +104,18 @@
     img.draggable = false;
     img.decoding = 'async';
     float.appendChild(img);
+    // the fog: a coat of the band's own colour laid over the picture and cut to its outline (the picture is the
+    // stencil), thicker the further back it is. the picture itself stays solid, so nothing behind shows through it
+    var fog = el('span', 'feat-fog');
+    fog.setAttribute('aria-hidden', 'true');
+    function stencil() {
+      var url = 'url("' + String(img.currentSrc || img.src).replace(/"/g, '%22') + '")';
+      fog.style.webkitMaskImage = url;
+      fog.style.maskImage = url;
+    }
+    if (img.complete && img.naturalWidth) stencil();
+    img.addEventListener('load', stencil);
+    float.appendChild(fog);
     var shadow = el('span', 'feat-shadow');
     shadow.setAttribute('aria-hidden', 'true');
     var tag = el('span', 'feat-label');
@@ -112,7 +125,7 @@
     a.appendChild(shadow);
     a.appendChild(float);
     a.appendChild(tag);
-    return { node: a, float: float, shadow: shadow, tag: tag };
+    return { node: a, float: float, fog: fog, shadow: shadow, tag: tag };
   }
 
   function mount(node, items) {
@@ -175,13 +188,14 @@
         var p = spot(i, N, angle, Rx, arc);
         b.node.style.transform = 'translate(-50%, 0) translate(' + p.x.toFixed(1) + 'px, ' + p.y.toFixed(1) + 'px) scale(' + p.scale.toFixed(3) + ')';
         b.node.style.zIndex = String(p.zIndex);
-        b.node.style.opacity = (0.4 + 0.6 * p.f).toFixed(3);
+        // further back, deeper in the fog (but never see-through), and its floor shadow fainter
+        b.fog.style.opacity = (FOG * (1 - p.f)).toFixed(3);
         b.tag.style.opacity = Math.max(0, (p.f - 0.72) / 0.28).toFixed(3);
         // each one floats on its own beat; its shadow shrinks and fades a little as it rises, and follows it round
         var lift = bobbing ? (1 + Math.sin(phase + i * 1.7)) / 2 : 0;
         b.float.style.transform = 'translateY(' + (-lift * BOB).toFixed(2) + 'px)';
         b.shadow.style.transform = 'translateX(-50%) scale(' + (1 - lift * 0.18).toFixed(3) + ')';
-        b.shadow.style.opacity = (1 - lift * 0.35).toFixed(3);
+        b.shadow.style.opacity = ((1 - lift * 0.35) * (1 - FOG * (1 - p.f))).toFixed(3);
       });
     }
 
