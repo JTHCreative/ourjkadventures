@@ -18,11 +18,11 @@
 //                             shows "being made now" and "email me when it's here", no "i'm interested"
 //   POST /api/admin/early  { slug, early: true|false }  collectors first: only accounts with a first look can buy it
 //   POST /api/admin/preorder-date  { slug, date: "2026-12-15" }  when a pre-order pin is expected in stock and shipping
-//   GET  /api/admin/notify   who is waiting for an "it's here" email, per product, and today's email count
+//   GET  /api/admin/notify   who is waiting for an "it's here" email (and who's had it), per product, and today's email count
 //   POST /api/admin/notify   { slug }  send "it's here" to everyone waiting for it (up to today's allowance)
 //   DELETE /api/admin/interest  { slug }  clear a product's "i'm interested" count: 0, votes forgotten, not kept as "asked"
 //   DELETE /api/admin/notify/person  { slug, email }  take one address off a product's list -> { removed: { slug, email, at } }
-//   PUT  /api/admin/notify/person    { slug, email, at }  put it back (undo), keeping the day they signed up
+//   PUT  /api/admin/notify/person    { slug, email, at, sent? }  put it back (undo), keeping the day they signed up (and were emailed)
 //   GET  /api/admin/media    the owner's own photos for the photos section under the pup board (server/media.js)
 //   POST /api/admin/media    { slug, jpeg: "<base64>", alt }  add one (shrunk to a 1600px JPEG in the browser first)
 //   DELETE /api/admin/media?id=…  take one down
@@ -240,7 +240,7 @@ export async function admin(request, env, fetchFn = fetch) {
       const body = await readJson(request);
       let result;
       if (request.method === 'DELETE') result = await removeWaiting(env, origin, body.slug, body.email, fetchFn);
-      else if (request.method === 'PUT') result = await restoreWaiting(env, origin, body.slug, body.email, body.at, fetchFn);
+      else if (request.method === 'PUT') result = await restoreWaiting(env, origin, body.slug, body.email, body.at, body.sent, fetchFn);
       else return json({ error: 'method' }, 405);
       if (result.error) return json(result, result.status || 400);
       return json({ ...result, ...(await notifySummary(env, origin, fetchFn)) });

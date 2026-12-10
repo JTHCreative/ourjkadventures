@@ -71,7 +71,7 @@ address after a change. Those two are set up in Square and Firebase.
 
 ## Day to day
 - When a pin arrives: on `/admin`, switch it on, open the shop if it's closed, then in **interest and emails**
-  press **send**. You'll be asked to confirm first. Everyone waiting gets one email and comes off the list.
+  press **send**. You'll be asked to confirm first. Everyone waiting gets one email. They stay on the list, marked "emailed" with the day, so you keep a record of everyone who asked; **copy the addresses** copies them all. Pressing send again never emails them twice.
 - More than 100 waiting: the first press sends what today allows. Press send again the next day for the rest.
   The day's count starts again at midnight UTC (4 or 5 pm in California).
 - Someone asks to be taken off, or you want to clear out old test addresses: their stop link does it, or on `/admin`
