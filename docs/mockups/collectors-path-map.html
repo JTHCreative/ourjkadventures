@@ -87,7 +87,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .pm-window.is-dragging { cursor: grabbing; }
-.pm-world { position: absolute; left: 0; top: 0; width: 1200px; height: 800px; transform-origin: 0 0; will-change: transform; }
+.pm-world { position: absolute; left: 0; top: 0; width: 1320px; height: 940px; transform-origin: 0 0; will-change: transform; }
 .pm-world svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .pm-pins { position: absolute; inset: 0; pointer-events: none; }
 
@@ -250,7 +250,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
       <div class="pm-window" id="pm-window" tabindex="0" role="application"
            aria-label="map of the collector's path. drag to look around. plus and minus zoom. tab to visit each stop.">
         <div class="pm-world" id="pm-world">
-          <svg viewBox="0 0 1200 800" aria-hidden="true" focusable="false">
+          <svg viewBox="-60 -80 1320 940" aria-hidden="true" focusable="false">
             <defs>
               <!-- simple shapes, one solid pen weight, no colour: the paper fill only hides what's behind -->
               <g id="pine">
@@ -278,7 +278,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
 
             <g fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
               <rect x="-400" y="-400" width="2000" height="1600" fill="var(--parchment)" stroke="none"/>
-              <path d="M40 60 Q300 20 600 50 T1160 40 Q1190 400 1165 760 Q600 790 30 765 Q10 400 40 60 Z" fill="var(--cream-50)" stroke="var(--line-strong)" stroke-width="1.5" stroke-dasharray="3 8"/>
+              <path d="M-20 -30 Q290 -60 600 -36 T1220 -46 Q1248 400 1222 818 Q600 848 -26 824 Q-46 400 -20 -30 Z" fill="var(--cream-50)" stroke="var(--line-strong)" stroke-width="1.5" stroke-dasharray="3 8"/>
 
               <!-- the big mountain -->
               <use href="#mountain-three" transform="translate(520 200)"/>
@@ -381,7 +381,8 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
 (function () {
   'use strict';
   var PATH_END = 10, MARKS = [3, 6, 10];
-  var W = 1200, H = 800;
+  // the drawing runs from -60,-80 to 1260,860 (a wide paper margin round the path); OX and OY move it into the window
+  var W = 1320, H = 940, OX = 60, OY = 80;
   // stand-in pins: the real page reads these from /api/collection, in the order they were registered
   var PINS = [
     { slug: 'aussie', name: 'aussie', size: 'large', number: 7, of: 50, at: '2026-08-14' },
@@ -417,7 +418,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
   for (var i = 1; i <= PATH_END; i++) {
     var at = LEN * (0.04 + 0.96 * (i - 1) / (PATH_END - 1));
     var p = path.getPointAtLength(at);
-    stops.push({ n: i, x: p.x, y: p.y, len: at, mark: MARKS.indexOf(i) >= 0 });
+    stops.push({ n: i, x: p.x + OX, y: p.y + OY, len: at, mark: MARKS.indexOf(i) >= 0 });
   }
 
   var MARK_PIN = '<svg viewBox="0 0 34 46"><use href="#leg-pin"/></svg>';
@@ -532,7 +533,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
   function startView() {
     // open on the newest pin, a little zoomed in; with none yet, on the start
     var s = Math.max(fitScale() * 1.3, coverScale());
-    var at = count ? stops[count - 1] : { x: 140, y: 680 };
+    var at = count ? stops[count - 1] : { x: 140 + OX, y: 680 + OY };
     return centerOn(at.x, at.y + 30, s);
   }
 
