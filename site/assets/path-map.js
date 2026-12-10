@@ -141,13 +141,12 @@ export function mountPathMap(win, data) {
   win.classList.add('pm-window');
   win.tabIndex = 0;
   win.setAttribute('role', 'group');
-  win.setAttribute('aria-label', 'map of your collector\'s path. drag to look around, and use the buttons to zoom. tab to visit each stop.');
+  win.setAttribute('aria-label', 'map of your collector\'s path. drag to look around, and scroll, pinch or use the buttons to zoom. tab to visit each stop.');
   win.innerHTML = '<div class="pm-world">' + WORLD + '</div><div class="pm-pins"></div>'
-    + '<div class="pm-pop" role="status" aria-live="polite"></div>' + TOOLS + '<p class="pm-hint" aria-hidden="true"></p>';
+    + '<div class="pm-pop" role="status" aria-live="polite"></div>' + TOOLS;
   const world = win.querySelector('.pm-world');
   const pinsLayer = win.querySelector('.pm-pins');
   const pop = win.querySelector('.pm-pop');
-  const hint = win.querySelector('.pm-hint');
   const path = win.querySelector('#pm-path');
   const reveal = win.querySelector('#pm-walked-reveal');
   const LEN = path.getTotalLength();
@@ -268,21 +267,20 @@ export function mountPathMap(win, data) {
     b.addEventListener('pointerdown', (e) => e.stopPropagation());
   });
 
-  // ctrl (or cmd) + scroll zooms; a plain scroll keeps scrolling the page, with a hint
-  let hintTimer = 0;
-  function say(text) {
-    hint.textContent = text;
-    hint.classList.add('is-on');
-    clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => hint.classList.remove('is-on'), 1400);
-  }
-  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  // the scroll wheel zooms in and out around the pointer. a trackpad pinch arrives as ctrl + wheel and
+  // needs a stronger nudge; lines and pages are turned into pixels first, so every mouse feels the same
   win.addEventListener('wheel', (e) => {
-    if (!e.ctrlKey && !e.metaKey) { say((isMac ? '⌘' : 'ctrl') + ' + scroll to zoom the map'); return; }
     e.preventDefault();
+    cancelAnimationFrame(tween);
+    let d = e.deltaY;
+    if (e.deltaMode === 1) d *= 16;
+    else if (e.deltaMode === 2) d *= vh();
+    d = Math.max(-120, Math.min(120, d));
     const r = win.getBoundingClientRect();
-    zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+    zoomAt(Math.exp(-d * (e.ctrlKey ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
+  // safari on iphones and ipads also sends its own pinch "gesture" events: stop those zooming the whole page
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => win.addEventListener(t, (e) => e.preventDefault()));
 
   // drag with one finger or the mouse; pinch with two
   const pts = new Map();
