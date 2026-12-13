@@ -171,3 +171,17 @@ test('the owner links products; bad keys, unknown items and doubles are refused'
   assert.deepEqual((await r.json()).links, { aussie: 'V_AUS', 'aussie:large': 'V_AUS_L' });
   assert.equal((await w.go('POST', '/api/admin/products', await sign({}), { links: {} })).status, 403);
 });
+
+test('only the owner sees the approved reviews or picks them for the home page', async () => {
+  const g = fakeGoogle();
+  _resetCaches();
+  const other = await sign({ email: 'someone@example.com' });
+  assert.equal((await call(g, 'GET', '/api/admin/reviews/shown', other)).status, 403);
+  assert.equal((await call(g, 'POST', '/api/admin/reviews/home-page', other, { id: 'corgi_u1', home_page: true })).status, 403);
+  assert.equal((await call(g, 'GET', '/api/admin/reviews/shown')).status, 401);
+  const owner = await sign({ email: OWNER });
+  const r = await call(g, 'GET', '/api/admin/reviews/shown', owner);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { reviews: [], max: 6 });
+  assert.equal((await call(g, 'POST', '/api/admin/reviews/home-page', owner, { id: 'corgi_u1', home_page: true })).status, 404);
+});

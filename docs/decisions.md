@@ -1381,3 +1381,15 @@ The owner asked for ground shipping at $6 (was $7) and free ground once the pins
 `products.json` (`cents` and `free_over_cents` on ground), so the bag, checkout and the server all follow from that
 one line. The rest of the 2026-11-08 shipping rules stand: pins only count toward it, at Square's prices; boards
 still ship in their own price; priority and express still cost. Still a standing shipping policy, not a discount.
+
+## The owner picks the home page's reviews (2026-12-13)
+The owner noticed the oldest review drop off "kind words." once a seventh came in, and asked to choose which ones
+show instead.
+- **A tick per approved review on `/admin`, up to six** (the section's three-by-two grid). Once any are ticked, the
+  home page shows only those; with none ticked it falls back to the six newest 4 and 5 star reviews with words, so
+  the section is never empty by accident.
+- **Words required.** A stars-only review has nothing to show in a card.
+- **An edit drops the tick.** The owner picked those words; changed words go back for approval and need picking again.
+- **Fine under the FTC's review rule**: every approved review still shows on its pin and counts in its average.
+  The home page is a selection and doesn't claim to be all of them.
+

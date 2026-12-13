@@ -1342,6 +1342,7 @@ function paintReviews(list) {
         row.querySelectorAll('button').forEach((x) => { x.disabled = true; });
         try {
           await api('POST', '/api/admin/reviews', { id: r.id, status });
+          if (status === 'approved') loadHomeReviews();
           row.textContent = '';
           row.appendChild(el('span', 'caption', status === 'approved' ? 'approved. it shows on the pin within ten minutes.' : 'hidden. it will not show.'));
         } catch (e) {
@@ -1360,6 +1361,57 @@ function paintReviews(list) {
 async function loadReviews() {
   try { paintReviews((await api('GET', '/api/admin/reviews')).reviews || []); } catch (e) {
     $('[data-review-list]').textContent = RESTING;
+  }
+}
+
+/* ---------- reviews on the home page: the owner's picks for "kind words." (server/reviews.js) ---------- */
+// like a "staff picks" shelf: tick the ones to show. with none ticked, the home page picks the newest good ones itself
+function paintHomeReviews(data) {
+  const box = $('[data-home-reviews]');
+  const said = $('[data-home-reviews-said]');
+  const list = data.reviews || [];
+  const max = data.max || 6;
+  const picked = list.filter((r) => r.homePage).length;
+  box.textContent = '';
+  said.textContent = !list.length ? ''
+    : picked ? picked + ' of ' + max + ' ticked. the home page shows only these.'
+    : 'none ticked, so the home page shows the ' + max + ' newest 4 and 5 star reviews with words.';
+  if (!list.length) { box.appendChild(el('p', 'body-sm muted', 'no approved reviews yet.')); return; }
+  list.forEach((r) => {
+    const item = el('article', 'admin-review');
+    const stars = el('p', 'admin-review-stars', '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating));
+    stars.setAttribute('aria-label', r.rating + ' out of 5 stars');
+    item.append(el('p', 'admin-review-pin', pinName(r.slug)), stars);
+    item.appendChild(el('p', 'review-text', r.text || '(stars only, no words.)'));
+    item.appendChild(el('p', 'caption', r.name + (r.guest ? ' (a guest, no account)' : '') + (dateText(r.date) ? ', ' + dateText(r.date) : '') + '.'));
+    const row = el('label', 'feature-row');
+    const tick = el('input');
+    tick.type = 'checkbox';
+    tick.checked = r.homePage;
+    // stars-only reviews have nothing to show; a full shelf takes no more until one comes off
+    tick.disabled = !r.text || (!r.homePage && picked >= max);
+    row.append(tick, el('span', 'body-sm', !r.text ? 'no words, so it can\'t go on the home page.'
+      : tick.disabled ? 'show on the home page (untick one first: ' + max + ' is the most).' : 'show on the home page'));
+    tick.addEventListener('change', async () => {
+      tick.disabled = true;
+      said.textContent = 'saving.';
+      try {
+        paintHomeReviews(await api('POST', '/api/admin/reviews/home-page', { id: r.id, home_page: tick.checked }));
+      } catch (e) {
+        tick.checked = !tick.checked;
+        tick.disabled = false;
+        said.textContent = e.data && e.data.error === 'full' ? max + ' are ticked already. untick one first.'
+          : "that didn't save. try again in a moment.";
+      }
+    });
+    item.appendChild(row);
+    box.appendChild(item);
+  });
+}
+
+async function loadHomeReviews() {
+  try { paintHomeReviews(await api('GET', '/api/admin/reviews/shown')); } catch (e) {
+    $('[data-home-reviews]').textContent = RESTING;
   }
 }
 
@@ -2429,6 +2481,7 @@ async function open() {
   wireMedia();
   loadMedia();
   loadReviews();
+  loadHomeReviews();
   loadInstagram();
 }
 

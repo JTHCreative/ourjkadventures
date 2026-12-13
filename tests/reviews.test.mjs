@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { _resetCaches } from '../server/firebase.js';
-import { reviews, cleanText, _resetReviewCache } from '../server/reviews.js';
+import { reviews, cleanText, _resetReviewCache, shownReviews, setReviewHomePage } from '../server/reviews.js';
 import { account } from '../server/account.js';
 import { sign, fakeGoogle, env as baseEnv } from './helpers.mjs';
 
@@ -133,3 +133,45 @@ test('bad requests are refused calmly', async () => {
   assert.equal((await reviews(req('GET', null), env, g.fetchFn)).status, 400);
   assert.equal((await reviews(req('GET', null, { query: '?featured=1' }), {}, g.fetchFn)).status, 503);
 });
+
+test('the owner can pick which reviews the home page shows, up to six, with words; an edit takes the pick away', async () => {
+  const g = fresh();
+  const people = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8'];
+  for (const [i, sub] of people.entries()) {
+    g.docs['users/' + sub] = { firstName: { stringValue: sub } };
+    // u8 leaves stars only; u7 leaves 2 stars with words
+    await post(g, await sign({ sub }), { slug: 'corgi', rating: sub === 'u7' ? 2 : 5, text: sub === 'u8' ? '' : 'note ' + (i + 1) + '.' });
+    approve(g, 'corgi_' + sub);
+    await new Promise((r) => setTimeout(r, 2));
+  }
+  // nothing picked: the six newest good ones with words (u7 is 2 stars, u8 has no words)
+  assert.deepEqual((await featured(g)).reviews.map((x) => x.text), ['note 6.', 'note 5.', 'note 4.', 'note 3.', 'note 2.', 'note 1.']);
+
+  // the owner picks the oldest one and the 2 star one: only those show
+  assert.deepEqual(await setReviewHomePage(env, 'corgi_u1', true, g.fetchFn), { id: 'corgi_u1', homePage: true });
+  assert.equal((await setReviewHomePage(env, 'corgi_u7', true, g.fetchFn)).homePage, true);
+  assert.deepEqual((await featured(g)).reviews.map((x) => x.text), ['note 7.', 'note 1.']);
+  const shown = await shownReviews(env, g.fetchFn);
+  assert.equal(shown.length, 8);
+  assert.deepEqual(shown.filter((r) => r.homePage).map((r) => r.id).sort(), ['corgi_u1', 'corgi_u7']);
+
+  // no words: can't be picked. not approved, or not there: refused
+  assert.equal((await setReviewHomePage(env, 'corgi_u8', true, g.fetchFn)).error, 'no words');
+  assert.equal((await setReviewHomePage(env, 'corgi_nobody', true, g.fetchFn)).status, 404);
+  assert.equal((await setReviewHomePage(env, 'corgi_u1', 'yes', g.fetchFn)).status, 400);
+
+  // six at most
+  for (const sub of ['u2', 'u3', 'u4', 'u5']) assert.equal((await setReviewHomePage(env, 'corgi_' + sub, true, g.fetchFn)).homePage, true);
+  assert.deepEqual(await setReviewHomePage(env, 'corgi_u6', true, g.fetchFn), { error: 'full', status: 409 });
+  // ticking one that's already ticked is fine, and unticking makes room
+  assert.equal((await setReviewHomePage(env, 'corgi_u1', true, g.fetchFn)).homePage, true);
+  assert.equal((await setReviewHomePage(env, 'corgi_u7', false, g.fetchFn)).homePage, false);
+  assert.equal((await setReviewHomePage(env, 'corgi_u6', true, g.fetchFn)).homePage, true);
+
+  // u1 edits their review: back to waiting, and off the home page until picked again
+  await post(g, await sign({ sub: 'u1' }), { slug: 'corgi', rating: 5, text: 'changed my words.' });
+  approve(g, 'corgi_u1');
+  assert.ok(!(await featured(g)).reviews.some((x) => x.text === 'changed my words.'));
+  assert.equal((await featured(g)).reviews.length, 5);
+});
+

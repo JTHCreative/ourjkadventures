@@ -1,6 +1,7 @@
 // j+k adventures: /api/reviews. Star ratings and short notes on the pins.
 //   GET    /api/reviews?slug=corgi   approved reviews for one pin and their average. With a ticket, also your own.
-//   GET    /api/reviews?featured=1   approved 4 and 5 star reviews with words, newest first, for the home page
+//   GET    /api/reviews?featured=1   the home page's "kind words": the ones the owner picked on /admin (homePage: true),
+//                                    newest first; with none picked, the newest approved 4 and 5 star reviews with words
 //   POST   /api/reviews              { slug, rating, text }: leave or replace your review. Needs a confirmed email.
 //                                    Without a ticket, a guest review: { slug, rating, text, name, email }
 //   DELETE /api/reviews?slug=corgi   remove your review (and its photos)
@@ -25,7 +26,8 @@ import { photosOn, parsePhotos, photoString, planPhotos, storePhotos, deletePhot
 
 const MAX_TEXT = 600;
 export const GUEST_PER_DAY = 5;
-const FEATURED = 6;
+// how many the home page shows, and how many the owner can pick for it
+export const FEATURED = 6;
 const MAX_BODY = 4 * 1024 * 1024; // four photos as text, with room to spare
 const CACHE_MS = 10 * 60 * 1000; // approved reviews are re-read at most every 10 minutes per server
 
@@ -125,7 +127,10 @@ export async function reviews(request, env, fetchFn = fetch) {
 
   try {
     if (request.method === 'GET' && url.searchParams.get('featured')) {
-      const list = (await approved(env, fetchFn)).filter((r) => r.rating >= 4 && r.text);
+      const all = await approved(env, fetchFn);
+      // like a shop's "staff picks" shelf: once the owner has picked any, only those; until then, the newest good ones
+      const picked = all.filter((r) => r.homePage === true && r.text);
+      const list = picked.length ? picked : all.filter((r) => r.rating >= 4 && r.text);
       return json({ reviews: list.slice(0, FEATURED).map(publicView) }, 200, 'public, max-age=300');
     }
 
@@ -307,6 +312,29 @@ export async function pendingReviews(env, fetchFn = fetch) {
   const list = await firestoreQuery(env, 'reviews', { status: 'pending' }, 500, fetchFn);
   return list.sort((a, b) => String(a.updatedAt || a.createdAt).localeCompare(String(b.updatedAt || b.createdAt)))
     .map((r) => ({ id: r.id, ...publicView(r), guest: r.guest === true }));
+}
+
+// every approved review, newest first, for the owner's "on the home page" list: { id, ...public view, homePage }
+export async function shownReviews(env, fetchFn = fetch) {
+  return (await approved(env, fetchFn)).map((r) => ({ id: r.id, ...publicView(r), guest: r.guest === true, homePage: r.homePage === true }));
+}
+
+// the owner ticks (or unticks) an approved review for the home page. A review needs words to show there, and at most
+// FEATURED can be picked. An edited review is saved afresh, so it loses its tick and waits to be picked again.
+// { id, homePage } or { error, status }
+export async function setReviewHomePage(env, id, on, fetchFn = fetch) {
+  if (typeof id !== 'string' || !/^[a-z0-9-]{1,40}_[A-Za-z0-9]{1,128}$/.test(id) || typeof on !== 'boolean') return { error: 'bad request', status: 400 };
+  const path = 'reviews/' + encodeURIComponent(id);
+  const r = await firestoreGet(env, path, fetchFn);
+  if (!r || r.status !== 'approved') return { error: 'no such review', status: 404 };
+  if (on && !r.text) return { error: 'no words', status: 400 };
+  if (on && r.homePage !== true) {
+    const picked = (await firestoreQuery(env, 'reviews', { status: 'approved' }, 1000, fetchFn)).filter((x) => x.homePage === true);
+    if (picked.length >= FEATURED) return { error: 'full', status: 409 };
+  }
+  await firestoreUpdate(env, path, { homePage: on }, fetchFn);
+  approvedCache = { list: null, until: 0 };
+  return { id, homePage: on };
 }
 
 // returns false if there is no such review
