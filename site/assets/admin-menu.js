@@ -325,6 +325,128 @@ export function mountGroups(o) {
     return true;
   }
 
+  /* ---------- picking a group up and putting it somewhere else in the bar (rearrange mode only) ---------- */
+  // like lifting a card off a table: it floats above the page with a shadow, under the pointer or finger, while the
+  // others slide aside to show where it will land. letting go settles it into that gap. "all" stays first and
+  // "+ new group" last; only the groups between move. arrow keys on a focused group do the same, one place a press
+  const still = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const movable = (li) => !!li && !!li.dataset.group && li.dataset.group !== 'all';
+  const groupLis = () => [...groupList.children].filter(movable);
+  // keep the groups in the order their buttons now sit, save, and say where it went
+  function keepOrder(li) {
+    const order = groupLis().map((x) => x.dataset.group);
+    groups.sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
+    save();
+    const g = byId(li.dataset.group);
+    said.textContent = (g ? g.name : 'that group') + ', ' + (order.indexOf(li.dataset.group) + 1) + ' of ' + order.length + '.';
+  }
+  // the others glide from where they were to where they are now (first, last, invert, play)
+  function slide(fn) {
+    const lis = groupLis();
+    const before = new Map(lis.map((x) => [x, x.getBoundingClientRect()]));
+    fn();
+    if (still()) return;
+    lis.forEach((x) => {
+      if (x === lift?.li) return;
+      const was = before.get(x);
+      const now = x.getBoundingClientRect();
+      const dx = was.left - now.left;
+      const dy = was.top - now.top;
+      if (!dx && !dy) return;
+      x.style.transition = 'none';
+      x.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+      requestAnimationFrame(() => {
+        x.style.transition = 'transform 0.18s ease';
+        x.style.transform = '';
+      });
+    });
+  }
+  let lift = null;        // { li, id, x, y, ghost, dx, dy, up }
+  let justLifted = false; // the click that ends a drag shouldn't also open the group
+  groupList.addEventListener('pointerdown', (e) => {
+    if (!arranging || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const li = e.target.closest('li');
+    if (!movable(li)) return;
+    lift = { li, id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null, up: false };
+    document.addEventListener('pointermove', liftMove);
+    document.addEventListener('pointerup', liftDrop);
+    document.addEventListener('pointercancel', liftDrop);
+  });
+  function liftMove(e) {
+    if (!lift || e.pointerId !== lift.id) return;
+    if (!lift.up) {
+      if (Math.hypot(e.clientX - lift.x, e.clientY - lift.y) < 5) return;
+      // up it comes: a copy floats where the button was, and the button itself becomes the empty spot it'll fill
+      const r = lift.li.getBoundingClientRect();
+      const ghost = lift.li.cloneNode(true);
+      ghost.className = 'admin-group-ghost';
+      ghost.setAttribute('aria-hidden', 'true');
+      Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      document.body.appendChild(ghost);
+      lift.ghost = ghost;
+      lift.dx = lift.x - r.left;
+      lift.dy = lift.y - r.top;
+      lift.up = true;
+      lift.li.classList.add('is-lifted');
+      requestAnimationFrame(() => ghost.classList.add('is-up'));
+    }
+    lift.ghost.style.left = (e.clientX - lift.dx) + 'px';
+    lift.ghost.style.top = (e.clientY - lift.dy) + 'px';
+    // which group the pointer is over: the gap moves before or after it, by which half it's on
+    const over = groupLis().find((x) => {
+      if (x === lift.li) return false;
+      const r = x.getBoundingClientRect();
+      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    if (!over) return;
+    const r = over.getBoundingClientRect();
+    const before = e.clientX < r.left + r.width / 2;
+    const target = before ? over : over.nextElementSibling;
+    if (target === lift.li || (before && over.previousElementSibling === lift.li) || (!before && over.nextElementSibling === lift.li)) return;
+    slide(() => groupList.insertBefore(lift.li, target));
+  }
+  function liftDrop(e) {
+    if (!lift || e.pointerId !== lift.id) return;
+    document.removeEventListener('pointermove', liftMove);
+    document.removeEventListener('pointerup', liftDrop);
+    document.removeEventListener('pointercancel', liftDrop);
+    const { li, ghost, up } = lift;
+    lift = null;
+    if (!up) return;
+    justLifted = true;
+    setTimeout(() => { justLifted = false; }, 0);
+    keepOrder(li);
+    // it settles into its new spot, then the real button shows again
+    const land = () => { ghost.remove(); li.classList.remove('is-lifted'); };
+    if (still()) { land(); return; }
+    const r = li.getBoundingClientRect();
+    ghost.classList.remove('is-up');
+    ghost.classList.add('is-landing');
+    ghost.style.left = r.left + 'px';
+    ghost.style.top = r.top + 'px';
+    let done = false;
+    const finish = () => { if (!done) { done = true; land(); } };
+    ghost.addEventListener('transitionend', finish, { once: true });
+    setTimeout(finish, 300);
+  }
+  groupList.addEventListener('click', (e) => { if (justLifted) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  groupList.addEventListener('keydown', (e) => {
+    if (!arranging) return;
+    const li = e.target.closest('li');
+    if (!movable(li)) return;
+    const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+    const ahead = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+    if (!back && !ahead) return;
+    e.preventDefault();
+    const prev = li.previousElementSibling;
+    const next = li.nextElementSibling;
+    if (back && movable(prev)) slide(() => groupList.insertBefore(li, prev));
+    else if (ahead && movable(next)) slide(() => groupList.insertBefore(next, li));
+    else return;
+    li.querySelector('.admin-group-btn').focus();
+    keepOrder(li);
+  });
+
   paint();
   // the account's groups, once the server answers: they win over this browser's copy. an account with none saved
   // yet takes this browser's groups, so groups made before they were kept with the account aren't lost

@@ -1578,6 +1578,19 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .admin-group-btn.is-current { background: var(--honey-100); border-color: var(--honey-600); }
 .admin-group-add { background: none; border: 1.5px dashed var(--line-strong); color: var(--ink-soft); font-weight: 400; }
 .admin-group-list li.is-target .admin-group-btn { border-color: var(--accent); background: var(--balloon-100); }
+/* rearrange mode: a group can be picked up and moved along the bar (admin-menu.js). touch-action none, so a finger
+   drags instead of scrolling. the lifted one floats above the page; its spot in the bar shows as an empty dashed gap */
+.admin-menu.is-arranging .admin-group-list li[data-group]:not([data-group="all"]) .admin-group-btn { cursor: grab; touch-action: none; user-select: none; }
+.admin-group-list li.is-lifted .admin-group-btn { visibility: hidden; }
+.admin-group-list li.is-lifted { border: 1.5px dashed var(--line-strong); border-radius: var(--radius-sm); }
+.admin-group-ghost { position: fixed; z-index: 1000; margin: 0; list-style: none; pointer-events: none; }
+.admin-group-ghost .admin-group-btn { width: 100%; height: 100%; cursor: grabbing; background: var(--surface); border-color: var(--accent); }
+.admin-group-ghost.is-up .admin-group-btn { box-shadow: var(--shadow-card); }
+@media (prefers-reduced-motion: no-preference) {
+  .admin-group-ghost .admin-group-btn { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+  .admin-group-ghost.is-up .admin-group-btn { transform: scale(1.06) rotate(-2deg); }
+  .admin-group-ghost.is-landing { transition: left 0.2s ease, top 0.2s ease; }
+}
 .admin-group-icon { display: inline-flex; flex: none; }
 .admin-group-icon svg { display: block; }
 .admin-menu-btn .admin-group-icon { margin-right: var(--space-2); color: var(--ink-muted); }
