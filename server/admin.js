@@ -7,6 +7,8 @@
 //   POST /api/admin/shop     { open: true|false }
 //   GET  /api/admin/reviews  reviews waiting for a look
 //   POST /api/admin/reviews  { id, status: "approved" | "hidden" }
+//   GET  /api/admin/reviews/shown        every approved review, with whether it's picked for the home page
+//   POST /api/admin/reviews/home-page    { id, home_page: true | false }  pick it for the home page's "kind words" (up to 6)
 //   GET  /api/admin/photo?id=…  a review photo, approved or not, so the owner can look before approving
 //   GET  /api/admin/products  website products, the Square items they could be, the links chosen,
 //                             and each product's available switch and "i'm interested" tally
@@ -62,7 +64,7 @@
 
 import { configured, userFromRequest } from './firebase.js';
 import { readShopSwitch, setShopOpen } from './shop.js';
-import { pendingReviews, setReviewStatus, REVIEW_STATUSES, ownerPhoto } from './reviews.js';
+import { pendingReviews, setReviewStatus, REVIEW_STATUSES, ownerPhoto, shownReviews, setReviewHomePage, FEATURED } from './reviews.js';
 import { siteProducts, siteKeys, readLinks, saveLinks, freshCatalog, readFeatured, saveFeatured, stockOf, MAX_FEATURED, forgetCatalog } from './catalog.js';
 import { squareConfigured, squareMode, listVariations, stockCounts } from './square.js';
 import { instagramStatus } from './instagram.js';
@@ -137,6 +139,19 @@ export async function admin(request, env, fetchFn = fetch) {
       if (typeof body.open !== 'boolean') return json({ error: 'open must be true or false' }, 400);
       await setShopOpen(env, body.open, user.email, fetchFn);
       return json(await readShopSwitch(env, fetchFn));
+    }
+
+    if (route === 'reviews/shown') {
+      if (request.method !== 'GET') return json({ error: 'method' }, 405);
+      return json({ reviews: await shownReviews(env, fetchFn), max: FEATURED });
+    }
+
+    if (route === 'reviews/home-page') {
+      if (request.method !== 'POST') return json({ error: 'method' }, 405);
+      const body = await readJson(request);
+      const result = await setReviewHomePage(env, body.id, body.home_page, fetchFn);
+      if (result.error) return json({ error: result.error }, result.status);
+      return json({ ...result, reviews: await shownReviews(env, fetchFn), max: FEATURED });
     }
 
     if (route === 'reviews') {

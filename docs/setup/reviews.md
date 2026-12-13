@@ -2,8 +2,9 @@
 
 People with an account and a confirmed email can rate any pup pin from 1 to 5 stars and add a short
 note. Nothing shows on the site until you approve it. Approved reviews appear on that pin's panel
-on the pup club page, and approved 4 and 5 star reviews that have words also appear in the "kind
-words." section on the home page. That section stays hidden until there is at least one.
+on the pup club page. The "kind words." section on the home page shows six of them: the ones you
+tick in **reviews on the home page** on `/admin`, or, while none are ticked, the six newest approved
+4 and 5 star reviews that have words. That section stays hidden until there is at least one.
 
 There is nothing to set up: reviews use the same Firebase project and Cloudflare settings as accounts.
 
@@ -61,6 +62,18 @@ Up to 50 photos per product. They go in the same `review-photos` bucket, so ther
   to the person by email and fix the problem instead.
 - Every approved rating counts toward the pin's average. Only the home page section picks out the
   4 and 5 star ones, and it doesn't claim to be all of them.
+
+## Picking the home page's reviews
+1. On `/admin`, open **reviews on the home page**. It lists every approved review, newest first.
+2. Tick **show on the home page** on up to 6. Once any are ticked, the home page shows only those
+   (newest first); untick them all and it goes back to picking the 6 newest 4 and 5 star ones itself.
+3. A review with stars only can't be ticked: there are no words to show.
+4. If someone edits a ticked review, it goes back to **new reviews** and loses its tick. Approve it and
+   tick it again if you still want it there.
+5. Changes reach the home page within a few minutes.
+
+Picking favourites for the home page is fine: every approved review still shows on its own pin, and
+the section is called "kind words.", not "all our reviews".
 
 ## Good to know
 - One review per person per pin. If someone edits theirs, it goes back to `pending` and disappears
