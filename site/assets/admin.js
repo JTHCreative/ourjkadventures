@@ -2339,8 +2339,9 @@ function wireArrange(list, pageOrder, setMode, groups) {
   if (!toggle) return;
   toggle.hidden = false;
   const nameOf = (li) => li.querySelector('.admin-menu-btn').textContent.trim();
+  // "orders to ship, 2 of 5.", counting the pages showing (a group's, or all)
   const announce = (li) => {
-    const all = [...list.children];
+    const all = [...list.children].filter((x) => !x.hidden);
     said.textContent = nameOf(li) + ', ' + (all.indexOf(li) + 1) + ' of ' + all.length + '.';
   };
   const setOn = (on) => {
@@ -2376,9 +2377,11 @@ function wireArrange(list, pageOrder, setMode, groups) {
     const ahead = e.key === 'ArrowRight' || e.key === 'ArrowDown';
     if (!back && !ahead) return;
     e.preventDefault();
-    if (back && li.previousElementSibling) list.insertBefore(li, li.previousElementSibling);
-    else if (ahead && li.nextElementSibling) list.insertBefore(li.nextElementSibling, li);
-    else return;
+    // one place among the pages showing (a group's, or all): pages of other groups, hidden, are stepped over
+    const showing = (x) => { while (x && x.hidden) x = back ? x.previousElementSibling : x.nextElementSibling; return x; };
+    const next = showing(back ? li.previousElementSibling : li.nextElementSibling);
+    if (!next) return;
+    slideAround([...list.children], null, () => list.insertBefore(li, back ? next : next.nextElementSibling));
     li.querySelector('.admin-menu-btn').focus();
     saveMenuOrder(list);
     announce(li);

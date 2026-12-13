@@ -1617,6 +1617,11 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 /* rearrange mode: the buttons become tiles to pick up. touch-action none, so a finger drags instead of scrolling */
 .admin-menu.is-arranging .admin-menu-btn { cursor: grab; border-style: dashed; touch-action: none; user-select: none; }
 .admin-menu.is-arranging .admin-menu-btn.is-current { background: var(--surface); color: var(--ink); border-color: var(--ink); }
+/* the page last tapped while rearranging (the "put it in" drop-down's page) wears the shop's red */
+.admin-menu.is-arranging li.is-picked .admin-menu-btn { background: var(--accent); color: var(--on-accent); border-style: solid; border-color: var(--accent); }
+.admin-menu.is-arranging li.is-picked .admin-menu-btn .admin-group-icon { color: var(--on-accent); }
+.admin-group-empty { margin-top: var(--space-2); }
+.admin-group-empty[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) { .admin-menu.is-arranging .admin-menu-btn { transition: box-shadow 0.15s ease; } }
 .admin-title:focus { outline: none; }
 .admin-title:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }

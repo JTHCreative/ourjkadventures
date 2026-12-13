@@ -228,6 +228,10 @@ export function mountGroups(o) {
   const moveSelect = el('select');
   moveSelect.id = 'admin-group-move';
   move.append(moveLabel, moveSelect);
+  // a group with no pages in it yet says so, under the (empty) list
+  const empty = el('p', 'caption admin-group-empty');
+  empty.hidden = true;
+  list.after(empty);
   nav.append(edit, move);
 
   /* ---------- drawing ---------- */
@@ -265,19 +269,27 @@ export function mountGroups(o) {
       b.setAttribute('aria-label', (li.dataset.group === 'all' ? 'all pages' : byId(li.dataset.group).name) + ', ' + (n === 1 ? '1 page' : n + ' pages') + (arranging && li.dataset.group !== 'all' ? '. open to rename it or change its icon' : ''));
     });
   }
-  // which pages show: all of them while rearranging (so any can be moved), otherwise the chosen group's
+  // which pages show: the chosen group's, or all of them under "all", rearranging or not. so pages can be put in
+  // order within a group, and "all" is where every page is, to drag one onto a group
   function paintPages() {
     const g = byId(current);
     if (!g) current = 'all';
+    if (picked && (!picked.isConnected || (g && groupOf(picked.dataset.section) !== g))) picked = null;
     pageLis().forEach((li) => {
       const mine = groupOf(li.dataset.section);
-      li.hidden = !arranging && !!g && mine !== g;
+      li.hidden = !!g && mine !== g;
+      // the page last tapped while rearranging (the one the "put it in" drop-down is about) wears the shop's red
+      li.classList.toggle('is-picked', arranging && li === picked);
       // while rearranging, each page wears its group's icon, so it's clear where everything is
       const btn = li.querySelector('.admin-menu-btn');
       const had = btn.querySelector('.admin-group-icon');
       if (had) had.remove();
       if (arranging && mine) btn.insertBefore(iconEl(mine.icon), btn.firstChild);
     });
+    empty.hidden = !(g && !g.pages.length);
+    empty.textContent = !g ? '' : arranging
+      ? 'no pages in ' + g.name + ' yet. open "all" and drag pages onto it, or pick a page there and use the drop-down.'
+      : 'no pages in ' + g.name + ' yet. press the arrows icon to put some in.';
   }
   function paintEdit() {
     edit.hidden = !(arranging && editing);
@@ -316,6 +328,7 @@ export function mountGroups(o) {
   function pick(id) {
     current = byId(id) ? id : 'all';
     write(GROUP_KEY, current);
+    if (arranging) editing = byId(current);
     paint();
     // the page that's open may not be in this group: open the group's first page instead
     const open = pageLis().find((li) => li.querySelector('.is-current'));
@@ -330,19 +343,16 @@ export function mountGroups(o) {
     if (b.dataset.add) {
       const g = { id: 'g' + Date.now().toString(36) + Math.floor(Math.random() * 36).toString(36), name: 'new group', icon: DEFAULT_ICON, pages: [] };
       groups.push(g);
-      editing = g;
       save();
-      paint();
+      pick(g.id);
       said.textContent = 'new group made. give it a name and an icon, then put pages in it.';
       nameInput.focus();
       nameInput.select();
       return;
     }
     const id = b.parentNode.dataset.group;
-    if (!arranging) { pick(id); return; }
-    editing = id === 'all' ? null : byId(id);
-    paint();
-    if (editing) nameInput.focus();
+    pick(id);
+    if (arranging && editing) nameInput.focus();
   });
   nameInput.addEventListener('input', () => {
     if (!editing) return;
@@ -375,6 +385,7 @@ export function mountGroups(o) {
     const li = e.target.closest('li');
     if (!arranging || !li || li === picked) return;
     picked = li;
+    paintPages();
     paintEdit();
   };
   list.addEventListener('focusin', pickPage);
@@ -505,7 +516,9 @@ export function mountGroups(o) {
     // rearrange mode on or off
     setArranging(on) {
       arranging = on;
-      if (!on) { editing = null; picked = null; }
+      // the group showing when rearranging starts is the one to edit; "all" edits none
+      editing = on ? byId(current) : null;
+      if (!on) picked = null;
       paint();
     },
     // a page was opened some other way (the address, a reload): make sure its button can be seen
