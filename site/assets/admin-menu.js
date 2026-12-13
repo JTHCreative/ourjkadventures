@@ -80,6 +80,83 @@ function iconEl(name) {
 const read = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
 
+/* ---------- lifting a button off the page (shared by the groups bar here and the page buttons in admin.js) ----------
+   Like lifting a card off a table: a copy of the button floats above the page with a shadow, under the pointer or
+   finger, while the button itself becomes an empty dashed spot. The other buttons slide aside as that spot moves.
+   Letting go settles the copy into the spot, or, onto a group, it shrinks into that group's button. All still under
+   reduced motion: things just move, without the lift and slides. */
+export function stillMotion() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+// up it comes: { ghost, dx, dy }, the copy placed exactly over the button and where the pointer holds it
+export function liftUp(li, x, y) {
+  const r = li.getBoundingClientRect();
+  const ghost = li.cloneNode(true);
+  ghost.className = 'admin-lift-ghost';
+  ghost.removeAttribute('data-group');
+  ghost.removeAttribute('data-section');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+  Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  document.body.appendChild(ghost);
+  li.classList.add('is-lifted');
+  requestAnimationFrame(() => ghost.classList.add('is-up'));
+  return { ghost, dx: x - r.left, dy: y - r.top };
+}
+export function liftFollow(lift, x, y) {
+  lift.ghost.style.left = (x - lift.dx) + 'px';
+  lift.ghost.style.top = (y - lift.dy) + 'px';
+}
+// fn moves buttons around; the ones in lis glide from where they were to where they are now (first, last, invert,
+// play), all but skip, the lifted one, whose spot simply moves
+export function slideAround(lis, skip, fn) {
+  const before = new Map(lis.map((x) => [x, x.getBoundingClientRect()]));
+  fn();
+  if (stillMotion()) return;
+  lis.forEach((x) => {
+    if (x === skip || !x.isConnected) return;
+    const was = before.get(x);
+    const now = x.getBoundingClientRect();
+    const dx = was.left - now.left;
+    const dy = was.top - now.top;
+    if (!dx && !dy) return;
+    x.style.transition = 'none';
+    x.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      x.style.transition = 'transform 0.18s ease';
+      x.style.transform = '';
+    }));
+  });
+}
+function whenDone(ghost, ms, fn) {
+  let done = false;
+  const finish = () => { if (!done) { done = true; fn(); } };
+  ghost.addEventListener('transitionend', finish, { once: true });
+  setTimeout(finish, ms);
+}
+// let go: the copy settles into the button's spot, then the real button shows again
+export function liftLand(lift, li) {
+  const land = () => { lift.ghost.remove(); li.classList.remove('is-lifted'); };
+  if (stillMotion()) { land(); return; }
+  const r = li.getBoundingClientRect();
+  lift.ghost.classList.remove('is-up');
+  lift.ghost.classList.add('is-landing');
+  lift.ghost.style.left = r.left + 'px';
+  lift.ghost.style.top = r.top + 'px';
+  whenDone(lift.ghost, 320, land);
+}
+// let go over a group: the copy shrinks into the middle of the group's button (rect: where it was), and the real
+// button shows again back in its own place
+export function liftInto(lift, li, rect) {
+  const land = () => { lift.ghost.remove(); li.classList.remove('is-lifted'); };
+  if (stillMotion() || !rect) { land(); return; }
+  const g = lift.ghost.getBoundingClientRect();
+  lift.ghost.classList.remove('is-up');
+  lift.ghost.classList.add('is-going');
+  lift.ghost.style.left = (rect.left + rect.width / 2 - g.width / 2) + 'px';
+  lift.ghost.style.top = (rect.top + rect.height / 2 - g.height / 2) + 'px';
+  li.classList.remove('is-lifted');
+  whenDone(lift.ghost, 340, () => lift.ghost.remove());
+}
+
 // o: { nav, list, said, show(pageId), load(), store(groups) }. nav is the menu card, list the <ul> of page buttons
 // (each <li> has data-section and an .admin-menu-btn), said a quiet status line for screen readers, show opens a
 // page. load() reads the account's groups ({ saved, groups }), store(groups) saves them there; both may fail, and
@@ -151,6 +228,10 @@ export function mountGroups(o) {
   const moveSelect = el('select');
   moveSelect.id = 'admin-group-move';
   move.append(moveLabel, moveSelect);
+  // a group with no pages in it yet says so, under the (empty) list
+  const empty = el('p', 'caption admin-group-empty');
+  empty.hidden = true;
+  list.after(empty);
   nav.append(edit, move);
 
   /* ---------- drawing ---------- */
@@ -188,19 +269,27 @@ export function mountGroups(o) {
       b.setAttribute('aria-label', (li.dataset.group === 'all' ? 'all pages' : byId(li.dataset.group).name) + ', ' + (n === 1 ? '1 page' : n + ' pages') + (arranging && li.dataset.group !== 'all' ? '. open to rename it or change its icon' : ''));
     });
   }
-  // which pages show: all of them while rearranging (so any can be moved), otherwise the chosen group's
+  // which pages show: the chosen group's, or all of them under "all", rearranging or not. so pages can be put in
+  // order within a group, and "all" is where every page is, to drag one onto a group
   function paintPages() {
     const g = byId(current);
     if (!g) current = 'all';
+    if (picked && (!picked.isConnected || (g && groupOf(picked.dataset.section) !== g))) picked = null;
     pageLis().forEach((li) => {
       const mine = groupOf(li.dataset.section);
-      li.hidden = !arranging && !!g && mine !== g;
+      li.hidden = !!g && mine !== g;
+      // the page last tapped while rearranging (the one the "put it in" drop-down is about) wears the shop's red
+      li.classList.toggle('is-picked', arranging && li === picked);
       // while rearranging, each page wears its group's icon, so it's clear where everything is
       const btn = li.querySelector('.admin-menu-btn');
       const had = btn.querySelector('.admin-group-icon');
       if (had) had.remove();
       if (arranging && mine) btn.insertBefore(iconEl(mine.icon), btn.firstChild);
     });
+    empty.hidden = !(g && !g.pages.length);
+    empty.textContent = !g ? '' : arranging
+      ? 'no pages in ' + g.name + ' yet. open "all" and drag pages onto it, or pick a page there and use the drop-down.'
+      : 'no pages in ' + g.name + ' yet. press the arrows icon to put some in.';
   }
   function paintEdit() {
     edit.hidden = !(arranging && editing);
@@ -239,6 +328,7 @@ export function mountGroups(o) {
   function pick(id) {
     current = byId(id) ? id : 'all';
     write(GROUP_KEY, current);
+    if (arranging) editing = byId(current);
     paint();
     // the page that's open may not be in this group: open the group's first page instead
     const open = pageLis().find((li) => li.querySelector('.is-current'));
@@ -253,19 +343,16 @@ export function mountGroups(o) {
     if (b.dataset.add) {
       const g = { id: 'g' + Date.now().toString(36) + Math.floor(Math.random() * 36).toString(36), name: 'new group', icon: DEFAULT_ICON, pages: [] };
       groups.push(g);
-      editing = g;
       save();
-      paint();
+      pick(g.id);
       said.textContent = 'new group made. give it a name and an icon, then put pages in it.';
       nameInput.focus();
       nameInput.select();
       return;
     }
     const id = b.parentNode.dataset.group;
-    if (!arranging) { pick(id); return; }
-    editing = id === 'all' ? null : byId(id);
-    paint();
-    if (editing) nameInput.focus();
+    pick(id);
+    if (arranging && editing) nameInput.focus();
   });
   nameInput.addEventListener('input', () => {
     if (!editing) return;
@@ -298,6 +385,7 @@ export function mountGroups(o) {
     const li = e.target.closest('li');
     if (!arranging || !li || li === picked) return;
     picked = li;
+    paintPages();
     paintEdit();
   };
   list.addEventListener('focusin', pickPage);
@@ -316,14 +404,98 @@ export function mountGroups(o) {
     [...groupList.children].forEach((li) => li.classList.toggle('is-target', li === over));
     return !!over;
   }
-  // true when the page was dropped on a group (or on "all", which takes it out of its group)
+  // where the page landed: { group, rect } when it was dropped on a group (or on "all", which takes it out of its
+  // group), rect being where that group's button was, for the page to shrink into. null anywhere else
   function drop(li, x, y) {
     const over = arranging ? groupUnder(x, y) : null;
     [...groupList.children].forEach((g) => g.classList.remove('is-target'));
-    if (!over) return false;
-    put(li.dataset.section, over.dataset.group === 'all' ? null : byId(over.dataset.group));
-    return true;
+    if (!over) return null;
+    const rect = over.getBoundingClientRect();
+    const id = over.dataset.group;
+    put(li.dataset.section, id === 'all' ? null : byId(id));
+    // the group's button gives a little bump as the page goes in (the bar was just redrawn, so find it again)
+    const now = [...groupList.children].find((g) => g.dataset.group === id);
+    if (now && !stillMotion()) {
+      now.classList.add('is-got');
+      setTimeout(() => now.classList.remove('is-got'), 420);
+    }
+    return { group: id, rect };
   }
+
+  /* ---------- picking a group up and putting it somewhere else in the bar (rearrange mode only) ---------- */
+  // it lifts off the bar (liftUp above) while the others slide aside to show where it will land; letting go settles
+  // it into that gap. "all" stays first and "+ new group" last; only the groups between move. arrow keys on a
+  // focused group do the same, one place a press
+  const movable = (li) => !!li && !!li.dataset.group && li.dataset.group !== 'all';
+  const groupLis = () => [...groupList.children].filter(movable);
+  // keep the groups in the order their buttons now sit, save, and say where it went
+  function keepOrder(li) {
+    const order = groupLis().map((x) => x.dataset.group);
+    groups.sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
+    save();
+    const g = byId(li.dataset.group);
+    said.textContent = (g ? g.name : 'that group') + ', ' + (order.indexOf(li.dataset.group) + 1) + ' of ' + order.length + '.';
+  }
+  let lift = null;        // { li, id, x, y, up, ghost, dx, dy }
+  let justLifted = false; // the click that ends a drag shouldn't also open the group
+  groupList.addEventListener('pointerdown', (e) => {
+    if (!arranging || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const li = e.target.closest('li');
+    if (!movable(li)) return;
+    lift = { li, id: e.pointerId, x: e.clientX, y: e.clientY, up: false };
+    document.addEventListener('pointermove', liftMove);
+    document.addEventListener('pointerup', liftDrop);
+    document.addEventListener('pointercancel', liftDrop);
+  });
+  function liftMove(e) {
+    if (!lift || e.pointerId !== lift.id) return;
+    if (!lift.up) {
+      if (Math.hypot(e.clientX - lift.x, e.clientY - lift.y) < 5) return;
+      Object.assign(lift, liftUp(lift.li, lift.x, lift.y), { up: true });
+    }
+    liftFollow(lift, e.clientX, e.clientY);
+    // which group the pointer is over: the gap moves before or after it, by which half it's on
+    const over = groupLis().find((x) => {
+      if (x === lift.li) return false;
+      const r = x.getBoundingClientRect();
+      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    if (!over) return;
+    const r = over.getBoundingClientRect();
+    const before = e.clientX < r.left + r.width / 2;
+    if ((before && over.previousElementSibling === lift.li) || (!before && over.nextElementSibling === lift.li)) return;
+    slideAround(groupLis(), lift.li, () => groupList.insertBefore(lift.li, before ? over : over.nextElementSibling));
+  }
+  function liftDrop(e) {
+    if (!lift || e.pointerId !== lift.id) return;
+    document.removeEventListener('pointermove', liftMove);
+    document.removeEventListener('pointerup', liftDrop);
+    document.removeEventListener('pointercancel', liftDrop);
+    const was = lift;
+    lift = null;
+    if (!was.up) return;
+    justLifted = true;
+    setTimeout(() => { justLifted = false; }, 0);
+    keepOrder(was.li);
+    liftLand(was, was.li);
+  }
+  groupList.addEventListener('click', (e) => { if (justLifted) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  groupList.addEventListener('keydown', (e) => {
+    if (!arranging) return;
+    const li = e.target.closest('li');
+    if (!movable(li)) return;
+    const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+    const ahead = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+    if (!back && !ahead) return;
+    e.preventDefault();
+    const prev = li.previousElementSibling;
+    const next = li.nextElementSibling;
+    if (back && movable(prev)) slideAround(groupLis(), null, () => groupList.insertBefore(li, prev));
+    else if (ahead && movable(next)) slideAround(groupLis(), null, () => groupList.insertBefore(next, li));
+    else return;
+    li.querySelector('.admin-group-btn').focus();
+    keepOrder(li);
+  });
 
   paint();
   // the account's groups, once the server answers: they win over this browser's copy. an account with none saved
@@ -344,7 +516,9 @@ export function mountGroups(o) {
     // rearrange mode on or off
     setArranging(on) {
       arranging = on;
-      if (!on) { editing = null; picked = null; }
+      // the group showing when rearranging starts is the one to edit; "all" edits none
+      editing = on ? byId(current) : null;
+      if (!on) picked = null;
       paint();
     },
     // a page was opened some other way (the address, a reload): make sure its button can be seen

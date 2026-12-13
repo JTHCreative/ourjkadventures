@@ -1578,6 +1578,29 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .admin-group-btn.is-current { background: var(--honey-100); border-color: var(--honey-600); }
 .admin-group-add { background: none; border: 1.5px dashed var(--line-strong); color: var(--ink-soft); font-weight: 400; }
 .admin-group-list li.is-target .admin-group-btn { border-color: var(--accent); background: var(--balloon-100); }
+/* rearrange mode: a group or a page can be picked up and moved (admin-menu.js). touch-action none, so a finger
+   drags instead of scrolling. the lifted one floats above the page as a copy (.admin-lift-ghost); its own spot shows
+   as an empty dashed gap */
+.admin-menu.is-arranging .admin-group-list li[data-group]:not([data-group="all"]) .admin-group-btn { cursor: grab; touch-action: none; user-select: none; }
+.admin-group-list li.is-lifted .admin-group-btn, .admin-menu-list li.is-lifted .admin-menu-btn { visibility: hidden; }
+.admin-group-list li.is-lifted { border: 1.5px dashed var(--line-strong); border-radius: var(--radius-sm); }
+.admin-menu-list li.is-lifted { border: 1.5px dashed var(--line-strong); border-radius: var(--radius-pill); }
+.admin-lift-ghost { position: fixed; z-index: 1000; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.admin-lift-ghost .admin-group-btn, .admin-lift-ghost .admin-menu-btn { width: 100%; height: 100%; cursor: grabbing; background: var(--surface); color: var(--ink); border: 1.5px solid var(--accent); }
+.admin-lift-ghost.is-up .admin-group-btn, .admin-lift-ghost.is-up .admin-menu-btn { box-shadow: var(--shadow-card); }
+.admin-lift-ghost.is-over .admin-menu-btn { opacity: 0.75; }
+@media (prefers-reduced-motion: no-preference) {
+  .admin-lift-ghost .admin-group-btn, .admin-lift-ghost .admin-menu-btn { transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.3s ease; }
+  .admin-lift-ghost.is-up .admin-group-btn, .admin-lift-ghost.is-up .admin-menu-btn { transform: scale(1.06) rotate(-2deg); }
+  .admin-lift-ghost.is-landing { transition: left 0.2s ease, top 0.2s ease; }
+  .admin-lift-ghost.is-up.is-over .admin-menu-btn { transform: scale(0.8) rotate(-2deg); opacity: 0.75; }
+  /* onto a group: it shrinks into the group's button and fades */
+  .admin-lift-ghost.is-going { transition: left 0.28s ease-in, top 0.28s ease-in; }
+  .admin-lift-ghost.is-going .admin-group-btn, .admin-lift-ghost.is-going .admin-menu-btn { transform: scale(0.2); opacity: 0; transition: transform 0.28s ease-in, opacity 0.28s ease-in; }
+  /* and the group gives a little bump as it takes the page */
+  .admin-group-list li.is-got .admin-group-btn { animation: admin-group-got 0.4s ease; }
+  @keyframes admin-group-got { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+}
 .admin-group-icon { display: inline-flex; flex: none; }
 .admin-group-icon svg { display: block; }
 .admin-menu-btn .admin-group-icon { margin-right: var(--space-2); color: var(--ink-muted); }
@@ -1594,7 +1617,11 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 /* rearrange mode: the buttons become tiles to pick up. touch-action none, so a finger drags instead of scrolling */
 .admin-menu.is-arranging .admin-menu-btn { cursor: grab; border-style: dashed; touch-action: none; user-select: none; }
 .admin-menu.is-arranging .admin-menu-btn.is-current { background: var(--surface); color: var(--ink); border-color: var(--ink); }
-.admin-menu.is-arranging li.is-dragging .admin-menu-btn { cursor: grabbing; border-style: solid; border-color: var(--accent); box-shadow: var(--shadow-card); }
+/* the page last tapped while rearranging (the "put it in" drop-down's page) wears the shop's red */
+.admin-menu.is-arranging li.is-picked .admin-menu-btn { background: var(--accent); color: var(--on-accent); border-style: solid; border-color: var(--accent); }
+.admin-menu.is-arranging li.is-picked .admin-menu-btn .admin-group-icon { color: var(--on-accent); }
+.admin-group-empty { margin-top: var(--space-2); }
+.admin-group-empty[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) { .admin-menu.is-arranging .admin-menu-btn { transition: box-shadow 0.15s ease; } }
 .admin-title:focus { outline: none; }
 .admin-title:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }

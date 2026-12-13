@@ -5,6 +5,7 @@
 export const HEARD_FROM = [
   { id: 'friends-family', label: 'friends & family' },
   { id: 'word-of-mouth', label: 'word of mouth' },
+  { id: 'craft-fairs', label: 'craft fairs' },
   { id: 'spca', label: 'peninsula humane society & spca' },
   { id: 'etsy', label: 'etsy' },
   { id: 'google', label: 'google' },

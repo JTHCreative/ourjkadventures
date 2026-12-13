@@ -49,7 +49,7 @@ test('saved groups are checked before use', () => {
 
 test('the admin page loads the groups, and says where the icons are from', () => {
   const read = (f) => fs.readFileSync(new URL('../site/assets/' + f, import.meta.url), 'utf8');
-  assert.match(read('admin.js'), /import \{ mountGroups \} from '\.\/admin-menu\.js';/);
+  assert.match(read('admin.js'), /import \{ mountGroups[^}]*\} from '\.\/admin-menu\.js';/);
   assert.match(read('admin-menu.js'), /Lucide[^]*ISC License/);
 });
 
