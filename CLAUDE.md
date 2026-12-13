@@ -70,10 +70,10 @@ an everyday analogy when a concept is technical.
 - The hometown series and chinese zodiac are hidden from the home and shop pages for now (their pages still exist). Home shows pup club and pin boards side by side; the shop's pins card is just the pup club.
 - The shop is open or closed by the switch on `/admin` (Firestore `settings/shop`). It started closed.
 - Each website product and size is linked to a Square item on `/admin`. Unlinked means sold out.
-- Shipping: the customer picks one of three fixed choices in the bag: ground $7 (2 to 5 days), priority $13
+- Shipping: the customer picks one of three fixed choices in the bag: ground $6 (2 to 5 days), priority $13
   (1 to 3 days), express $36 (1 to 2 days), all USPS, set in `products.json` (`shipping`). The browser sends only
   the choice's id; the server sets the price on Square's shipping line. No choice sent means ground. Not live
-  carrier rates (see `docs/decisions.md`). Ground is free when the pins in the order come to $40 or more at
+  carrier rates (see `docs/decisions.md`). Ground is free when the pins in the order come to $35 or more at
   Square prices (`free_over_cents` on ground; `shippingCharge` in `server/catalog.js`). Shipping is for the pins
   only: a board's shipping is in its price (its $70 includes the $10 Printful charges to send it, and Printful
   ships it straight to the buyer, on its own). A bag of only boards ships free with no speed to choose (shipping

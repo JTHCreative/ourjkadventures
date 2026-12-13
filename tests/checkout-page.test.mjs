@@ -53,10 +53,10 @@ test('the quote is Square\'s own sums: items, shipping, the booth\'s tax, and no
   const q = await r.json();
   assert.deepEqual(q.lines, [{ key: 'aussie', qty: 2, cents: 2400 }]);
   assert.equal(q.items_cents, 2400);
-  assert.deepEqual(q.shipping, { id: 'ground', cents: 700, free: false });
+  assert.deepEqual(q.shipping, { id: 'ground', cents: 600, free: false });
   assert.equal(q.tax_cents, 225);
   assert.equal(q.tip_cents, 0);
-  assert.equal(q.total_cents, 3325);
+  assert.equal(q.total_cents, 3225);
   // only worked out, never made: no order in Square
   assert.equal(sq.orders.length, 0);
 });
@@ -65,7 +65,7 @@ test('a tip is the buyer\'s choice: a percentage of the items worked out here, o
   const { env } = setup();
   let q = await (await quote(env, { tip: { percent: 10 } })).json();
   assert.equal(q.tip_cents, 240);
-  assert.equal(q.total_cents, 3325 + 240);
+  assert.equal(q.total_cents, 3225 + 240);
   q = await (await quote(env, { tip: { cents: 300 } })).json();
   assert.equal(q.tip_cents, 300);
   q = await (await quote(env, { tip: null })).json();
@@ -93,7 +93,7 @@ test('paying makes the order with its shipment and charges its own total, tip on
   assert.equal(paid.ok, true);
   assert.equal(paid.url, 'https://x.test/thank-you.html');
   // the thank-you page's pixel event (tests/meta.test.mjs): the order's own total, no tip
-  assert.equal(paid.purchase.value, 33.25);
+  assert.equal(paid.purchase.value, 32.25);
   assert.equal(sq.orders.length, 1);
   const order = sq.orders[0].order;
   assert.equal(order.line_items[0].catalog_object_id, 'V_AUS');
@@ -103,7 +103,7 @@ test('paying makes the order with its shipment and charges its own total, tip on
   const p = sq.payments[0].body;
   assert.equal(p.order_id, order.id);
   assert.equal(p.source_id, 'cnon:card-nonce-ok');
-  assert.deepEqual(p.amount_money, { amount: 3325, currency: 'USD' });
+  assert.deepEqual(p.amount_money, { amount: 3225, currency: 'USD' });
   assert.deepEqual(p.tip_money, { amount: 360, currency: 'USD' });
   assert.equal(p.autocomplete, true);
   assert.equal(p.buyer_email_address, 'buyer@example.com');
@@ -153,7 +153,7 @@ test('a signed-in buyer\'s order is tagged and goes on their order history; a gi
   assert.match(sq.payments[0].body.note, /write on the card: "happy birthday!"/);
 });
 
-test('free ground over $40 sends no shipping line on the paid order either', async () => {
+test('free ground at $35 or more sends no shipping line on the paid order either', async () => {
   const { env, sq } = setup();
   const r = await pay(env, { items: [{ key: 'aussie:large', qty: 3 }] });
   assert.equal(r.status, 200);
@@ -173,13 +173,13 @@ test('a large pin can be quoted and paid for (its line uid has no ":", which Squ
 
 test('if the total the buyer saw is no longer Square\'s total, nothing is charged and the new total comes back', async () => {
   const { env, sq } = setup();
-  // two aussies on ground: $24 + $7 + $2.25 tax = $33.25
+  // two aussies on ground: $24 + $6 + $2.25 tax = $32.25
   let r = await pay(env, { expected_total_cents: 3000 });
   assert.equal(r.status, 409);
-  assert.deepEqual(await r.json(), { error: 'total', total_cents: 3325 });
+  assert.deepEqual(await r.json(), { error: 'total', total_cents: 3225 });
   assert.equal(sq.payments.length, 0);
   // the tip counts toward the total they saw
-  r = await pay(env, { expected_total_cents: 3325 + 240, tip: { percent: 10 } });
+  r = await pay(env, { expected_total_cents: 3225 + 240, tip: { percent: 10 } });
   assert.equal(r.status, 200);
   assert.equal(sq.payments.length, 1);
 });
@@ -250,7 +250,7 @@ test('a pin on us: only for a signed-in collector with ten pins, and only a pin 
   assert.equal(q.http, 200);
   assert.deepEqual(q.free_pin, { key: 'aussie:large' });
   // the paid pin, shipping and tax on the paid pin: the pin on us adds nothing and takes nothing off
-  assert.deepEqual([q.items_cents, q.shipping.cents, q.tax_cents, q.total_cents], [1200, 700, 113, 2013]);
+  assert.deepEqual([q.items_cents, q.shipping.cents, q.tax_cents, q.total_cents], [1200, 600, 113, 1913]);
   assert.deepEqual(q.lines, [{ key: 'aussie', qty: 1, cents: 1200 }]);
 
   assert.deepEqual([(await ask({ free_pin: 'aussie' })).http, (await ask({ free_pin: 'aussie' })).error], [403, 'free_pin']);
@@ -269,10 +269,10 @@ test('paying with a pin on us: a line with no price, used once, and the count st
   const w = setup();
   collector(w, 10);
   const token = await juniper();
-  const r = await pay(w.env, { items: [{ key: 'aussie', qty: 1 }], free_pin: 'aussie:large', expected_total_cents: 2013 }, token);
+  const r = await pay(w.env, { items: [{ key: 'aussie', qty: 1 }], free_pin: 'aussie:large', expected_total_cents: 1913 }, token);
   assert.equal(r.status, 200);
   const order = w.sq.orders[0].order;
-  assert.equal(order.total_money.amount, 2013);
+  assert.equal(order.total_money.amount, 1913);
   const line = order.line_items.find((l) => l.uid === 'collectors-path-pin');
   assert.deepEqual([line.name, line.quantity, line.base_price_money.amount, line.catalog_object_id], ["collector's path pin: large aussie pin", '1', 0, undefined]);
   assert.match(line.note, /take one large aussie pin off the count/);
