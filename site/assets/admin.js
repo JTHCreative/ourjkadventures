@@ -2,7 +2,7 @@
    (ADMIN_EMAILS in Cloudflare). This page only shows what the server agrees to; every change goes through /api/admin,
    which checks the sign-in again each time. Anyone else sees one line: "this page is for the shop owner." */
 import { signedInUser, signInWithGoogle, signOutHere, friendlyError } from './account.js';
-import { mountGroups } from './admin-menu.js';
+import { mountGroups, liftUp, liftFollow, liftLand, liftInto, slideAround } from './admin-menu.js';
 import { META_PIXEL_ID } from './pixel-id.js';
 
 // "meta ads": the events manager shortcuts open straight on our pixel (its number is only in pixel-id.js)
@@ -2384,8 +2384,10 @@ function wireArrange(list, pageOrder, setMode, groups) {
     announce(li);
   });
 
-  // dragging: pick a button up, and as it passes over another, it slides in before or after it (by which half the
-  // pointer is over). the buttons wrap onto several lines, so the line counts first, then left or right
+  // dragging: pick a button up and it lifts off the page (a floating copy with a shadow, admin-menu.js), leaving an
+  // empty spot that moves as it passes over the others: before or after one by which half the pointer is over. the
+  // buttons wrap onto several lines, so the line counts first, then left or right. over a group in the bar above,
+  // the group lights up; letting go there shrinks the page into it. anywhere else it settles into its spot
   let drag = null;
   list.addEventListener('pointerdown', (e) => {
     if (!nav.classList.contains('is-arranging') || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -2401,33 +2403,47 @@ function wireArrange(list, pageOrder, setMode, groups) {
   });
   const onMove = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
-    drag.moved = true;
-    drag.li.classList.add('is-dragging');
-    // over a group in the bar above: it lights up, and letting go there puts the page in it
-    if (groups.hover(e.clientX, e.clientY)) return;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+      drag.moved = true;
+      Object.assign(drag, liftUp(drag.li, drag.x, drag.y));
+    }
+    liftFollow(drag, e.clientX, e.clientY);
+    // over a group in the bar above: it lights up, the page shrinks a little so the group shows through, and
+    // letting go there puts the page in it
+    const onGroup = groups.hover(e.clientX, e.clientY);
+    drag.ghost.classList.toggle('is-over', onGroup);
+    if (onGroup) return;
     const over = [...list.children].find((li) => {
-      if (li === drag.li) return false;
+      if (li === drag.li || li.hidden) return false;
       const r = li.getBoundingClientRect();
       return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     });
     if (!over) return;
     const r = over.getBoundingClientRect();
     const before = e.clientX < r.left + r.width / 2;
-    list.insertBefore(drag.li, before ? over : over.nextElementSibling);
+    if ((before && over.previousElementSibling === drag.li) || (!before && over.nextElementSibling === drag.li)) return;
+    slideAround([...list.children], drag.li, () => list.insertBefore(drag.li, before ? over : over.nextElementSibling));
   };
   const drop = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     document.removeEventListener('pointermove', onMove);
     document.removeEventListener('pointerup', drop);
     document.removeEventListener('pointercancel', drop);
-    drag.li.classList.remove('is-dragging');
-    if (drag.moved) {
-      // onto a group: it joins the group and keeps its place in the order. anywhere else: the new order is kept
-      if (groups.drop(drag.li, e.clientX, e.clientY)) list.insertBefore(drag.li, drag.home && drag.home.parentNode === list ? drag.home : null);
-      else { saveMenuOrder(list); announce(drag.li); }
-    }
+    const was = drag;
     drag = null;
+    if (!was.moved) return;
+    // onto a group: it joins the group, shrinks into its button, and keeps its place in the order.
+    // anywhere else: it settles into its new spot and the new order is kept
+    const into = groups.drop(was.li, e.clientX, e.clientY);
+    if (into) {
+      slideAround([...list.children], was.li, () => list.insertBefore(was.li, was.home && was.home.parentNode === list ? was.home : null));
+      liftInto(was, was.li, into.rect);
+    } else {
+      liftLand(was, was.li);
+      saveMenuOrder(list);
+      announce(was.li);
+    }
   };
 }
 
