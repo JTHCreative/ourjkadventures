@@ -1375,3 +1375,9 @@ The owner wanted the path on my collection to feel like a journey, and isn't sur
   later change.
 - **No new colours, fonts or files from elsewhere.** The map is drawn in the site's own tokens, inline in
   `path-map.js`.
+
+## Ground $6, free from $35 of pins (2026-12-13)
+The owner asked for ground shipping at $6 (was $7) and free ground once the pins come to $35 (was $40). Both live in
+`products.json` (`cents` and `free_over_cents` on ground), so the bag, checkout and the server all follow from that
+one line. The rest of the 2026-11-08 shipping rules stand: pins only count toward it, at Square's prices; boards
+still ship in their own price; priority and express still cost. Still a standing shipping policy, not a discount.

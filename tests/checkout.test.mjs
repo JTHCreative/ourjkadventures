@@ -97,7 +97,7 @@ test('checkout points at the Square items, so Square lowers the stock, and never
   assert.equal(small.status, 200);
   // the shipping line is on the order (Square refuses its shipping_fee option with its address form off)
   assert.deepEqual(sq.links[1].order.service_charges, [{
-    uid: 'shipping', name: 'ground shipping (2 to 5 days)', amount_money: { amount: 700, currency: 'USD' },
+    uid: 'shipping', name: 'ground shipping (2 to 5 days)', amount_money: { amount: 600, currency: 'USD' },
     calculation_phase: 'TOTAL_PHASE', taxable: false
   }]);
   assert.equal(sq.links[1].checkout_options.shipping_fee, undefined);
@@ -106,9 +106,9 @@ test('checkout points at the Square items, so Square lowers the stock, and never
 test('the catalog lists the shipping choices, and checkout charges the one picked at our price', async () => {
   const { env, sq } = setup(true);
   const c = await catalog(env);
-  assert.deepEqual(c.shipping.map((o) => [o.id, o.cents]), [['ground', 700], ['priority', 1300], ['express', 3600]]);
+  assert.deepEqual(c.shipping.map((o) => [o.id, o.cents]), [['ground', 600], ['priority', 1300], ['express', 3600]]);
   assert.deepEqual(c.shipping.map((o) => [o.id, o.cents]), products.shipping.map((o) => [o.id, o.cents]));
-  for (const [id, cents] of [['ground', 700], ['priority', 1300], ['express', 3600]]) {
+  for (const [id, cents] of [['ground', 600], ['priority', 1300], ['express', 3600]]) {
     const r = await checkout(env, null, null, { shipping: id });
     assert.equal(r.status, 200, id);
     assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, cents);
@@ -116,14 +116,17 @@ test('the catalog lists the shipping choices, and checkout charges the one picke
   }
 });
 
-test('ground is free when the pins come to $40, counted at Square prices; the others still cost', async () => {
+test('ground is free when the pins come to $35, counted at Square prices; the others still cost', async () => {
   const { env, sq } = setup(true);
   const c = await catalog(env);
-  assert.equal(c.shipping.find((o) => o.id === 'ground').free_over_cents, 4000);
-  // $12 + $12 + $15 = $39: just under, ground costs
-  assert.equal((await checkout(env, [{ key: 'aussie', qty: 2 }, { key: 'aussie:large', qty: 1 }])).status, 200);
-  assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 700);
+  assert.equal(c.shipping.find((o) => o.id === 'ground').free_over_cents, 3500);
+  // $15 + $15 = $30: under, ground costs
+  assert.equal((await checkout(env, [{ key: 'aussie:large', qty: 2 }])).status, 200);
+  assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 600);
   assert.equal(sq.links.at(-1).payment_note, 'found us: google');
+  // $12 + $12 + $15 = $39: over, ground is free
+  assert.equal((await checkout(env, [{ key: 'aussie', qty: 2 }, { key: 'aussie:large', qty: 1 }])).status, 200);
+  assert.equal(sq.links.at(-1).order.service_charges, undefined);
   // $45 of pins: no shipping line to pay, and a note on the payment so the owner knows to send it ground
   assert.equal((await checkout(env, [{ key: 'aussie:large', qty: 3 }])).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges, undefined);

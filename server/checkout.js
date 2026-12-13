@@ -361,7 +361,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   order.pricing_options = { auto_apply_taxes: true };
 
   // the shipping price is a line on the order itself (a "service charge"), not Square's shipping_fee option: see
-  // docs/decisions.md. Not taxed. free ground (pins over $40): no line, and a note on the payment says how to send it
+  // docs/decisions.md. Not taxed. free ground (pins at $35 or more): no line, and a note on the payment says how to send it
   const notes = [];
   // first, so the 500-letter cut never drops it: shows on the payment in the Square dashboard
   if (heard) notes.push('found us: ' + heard.label);
