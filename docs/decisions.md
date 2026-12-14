@@ -1404,3 +1404,8 @@ Meta's shop on Instagram and Facebook can send a buyer's cart to our checkout pa
   so a refresh doesn't refill it; Meta's `cart_origin`, `utm_*` and `fbclid` stay.
 - **Coupons are ignored** and the page says we don't use them. Meta's template expects them, but we never discount
   (`docs/pricing-and-loyalty.md`), so no promo codes should be set up in Commerce Manager.
+
+## Clean lines, no hand-drawn wobble (2026-12-14)
+The owner asked to drop the hand-drawn look. Cards and tags used an SVG "roughen" filter (`#jka-rough`,
+`#jka-rough-fine`, in every page) that bent their edges. It's gone, from the styles and the pages. Every `.card` now
+has the clean look most cards already had through `.card clean`: a thin soft edge, a light shadow, rounded corners.
