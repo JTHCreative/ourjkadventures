@@ -297,7 +297,6 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
   z-index: -1;
   background: var(--tag-bg);
   border-radius: var(--radius-sm);
-  filter: url(#jka-rough-fine);
 }
 .jka-tag--honey { --tag-bg: var(--honey-100); }
 .jka-tag--cobalt { --tag-bg: var(--cobalt-100); }
@@ -432,11 +431,11 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--surface-raised);
-  border: 1.5px solid var(--ink);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  filter: url(#jka-rough);
+  /* clean lines: a thin soft edge and a light shadow (the hand-drawn wobble was taken out 2026-12-14) */
+  background: #fcfcfa;
+  border: 1px solid rgba(58, 53, 50, 0.16);
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(58, 53, 50, 0.04), 0 10px 28px rgba(58, 53, 50, 0.06);
 }
 .card--paper::before { background: var(--surface-paper); }
 
@@ -483,14 +482,7 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 /* ---------- clean cards (shop) ---------- */
 
 .card.clean { padding: var(--space-5); }
-.card.clean::before {
-  background: #fcfcfa;
-  border: 1px solid rgba(58, 53, 50, 0.16);
-  border-radius: 18px;
-  box-shadow: 0 1px 2px rgba(58, 53, 50, 0.04), 0 10px 28px rgba(58, 53, 50, 0.06);
-  filter: none;
-  transition: box-shadow .2s ease, border-color .2s ease;
-}
+.card.clean::before { transition: box-shadow .2s ease, border-color .2s ease; }
 a.card.clean { text-decoration: none; color: var(--ink); }
 a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: rgba(58, 53, 50, 0.38); box-shadow: 0 2px 4px rgba(58, 53, 50, 0.05), 0 14px 34px rgba(58, 53, 50, 0.10); }
 .card.clean.product { padding: var(--space-5) var(--space-4); }

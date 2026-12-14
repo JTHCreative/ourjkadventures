@@ -1393,3 +1393,7 @@ show instead.
 - **Fine under the FTC's review rule**: every approved review still shows on its pin and counts in its average.
   The home page is a selection and doesn't claim to be all of them.
 
+## Clean lines, no hand-drawn wobble (2026-12-14)
+The owner asked to drop the hand-drawn look. Cards and tags used an SVG "roughen" filter (`#jka-rough`,
+`#jka-rough-fine`, in every page) that bent their edges. It's gone, from the styles and the pages. Every `.card` now
+has the clean look most cards already had through `.card clean`: a thin soft edge, a light shadow, rounded corners.
