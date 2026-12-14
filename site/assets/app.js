@@ -173,6 +173,16 @@
     save('jka_cart', Object.keys(cart).length ? JSON.stringify(cart) : null);
     cartChanged();
   }
+  // the whole bag swapped for these lines ({ key, qty }), for a cart that arrives from meta's shop (checkout.js)
+  function replaceCart(lines) {
+    cart = {};
+    (lines || []).forEach(function (l) {
+      var q = Math.floor(Number(l && l.qty));
+      if (l && LINE_RE.test(String(l.key)) && q > 0) cart[l.key] = Math.min((cart[l.key] || 0) + q, 20);
+    });
+    saveCart();
+    if (countEls) paintCount();
+  }
   // the checkout page repaints its order summary when the bag or the shipping choice changes (site/assets/checkout.js)
   function cartChanged() {
     try { document.dispatchEvent(new CustomEvent('jka:cart')); } catch (e) {}
@@ -2768,7 +2778,7 @@
   // the checkout page (site/assets/checkout.js) shares the bag, the catalog and the words for them
   window.JKA = {
     shrinkPhoto: shrinkPhoto,
-    catalog: catalog, loadCatalog: loadCatalog, cart: function () { return cart; }, buyable: buyable,
+    catalog: catalog, loadCatalog: loadCatalog, cart: function () { return cart; }, replaceCart: replaceCart, buyable: buyable,
     lineName: lineName, lineKey: lineKey, lineChoice: lineChoice, lineCents: lineCents, lineExtras: lineExtras,
     lineBuyable: lineBuyable, pinImage: function (slug) { return PIN_IMG[slug] || BOARD_IMG[slug] || ''; },
     money: money, el: el, svg: svg, save: save, read: read, suggestEmail: suggestEmail, signInTicket: signInTicket,

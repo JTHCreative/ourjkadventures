@@ -860,13 +860,78 @@
   function fold() { $('[data-co-summary]').open = !wide || wide.matches; }
   if (wide && wide.addEventListener) wide.addEventListener('change', fold);
 
+  /* ---------- a cart from our shop on facebook and instagram ----------
+     Meta sends a buyer here with their cart in the address: /checkout?products=<id>:<qty>,<id>:<qty>, the ids being
+     our Square ids (Meta's catalog comes from Square), maybe a coupon, and its own tags (cart_origin, utm_*,
+     fbclid). Like a note from a friend saying "two aussies and a husky, please": the server reads the note back as
+     our own names (/api/meta-cart, server/meta-cart.js), and the bag is filled with exactly that, so nothing left
+     from an earlier visit tags along. Prices are still only ever worked out on the server */
+  var metaCart = null;
+  function fromMeta() {
+    var q;
+    try { q = new URLSearchParams(window.location.search); } catch (e) { return Promise.resolve(); }
+    var raw = q.get('products');
+    var coupon = q.get('coupon');
+    if (raw === null && coupon === null) return Promise.resolve();
+    // out of the address, so a refresh or the back button doesn't fill the bag again. meta's tags stay
+    q.delete('products'); q.delete('coupon'); q.delete('clear');
+    var rest = q.toString();
+    try { window.history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash); } catch (e) {}
+    metaCart = { coupon: !!(coupon && coupon.trim()), lines: [], missing: 0 };
+    if (!raw) return Promise.resolve();
+    return fetch('/api/meta-cart?products=' + encodeURIComponent(raw), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('meta cart ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      metaCart.lines = Array.isArray(j.lines) ? j.lines : [];
+      metaCart.missing = Number(j.missing) || 0;
+    }).catch(function () { metaCart.failed = true; });
+  }
+  // once the catalog is in: the bag becomes what can be bought of it, no more than is on the shelf. with the shop
+  // closed it keeps the lot, for when it opens. couldn't read meta's cart: the bag is left as it was
+  function fillFromMeta() {
+    if (!metaCart || metaCart.failed) return;
+    J.replaceCart(!catalog.open ? metaCart.lines : metaCart.lines.filter(function (l) { return J.lineBuyable(l.key); }).map(function (l) {
+      return { key: l.key, qty: Math.min(l.qty, catalog.byKey[l.key].size.stock) };
+    }));
+  }
+  // what couldn't come along, said plainly. nothing to say: no note
+  function paintMetaNote() {
+    var box = $('[data-co-meta-note]');
+    if (!metaCart || !box) return;
+    var says = [];
+    if (metaCart.failed) {
+      says.push('we couldn\'t bring your cart over from instagram just now. try again in a moment, or write to us at ' + J.contactEmail + '.');
+    } else if (catalog.open) {
+      metaCart.lines.forEach(function (l) {
+        var en = catalog.byKey[l.key];
+        var name = J.lineName(l.key);
+        if (!J.lineBuyable(l.key)) says.push('the ' + name + ' isn\'t in the shop right now, so it\'s not in your bag.');
+        else if (en.size.stock < l.qty) says.push('we have ' + en.size.stock + ' of the ' + name + ' right now, so that\'s how many are in your bag.');
+      });
+      if (metaCart.missing) {
+        says.push(metaCart.missing === 1
+          ? 'one thing from your cart isn\'t in our shop right now, so it\'s not in your bag.'
+          : metaCart.missing + ' things from your cart aren\'t in our shop right now, so they\'re not in your bag.');
+      }
+    }
+    if (metaCart.coupon) says.push('we don\'t use coupon codes, so there\'s nothing to add here. our prices are the same for everyone.');
+    box.textContent = '';
+    says.forEach(function (w) { box.appendChild(el('p', null, w)); });
+    box.hidden = !says.length;
+  }
+
   // a tab closed while paying, opened again: if that payment went through, go to the thank-you page instead
-  checkLastPress().then(function (paid) { return paid ? null : J.loadCatalog(true); }).then(function (got) {
+  checkLastPress().then(function (paid) {
+    return paid ? null : fromMeta().then(function () { return J.loadCatalog(true); });
+  }).then(function (got) {
     if (!got) return;
     cardMode = !!(catalog.card && catalog.card.app_id && catalog.card.sdk);
     $('[data-co-hosted]').hidden = cardMode;
     fillForm();
     fold();
+    fillFromMeta();
+    paintMetaNote();
     repaint();
     if (cardMode && catalog.open && items().length) startCard();
     if (catalog.open && items().length) J.pixel('InitiateCheckout', items().map(function (it) { return { key: it.key, qty: it.qty }; }));

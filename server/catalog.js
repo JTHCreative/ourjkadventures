@@ -178,6 +178,19 @@ async function build(env, origin, fetchFn) {
   const inStock = new Set(items.filter((p) => stockOf(p) > 0).map((p) => p.slug));
   featured = featured.filter((slug) => inStock.has(slug)).slice(0, MAX_FEATURED);
 
+  // Meta's shop (Facebook and Instagram) names products by their Square ids, the item's or its variation's: which of
+  // ours each one is, for /checkout?products=... (server/meta-cart.js). an item id shared by two of ours (one Square
+  // item with a standard and a large variation) can't say which, so only the variation id counts then
+  const metaIds = {};
+  const itemUses = {};
+  for (const k of siteKeys(products)) {
+    const v = variations[links[k.key]];
+    if (!v) continue;
+    metaIds[v.id] = k.key;
+    if (v.item_id) (itemUses[v.item_id] = itemUses[v.item_id] || []).push(k.key);
+  }
+  for (const [id, keys] of Object.entries(itemUses)) if (keys.length === 1 && !(id in metaIds)) metaIds[id] = keys[0];
+
   return {
     ok,
     value: {
@@ -186,7 +199,8 @@ async function build(env, origin, fetchFn) {
       shipping: shippingOptions(products),
       items,
       featured,
-      byKey
+      byKey,
+      metaIds
     }
   };
 }

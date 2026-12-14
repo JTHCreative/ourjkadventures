@@ -1393,3 +1393,14 @@ show instead.
 - **Fine under the FTC's review rule**: every approved review still shows on its pin and counts in its average.
   The home page is a selection and doesn't claim to be all of them.
 
+
+## Checkout from Meta's shop lands in our own checkout (2026-12-14)
+Meta's shop on Instagram and Facebook can send a buyer's cart to our checkout page (`/checkout?products=...`).
+- **Meta's ids are Square item ids** (catalog 1927280895376902 comes from Square). The server turns them back into
+  our bag keys (`server/meta-cart.js`, `metaIds` in `server/catalog.js`); the browser's catalog still carries no
+  Square ids. A variation id works too, and an item id shared by two of our sizes is ignored as ambiguous.
+- **The bag is replaced, not added to**, as Meta asks, so an old bag doesn't tag along. Only what can be bought goes
+  in, capped at the shelf; anything left out is named on the page. The products are taken out of the address
+  so a refresh doesn't refill it; Meta's `cart_origin`, `utm_*` and `fbclid` stay.
+- **Coupons are ignored** and the page says we don't use them. Meta's template expects them, but we never discount
+  (`docs/pricing-and-loyalty.md`), so no promo codes should be set up in Commerce Manager.

@@ -73,3 +73,26 @@ groups to advertise to, never which people visited.
 - Browser events but no server ones: the secret's name must be exactly `META_CAPI_TOKEN`. Cloudflare's logs
   (the Worker > Logs) say `meta events error` with Meta's reason.
 - Changing the pixel: edit `site/assets/pixel-id.js`, and make a new token for the new pixel.
+
+## D. Checkout from the Instagram and Facebook shop (checkout URL)
+When someone fills a cart in our shop on Instagram or Facebook and taps checkout, Meta sends them to our checkout
+page with the cart written into the address, like a shopping list:
+`/checkout?products=WEZTYIAJQUKXKKOCJJKHZE32%3A2%2CLWGOQ3NWCXIIRHA6UIVM277T%3A1` (two of one pin, one of another).
+Those long codes are the "Content ID"s in Commerce Manager, which are our Square item ids, because the catalog
+comes from Square. The site reads them back as our own pins (`/api/meta-cart`), replaces whatever was in the bag,
+and says plainly if anything couldn't come along (not in the shop, or fewer on the shelf). A coupon code from Meta
+is ignored and the page says we don't use them: we don't do discounts.
+
+The site needs nothing new from you. Each pin only has to be linked to its Square item on `/admin` (it already is
+if it's for sale). These steps are in Commerce Manager:
+1. Don't set up promo codes or offers in Commerce Manager. Our checkout won't apply them.
+2. Commerce Manager > **Settings** > **Checkout method** (or **Shops** > **Checkout**): choose
+   **Checkout on another website** and enter `https://ourjkadventures.com/checkout`.
+3. Use its **checkout validation** tool. It opens our page with real catalog products. Check the pins land in the
+   bag with the right numbers on a phone and a computer.
+4. Optional: set the shop to **Preview** (Settings > General > Shops on Facebook), add a pin from Instagram, and
+   check out on our page with a real card, then refund it in Square.
+5. Publish the shop.
+
+If a pin is missing from the bag: it isn't linked on `/admin`, it's switched off ("not in the shop yet"), or it's
+sold out. The checkout page says which.

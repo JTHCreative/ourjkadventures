@@ -21,6 +21,7 @@ import { reviews } from '../server/reviews.js';
 import { admin } from '../server/admin.js';
 import { catalogRoute, noteInterest } from '../server/catalog.js';
 import { checkoutRoute } from '../server/checkout.js';
+import { metaCartRoute } from '../server/meta-cart.js';
 import { APPLE_PAY_PATH, applePayFile } from '../server/apple-pay.js';
 import { interestRoute } from '../server/interest.js';
 import { notifyRoute } from '../server/notify.js';
@@ -53,6 +54,8 @@ export default {
     if (url.pathname === APPLE_PAY_PATH) return applePayFile();
     if (url.pathname === '/api/checkout' || url.pathname === '/api/checkout/quote' || url.pathname === '/api/checkout/pay' || url.pathname === '/api/checkout/status') return checkoutRoute(request, env, url, ctx);
     if (url.pathname === '/api/catalog') return catalogRoute(request, env);
+    // a cart from meta's shop on facebook and instagram, its square ids read back as ours (server/meta-cart.js)
+    if (url.pathname === '/api/meta-cart') return metaCartRoute(request, env, url);
     // the meta pixel's server side: browser events passed on to meta, not for visitors who turned it off (server/meta.js)
     if (url.pathname === '/api/meta-event') return metaEventRoute(request, env, ctx);
     if (url.pathname === '/api/account' || url.pathname === '/api/account/orders') return account(request, env);
