@@ -68,12 +68,6 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
 }
 .pup-pin:focus-visible { outline: 2px solid var(--honey-100); outline-offset: 2px; }
 
-/* not here yet: a "ghost". faded, but still the dog, still tappable (it opens the "i'm interested!" panel) */
-.pup-pin.is-ghost .pin-spot img { opacity: .45; filter: saturate(.35) drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
-.pup-pin.is-ghost .pin-spot::before {
-  content: ""; position: absolute; inset: 6%; border-radius: 50%;
-  border: 1.5px dashed rgba(246, 227, 200, .6); /* honey-100, see-through */
-}
 
 /* ---- the paper tag (desktop, and phone version 1) ---- */
 .tag {
@@ -105,13 +99,12 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
   transform: translateX(-50%) rotate(45deg); border-radius: 0 0 3px 0;
 }
 
-/* ---- the one line above the board that explains the ghosts (and, on phone version 2, the symbols) ---- */
+/* ---- the one line above the board that says what each symbol means ---- */
 .board-key {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4);
   margin: 0 0 var(--space-3); font-size: 16px; line-height: 24px; color: var(--ink-muted);
 }
 .board-key span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.key-ghost { width: 22px; height: 22px; border-radius: 50%; border: 1.5px dashed var(--line-strong); display: inline-block; }
 
 /* ---- desktop size ---- */
 .desk { max-width: 760px; }
@@ -154,6 +147,8 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
 .b--pre     { background: var(--parchment); color: var(--ink); }
 .b--soldout { background: var(--cream-300); color: var(--ink-muted); }
 .b--first   { background: var(--cobalt-100); color: var(--cobalt-700); }
+.b--later   { background: #fcfcfa; color: var(--ink); }
+.key-badge.b--later { box-shadow: inset 0 0 0 1px var(--line-strong); }
 
 .legend-table { border-collapse: collapse; font-size: 16px; line-height: 24px; margin: var(--space-3) 0 var(--space-5); }
 .legend-table th, .legend-table td { text-align: left; padding: var(--space-2) var(--space-4) var(--space-2) 0; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -177,7 +172,7 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
     <li>the same symbols and key as on a phone, so it's one thing to learn wherever someone visits.</li>
     <li>pins you can buy get nothing: the board's normal look means "ready now".</li>
     <li>hovering a pin says it in words too: the rottweiler's bubble has a second line with its date.</li>
-    <li>pins not here yet are faded, with a dashed ring like a pencilled spot waiting for its pin. they still open when tapped.</li>
+    <li>pins not in the shop yet look like every other pin, with a pencil badge (still on the drawing board). they still open when tapped, for the "i'm interested!" button.</li>
   </ul>
   <div class="desk">
     <p class="board-key" data-key></p>
@@ -204,10 +199,10 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
       <tr><td>on pre-order</td><td>clock, paper badge</td><td>"pre-order &middot; ships around jan 20"</td><td>"rottweiler pin, pre-order, ships around january 20"</td></tr>
       <tr><td>sold out</td><td>short bar, grey badge</td><td>"sold out"</td><td>"aussie pin, sold out"</td></tr>
       <tr><td>collectors first</td><td>crown, blue badge</td><td>"with our collectors first"</td><td>"shiba pin, with our collectors first"</td></tr>
-      <tr><td>not here yet</td><td>faded, dashed ring</td><td>"not in the shop yet"</td><td>"yorkie pin, not in the shop yet"</td></tr>
+      <tr><td>not here yet</td><td>pencil, white badge</td><td>"not in the shop yet"</td><td>"yorkie pin, not in the shop yet"</td></tr>
     </tbody>
   </table>
-  <p class="mock-note muted">one badge per pin. if more than one fits, the first of these wins: sold out, collectors first, pre-order, new.
+  <p class="mock-note muted">one badge per pin. if more than one fits, the first of these wins: not in the shop yet, sold out, collectors first, pre-order, new.
     the key only lists the ones on the board right now. no glow, pulse or countdown, and every pin stays in its usual spot.</p>
 </main>
 
@@ -219,28 +214,29 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
   var NAME = { 'french-bulldog': 'french bulldog', 'german-shepherd': 'german shepherd', 'golden': 'goldie', 'pit-bull': 'pit bull' };
   // made-up statuses for the mockup
   var STATUS = { golden: 'new', pomeranian: 'new', rottweiler: 'pre', aussie: 'soldout', shiba: 'first',
-    cavalier: 'ghost', 'french-bulldog': 'ghost', yorkie: 'ghost' };
-  var WORDS = { new: 'new', pre: 'pre‑order', soldout: 'sold out', first: 'collectors first' };
+    cavalier: 'later', 'french-bulldog': 'later', yorkie: 'later' };
+  var WORDS = { new: 'new', pre: 'pre‑order', soldout: 'sold out', first: 'collectors first', later: 'not in the shop yet' };
   var ICON = {
     new: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5 9.6 6.4 15.5 8 9.6 9.6 8 15.5 6.4 9.6 0.5 8 6.4 6.4z"/></svg>',
     pre: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8l2.5 1.6"/></svg>',
     soldout: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg>',
-    first: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 12.5h12l1-8-4 3-3-5-3 5-4-3z"/></svg>'
+    first: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 12.5h12l1-8-4 3-3-5-3 5-4-3z"/></svg>',
+    later: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.2l3 3-8.3 8.3-3.7.7.7-3.7z"/><path d="M9.3 3.7l3 3"/></svg>'
   };
-  var SPOKEN = { new: 'new', pre: 'pre-order, ships around january 20', soldout: 'sold out', first: 'with our collectors first', ghost: 'not in the shop yet' };
+  var SPOKEN = { new: 'new', pre: 'pre-order, ships around january 20', soldout: 'sold out', first: 'with our collectors first', later: 'not in the shop yet' };
 
   function build(board, kind) {
     ORDER.forEach(function (s) {
       var st = STATUS[s], name = NAME[s] || s.replace('-', ' ');
       var a = document.createElement('a');
-      a.className = 'pup-pin' + (st === 'ghost' ? ' is-ghost' : '');
+      a.className = 'pup-pin';
       a.href = '#';
       a.setAttribute('aria-label', name + ' pin' + (st ? ', ' + SPOKEN[st] : ', $12'));
       var spot = document.createElement('span');
       spot.className = 'pin-spot';
       spot.innerHTML = '<img src="' + IMG + s + '.webp" alt="">';
       a.appendChild(spot);
-      if (st && st !== 'ghost') {
+      if (st) {
         if (true) {
           var b = document.createElement('span');
           b.className = 'badge b--' + st;
@@ -265,14 +261,11 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
   document.querySelectorAll('[data-board]').forEach(function (b) { build(b, b.getAttribute('data-board')); });
 
   document.querySelectorAll('[data-key]').forEach(function (key) {
-    ['new', 'pre', 'soldout', 'first'].forEach(function (st) {
+    ['new', 'pre', 'soldout', 'first', 'later'].forEach(function (st) {
       var sp = document.createElement('span');
       sp.innerHTML = '<i class="key-badge b--' + st + '" aria-hidden="true">' + ICON[st] + '</i>' + WORDS[st];
       key.appendChild(sp);
     });
-    var g = document.createElement('span');
-    g.innerHTML = '<i class="key-ghost" aria-hidden="true"></i>faded: not in the shop yet';
-    key.appendChild(g);
   });
 })();
 </script>
