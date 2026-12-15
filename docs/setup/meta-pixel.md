@@ -64,7 +64,7 @@ Until this is done only the browser's Pixel runs, which is fine to start with.
    real count.
 
 ## Where to look afterwards
-The **meta ads** card on `/admin` has shortcuts to these pages: website activity and test events (Events Manager,
+The **meta ads** part of the **analytics** card on `/admin` has shortcuts to these pages: website activity and test events (Events Manager,
 opened on our pixel), audiences and campaigns (Ads Manager), and insights (Business Suite). Meta shows totals and
 groups to advertise to, never which people visited.
 
