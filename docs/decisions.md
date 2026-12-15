@@ -1409,3 +1409,13 @@ Meta's shop on Instagram and Facebook can send a buyer's cart to our checkout pa
 The owner asked to drop the hand-drawn look. Cards and tags used an SVG "roughen" filter (`#jka-rough`,
 `#jka-rough-fine`, in every page) that bent their edges. It's gone, from the styles and the pages. Every `.card` now
 has the clean look most cards already had through `.card clean`: a thin soft edge, a light shadow, rounded corners.
+
+## A "new" bubble on the pup club board, set by hand (2026-12-15)
+The owner wanted the pup club board to show at a glance which pins are new. Chosen: a small honey "new" bubble on
+the corner of a pin, only on pins the owner switches to "new" on `/admin` (`settings/new_<square mode>`,
+`POST /api/admin/new`, pins only). It shows only while the pin is in the shop (available, or on pre-order with its
+date): the catalog sends `new: true` then. Screen readers hear "goldie pin, new, $12". Every other pin has no mark.
+Considered and dropped after mockups (`docs/mockups/pup-board-status.html`): badges for pre-order, sold out,
+collectors first and not in the shop yet, with a key above the board, and faded pins for ones not in the shop yet.
+The owner preferred a calmer board with one mark, and the pin's own panel already says the rest in words. A switch
+rather than a "new until" date: the owner chose to turn it off by hand. No glow, pulse or countdown (no urgency).

@@ -2362,7 +2362,7 @@
       b.href = '/pup-club/' + s;
       b.setAttribute('data-breed', PUP_BREED[s] || p.name);
       b.setAttribute('data-slug', s);
-      b.setAttribute('aria-label', pupName(p) + ' pin' + (priceRange(p) ? ', ' + priceRange(p) : ''));
+      b.setAttribute('aria-label', pupName(p) + ' pin' + (p.new ? ', new' : '') + (priceRange(p) ? ', ' + priceRange(p) : ''));
       var img = el('img');
       img.src = PIN_IMG[s] || '';
       img.width = 900;
@@ -2370,6 +2370,13 @@
       img.alt = 'the ' + pupName(p) + ' enamel pin';
       img.draggable = false;
       b.appendChild(img);
+      // marked new on /admin (only while it's in the shop): a small "new" bubble on the pin's corner. said in the
+      // link's label above, so it's hidden from screen readers here
+      if (p.new) {
+        var fresh = el('span', 'pup-new', 'new');
+        fresh.setAttribute('aria-hidden', 'true');
+        b.appendChild(fresh);
+      }
       addHoldShake(b);
       b.addEventListener('click', function (e) {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0) return;

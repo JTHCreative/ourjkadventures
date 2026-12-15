@@ -366,3 +366,26 @@ test('collectors first: only the owner flips the switch, and only for pins', asy
   c = await (await worker.fetch(new Request('https://x.test/api/catalog'), w.env)).json();
   assert.equal(c.items.find((p) => p.slug === 'aussie').early, undefined);
 });
+
+/* ---------- new: a "new" bubble on pins the owner marks by hand ---------- */
+test('new: only the owner flips it, only for pins, and the catalog marks the pin only while it is in the shop', async () => {
+  const w = setup();
+  const flip = async (body, email) => (await post({ ...w.env, ADMIN_EMAILS: 'owner@example.com' }, '/api/admin/new', body, await sign({ email }))).status;
+  const catalog = async () => { _resetCatalogCache(); return (await worker.fetch(new Request('https://x.test/api/catalog'), w.env)).json(); };
+  assert.equal(await flip({ slug: 'aussie', new: true }, 'pup@example.com'), 403);
+  assert.equal(await flip({ slug: 'bay-area-pin-board', new: true }, 'owner@example.com'), 400);
+  assert.equal(await flip({ slug: 'aussie', new: 'yes' }, 'owner@example.com'), 400);
+  assert.equal(await flip({ slug: 'aussie', new: true }, 'owner@example.com'), 200);
+  assert.equal(w.g.docs['settings/new_sandbox'].aussie.booleanValue, true);
+  let c = await catalog();
+  assert.equal(c.items.find((p) => p.slug === 'aussie').new, true);
+  assert.equal(c.items.find((p) => p.slug === 'pomeranian').new, undefined);
+  // switched off sale ("not in the shop yet"): no bubble, even though it's still marked new
+  w.g.docs['settings/available_sandbox'] = { aussie: { booleanValue: false } };
+  c = await catalog();
+  assert.equal(c.items.find((p) => p.slug === 'aussie').new, undefined);
+  delete w.g.docs['settings/available_sandbox'];
+  assert.equal(await flip({ slug: 'aussie', new: false }, 'owner@example.com'), 200);
+  c = await catalog();
+  assert.equal(c.items.find((p) => p.slug === 'aussie').new, undefined);
+});

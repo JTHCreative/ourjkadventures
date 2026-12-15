@@ -170,6 +170,7 @@ function paintProducts(data) {
   const available = data.available || {};
   const preorder = data.preorder || {};
   const early = data.early || {};
+  const newPins = data.newPins || {};
   const dates = data.preorderDates || {};
   const today = data.today || new Date().toISOString().slice(0, 10);
   const interest = data.interest || {};
@@ -234,6 +235,8 @@ function paintProducts(data) {
     const pre = makeSwitch('pre-order', 'on pre-order');
     // collectors first: for sale, but only to collectors with a first look (three pins). pins only
     const first = p.kind === 'pin' ? makeSwitch('collectors first', 'with collectors first') : null;
+    // new: a small "new" bubble on the pin on the pup club board, until it's switched off. pins only
+    const fresh = p.kind === 'pin' ? makeSwitch('new', 'marked new') : null;
     // the gear: "pre-order settings", a small window with this product's pre-order date
     const gear = el('button', 'icon-btn gear-btn');
     gear.type = 'button';
@@ -245,21 +248,25 @@ function paintProducts(data) {
     const switches = el('span', 'link-product-switches');
     switches.append(avail.wrap, pre.wrap, gear);
     if (first) switches.append(first.wrap);
+    if (fresh) switches.append(fresh.wrap);
     head.append(name, switches);
     const words = el('p', 'caption link-product-note');
     words.setAttribute('role', 'status');
     let on = available[p.slug] !== false;
     let preOn = preorder[p.slug] === true;
     let firstOn = early[p.slug] === true;
+    let newOn = newPins[p.slug] === true;
     const show = (extra) => {
       avail.sw.setAttribute('aria-checked', on ? 'true' : 'false');
       pre.sw.setAttribute('aria-checked', preOn ? 'true' : 'false');
       if (first) first.sw.setAttribute('aria-checked', firstOn ? 'true' : 'false');
+      if (fresh) fresh.sw.setAttribute('aria-checked', newOn ? 'true' : 'false');
       box.classList.toggle('is-unavailable', !on && !preOn);
       box.classList.toggle('is-preorder', preOn);
       // in the shop: how many asked before it arrived (this round's tally, or the last round's once "it's here" went out)
       words.textContent = availableWords(on, (interest[p.slug] || 0) || (on ? asked[p.slug] || 0 : 0), preOn, dates[p.slug], today)
         + (firstOn ? (on || preOn ? ' collectors first: only collectors with a first look can buy it for now.' : ' collectors first is on, and starts once it\'s available or on pre-order.') : '')
+        + (newOn ? (on || preOn ? ' new: it has a "new" bubble on the pup club board.' : ' new is on, and its "new" bubble shows once it\'s available or on pre-order.') : '')
         + (extra ? ' ' + extra : '');
       // the heading's "n not available" and "n on pre-order" counts listen for this
       box.dispatchEvent(new Event('change', { bubbles: true }));
@@ -286,6 +293,10 @@ function paintProducts(data) {
     if (first) first.sw.addEventListener('click', () => {
       const want = !firstOn;
       flip('/api/admin/early', 'early', want, () => { firstOn = want; early[p.slug] = want; });
+    });
+    if (fresh) fresh.sw.addEventListener('click', () => {
+      const want = !newOn;
+      flip('/api/admin/new', 'new', want, () => { newOn = want; newPins[p.slug] = want; });
     });
     avail.sw.addEventListener('click', () => {
       const want = !on;
