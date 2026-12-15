@@ -85,5 +85,6 @@ Good to know:
   a bit low: some ad blockers block the counter.
 - The Worker's own **Metrics** page (Workers & Pages > our site > Metrics) counts requests (every picture and
   file), so it's much bigger than visits. Use Web Analytics for people.
+- On `/admin`, the **analytics** card links straight to Web Analytics ("visitors") and the Worker's metrics.
 - To check it's on: open the site, right-click, **View page source**, and look for `cloudflareinsights` near the
   bottom. If it isn't there a day later, write down what the Web Analytics page says and ask.

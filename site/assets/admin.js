@@ -5,7 +5,7 @@ import { signedInUser, signInWithGoogle, signOutHere, friendlyError } from './ac
 import { mountGroups, liftUp, liftFollow, liftLand, liftInto, slideAround } from './admin-menu.js';
 import { META_PIXEL_ID } from './pixel-id.js';
 
-// "meta ads": the events manager shortcuts open straight on our pixel (its number is only in pixel-id.js)
+// "analytics", its meta ads part: the events manager shortcuts open straight on our pixel (its number is only in pixel-id.js)
 document.querySelectorAll('[data-ads-link]').forEach((a) => {
   a.href = 'https://business.facebook.com/events_manager2/list/dataset/' + META_PIXEL_ID + '/' + a.getAttribute('data-ads-link');
 });
