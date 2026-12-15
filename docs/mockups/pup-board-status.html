@@ -146,10 +146,7 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
 .b--new     { background: var(--honey-100); color: var(--honey-800); }
 .b--pre     { background: var(--parchment); color: var(--ink); }
 .b--soldout { background: var(--cream-300); color: var(--ink-muted); }
-.b--first   { background: var(--cobalt-100); color: var(--cobalt-700); }
-.b--later   { background: #fcfcfa; color: var(--ink); }
-.key-badge.b--later { box-shadow: inset 0 0 0 1px var(--line-strong); }
-
+.key-badge
 .legend-table { border-collapse: collapse; font-size: 16px; line-height: 24px; margin: var(--space-3) 0 var(--space-5); }
 .legend-table th, .legend-table td { text-align: left; padding: var(--space-2) var(--space-4) var(--space-2) 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .legend-table th { font-weight: 600; }
@@ -172,7 +169,7 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
     <li>the same symbols and key as on a phone, so it's one thing to learn wherever someone visits.</li>
     <li>pins you can buy get nothing: the board's normal look means "ready now".</li>
     <li>hovering a pin says it in words too: the rottweiler's bubble has a second line with its date.</li>
-    <li>pins not in the shop yet look like every other pin, with a pencil badge (still on the drawing board). they still open when tapped, for the "i'm interested!" button.</li>
+    <li>just three badges: new, pre-order and sold out. pins for collectors first and pins not in the shop yet get no badge; their bubble and their page say so in words.</li>
   </ul>
   <div class="desk">
     <p class="board-key" data-key></p>
@@ -198,11 +195,11 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
       <tr><td>new</td><td>&#10022; honey badge</td><td>"new"</td><td>"goldie pin, new, $12"</td></tr>
       <tr><td>on pre-order</td><td>clock, paper badge</td><td>"pre-order &middot; ships around jan 20"</td><td>"rottweiler pin, pre-order, ships around january 20"</td></tr>
       <tr><td>sold out</td><td>short bar, grey badge</td><td>"sold out"</td><td>"aussie pin, sold out"</td></tr>
-      <tr><td>collectors first</td><td>crown, blue badge</td><td>"with our collectors first"</td><td>"shiba pin, with our collectors first"</td></tr>
-      <tr><td>not here yet</td><td>pencil, white badge</td><td>"not in the shop yet"</td><td>"yorkie pin, not in the shop yet"</td></tr>
+      <tr><td>collectors first</td><td>no badge</td><td>"with our collectors first"</td><td>"shiba pin, with our collectors first"</td></tr>
+      <tr><td>not here yet</td><td>no badge</td><td>"not in the shop yet"</td><td>"yorkie pin, not in the shop yet"</td></tr>
     </tbody>
   </table>
-  <p class="mock-note muted">one badge per pin. if more than one fits, the first of these wins: not in the shop yet, sold out, collectors first, pre-order, new.
+  <p class="mock-note muted">one badge per pin. if more than one fits, the first of these wins: sold out, pre-order, new.
     the key only lists the ones on the board right now. no glow, pulse or countdown, and every pin stays in its usual spot.</p>
 </main>
 
@@ -219,9 +216,7 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
   var ICON = {
     new: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5 9.6 6.4 15.5 8 9.6 9.6 8 15.5 6.4 9.6 0.5 8 6.4 6.4z"/></svg>',
     pre: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8l2.5 1.6"/></svg>',
-    soldout: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg>',
-    first: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 12.5h12l1-8-4 3-3-5-3 5-4-3z"/></svg>',
-    later: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.2l3 3-8.3 8.3-3.7.7.7-3.7z"/><path d="M9.3 3.7l3 3"/></svg>'
+    soldout: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg>'
   };
   var SPOKEN = { new: 'new', pre: 'pre-order, ships around january 20', soldout: 'sold out', first: 'with our collectors first', later: 'not in the shop yet' };
 
@@ -236,7 +231,7 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
       spot.className = 'pin-spot';
       spot.innerHTML = '<img src="' + IMG + s + '.webp" alt="">';
       a.appendChild(spot);
-      if (st) {
+      if (st && ICON[st]) {
         if (true) {
           var b = document.createElement('span');
           b.className = 'badge b--' + st;
@@ -261,7 +256,7 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
   document.querySelectorAll('[data-board]').forEach(function (b) { build(b, b.getAttribute('data-board')); });
 
   document.querySelectorAll('[data-key]').forEach(function (key) {
-    ['new', 'pre', 'soldout', 'first', 'later'].forEach(function (st) {
+    ['new', 'pre', 'soldout'].forEach(function (st) {
       var sp = document.createElement('span');
       sp.innerHTML = '<i class="key-badge b--' + st + '" aria-hidden="true">' + ICON[st] + '</i>' + WORDS[st];
       key.appendChild(sp);
