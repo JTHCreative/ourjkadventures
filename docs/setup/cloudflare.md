@@ -88,3 +88,30 @@ Good to know:
 - On `/admin`, the **analytics** card links straight to Web Analytics ("visitors") and the Worker's metrics.
 - To check it's on: open the site, right-click, **View page source**, and look for `cloudflareinsights` near the
   bottom. If it isn't there a day later, write down what the Web Analytics page says and ask.
+
+## Visitors on /admin (added 2026-12-15)
+The **analytics** page on `/admin` shows Web Analytics' numbers itself: visits and page views for the last 7 or 30
+days, a bar per day, the most opened pages, where people came from and their devices. Cloudflare won't let its own
+page sit inside ours, so the website asks Cloudflare for the totals with a key that can only *read* analytics
+(it can't change anything). Until the key is saved, the page says "connect cloudflare to see visitors here" and the
+links still work. About 5 minutes:
+1. Find your **account ID**: on dash.cloudflare.com, open **Workers & Pages**. The account ID is in the right-hand
+   column (or open the account's menu > **Copy account ID**). Copy it.
+2. Make the key: go to **Manage account** > **Account API tokens** (or your profile > **API Tokens**), press
+   **Create Token**, then **Create Custom Token** > **Get started**.
+   - Token name: `website visitors (read only)`
+   - Permissions: **Account** > **Account Analytics** > **Read**. Nothing else.
+   - Account resources: **Include** > your account.
+   - Press **Continue to summary**, then **Create Token**. Copy the token now: Cloudflare shows it only once.
+3. Go to **Workers & Pages** > **ourjkadventures** > **Settings** > **Variables and Secrets** and add:
+   - `CF_ACCOUNT_ID` (type: Text) = the account ID from step 1
+   - `CF_ANALYTICS_TOKEN` (type: **Secret**) = the token from step 2
+4. Press **Deploy**. Open `/admin` > **analytics**. The numbers show within a few seconds (they're kept for ten minutes,
+   so a fresh look later can take that long to change).
+
+If it says "cloudflare didn't give us the numbers just now" with Cloudflare's words after it:
+- "not authorized" or "authentication": the token is missing **Account Analytics: Read**, or `CF_ACCOUNT_ID` is a
+  different account. Make a new token with only that permission and save it again.
+- The numbers are all 0 but Web Analytics shows visits: the site may be counted under a site tag. Open Web Analytics,
+  click our site, and copy the long code after `siteTag~in=` in the address bar into a third variable,
+  `CF_WEB_ANALYTICS_SITE_TAG` (type: Text), then Deploy.

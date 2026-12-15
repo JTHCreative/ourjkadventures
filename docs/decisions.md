@@ -1419,3 +1419,14 @@ Considered and dropped after mockups (`docs/mockups/pup-board-status.html`): bad
 collectors first and not in the shop yet, with a key above the board, and faded pins for ones not in the shop yet.
 The owner preferred a calmer board with one mark, and the pin's own panel already says the rest in words. A switch
 rather than a "new until" date: the owner chose to turn it off by hand. No glow, pulse or countdown (no urgency).
+
+## Visitor counts drawn on /admin, read from Cloudflare (2026-12-15)
+The owner wanted the Web Analytics numbers on the analytics page instead of only a link.
+- **Cloudflare's dashboard can't be embedded** (it refuses to sit inside another site), so the server asks Cloudflare's
+  GraphQL Analytics API for totals and `/admin` draws them in our own look (`server/visitors.js`).
+- **A read-only key** (`CF_ANALYTICS_TOKEN`, Account Analytics: Read, a Cloudflare secret): it can't change anything.
+  Owner only, like every `/api/admin` route. Only totals come back: no visitor is ever identified.
+- **7 and 30 days**, bots left out, answers kept ten minutes so `/admin` doesn't ask Cloudflare on every look.
+  Longer periods can be added if wanted; Cloudflare limits how far one question can reach.
+- **The site is picked by our address** (`requestHost`), or by Web Analytics' site tag when `CF_WEB_ANALYTICS_SITE_TAG`
+  is set. Free, no new service, nothing added to the public pages.

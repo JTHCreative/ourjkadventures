@@ -12,6 +12,7 @@
 //   RESEND_API_KEY, EMAIL_FROM, EMAIL_DAILY_LIMIT  every email the site sends, see server/email.js
 //   SQUARE_WEBHOOK_SIGNATURE_KEY, SQUARE_WEBHOOK_URL  Square's "it's paid" doorbell, see server/square-webhook.js
 //   META_CAPI_TOKEN (secret), META_TEST_EVENT_CODE (optional)  the meta pixel's server side, see server/meta.js
+//   CF_ACCOUNT_ID, CF_ANALYTICS_TOKEN (secret), CF_WEB_ANALYTICS_SITE_TAG (optional)  visitor counts on /admin, see server/visitors.js
 //   REVIEW_PHOTOS                  the R2 bucket for review photos and the owner's product photos, see server/photos.js and server/media.js
 //
 // The account code lives in ../server so it is bundled into this worker but never published as a file.
