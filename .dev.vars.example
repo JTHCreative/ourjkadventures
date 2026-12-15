@@ -27,3 +27,7 @@ EMAIL_DAILY_LIMIT=
 # careful: a real key sends real events to meta, even locally. the test code makes them show under "test events"
 META_CAPI_TOKEN=
 META_TEST_EVENT_CODE=
+# visitor counts on /admin's analytics page (docs/setup/cloudflare.md). leave the token empty and the page just links out
+CF_ACCOUNT_ID=
+CF_ANALYTICS_TOKEN=
+CF_WEB_ANALYTICS_SITE_TAG=

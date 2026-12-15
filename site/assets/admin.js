@@ -2478,6 +2478,90 @@ function showSignIn() {
   });
 }
 
+/* ---------- visitors: cloudflare web analytics' totals, on the analytics page (server/visitors.js) ---------- */
+// visits and page views, a bar per day, the most opened pages, where people came from and devices. the period
+// picked is remembered in this browser. until the key is set in cloudflare, it says so and the links still work
+const VISIT_KEY = 'jka_admin_visit_period';
+const VISIT_WORDS = { '7d': 'in the last 7 days', '30d': 'in the last 30 days' };
+const visitsWord = (n) => (n === 1 ? '1 visit' : n.toLocaleString('en-US') + ' visits');
+const viewsWord = (n) => (n === 1 ? '1 page view' : n.toLocaleString('en-US') + ' page views');
+const pageName = (p) => (p === '/' ? 'home' : p);
+function shortDay(d) {
+  const [y, m, dd] = d.split('-').map(Number);
+  return FULL_MONTHS[m - 1] + ' ' + dd;
+}
+// rows like "where buyers come from": a name, its number and a bar for its share of the biggest
+function visitRows(list, rows, name, count, word) {
+  list.textContent = '';
+  const top = rows.reduce((n, r) => Math.max(n, r[count]), 0) || 1;
+  if (!rows.length) { list.appendChild(el('li', 'caption', 'nothing yet.')); return; }
+  rows.forEach((r) => {
+    const li = el('li', 'heard-row');
+    li.appendChild(el('span', 'heard-name', name(r)));
+    li.appendChild(el('span', 'heard-nums', word(r[count])));
+    const bar = el('span', 'heard-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = el('span');
+    fill.style.width = Math.max(2, Math.round((r[count] / top) * 100)) + '%';
+    bar.appendChild(fill);
+    li.appendChild(bar);
+    list.appendChild(li);
+  });
+}
+function paintVisitors(data) {
+  const state = $('[data-visit-state]');
+  const report = $('[data-visit-report]');
+  if (!data.configured) {
+    state.textContent = 'connect cloudflare to see visitors here. the steps are in docs/setup/cloudflare.md, under "visitors on /admin".';
+    report.hidden = true;
+    return;
+  }
+  if (data.error) {
+    state.textContent = 'cloudflare didn\'t give us the numbers just now. it said: ' + data.error;
+    report.hidden = true;
+    return;
+  }
+  state.textContent = visitsWord(data.visits) + ' and ' + viewsWord(data.views) + ' ' + (VISIT_WORDS[data.period] || '') + '.';
+  report.hidden = false;
+  // a bar per day, tallest day full height. the words for each day are in the fold under it
+  const chart = $('[data-visit-days]');
+  chart.textContent = '';
+  const most = data.days.reduce((n, d) => Math.max(n, d.visits), 0) || 1;
+  data.days.forEach((d) => {
+    const bar = el('span', 'visit-day');
+    bar.style.height = Math.max(2, Math.round((d.visits / most) * 100)) + '%';
+    bar.title = shortDay(d.date) + ': ' + visitsWord(d.visits);
+    chart.appendChild(bar);
+  });
+  const daylist = $('[data-visit-daylist]');
+  daylist.textContent = '';
+  data.days.slice().reverse().forEach((d) => {
+    const p = el('p');
+    p.appendChild(el('strong', null, shortDay(d.date) + ': '));
+    p.appendChild(document.createTextNode(visitsWord(d.visits) + ', ' + viewsWord(d.views)));
+    daylist.appendChild(p);
+  });
+  visitRows($('[data-visit-pages]'), data.pages, (r) => pageName(r.path), 'views', viewsWord);
+  visitRows($('[data-visit-from]'), data.from, (r) => r.name, 'visits', visitsWord);
+  visitRows($('[data-visit-devices]'), data.devices, (r) => r.type, 'visits', visitsWord);
+}
+async function loadVisitors(period) {
+  document.querySelectorAll('[data-visit-periods] [data-period]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.period === period ? 'true' : 'false'));
+  $('[data-visit-state]').textContent = 'one moment, asking cloudflare.';
+  try { paintVisitors(await api('GET', '/api/admin/visitors?period=' + period)); } catch (e) { $('[data-visit-state]').textContent = RESTING; }
+}
+function wireVisitors() {
+  let period = '7d';
+  try { const saved = localStorage.getItem(VISIT_KEY); if (VISIT_WORDS[saved]) period = saved; } catch (e) {}
+  document.querySelectorAll('[data-visit-periods] [data-period]').forEach((b) => {
+    b.addEventListener('click', () => {
+      try { localStorage.setItem(VISIT_KEY, b.dataset.period); } catch (e) {}
+      loadVisitors(b.dataset.period);
+    });
+  });
+  loadVisitors(period);
+}
+
 async function open() {
   gate('one moment.');
   let me;
@@ -2508,6 +2592,7 @@ async function open() {
   loadCodes();
   loadCollectors();
   wireHeard();
+  wireVisitors();
   wireMedia();
   loadMedia();
   loadReviews();

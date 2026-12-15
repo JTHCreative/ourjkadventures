@@ -866,6 +866,12 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .heard-nums { font-size: 16px; color: var(--ink-soft); text-align: right; }
 .heard-bar { grid-column: 1 / -1; height: 10px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden; }
 .heard-bar span { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
+.visit-periods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.visit-report { display: flex; flex-direction: column; gap: var(--space-2); }
+.visit-report[hidden] { display: none; }
+.visit-days { display: flex; align-items: flex-end; gap: 3px; height: 96px; margin-top: var(--space-3); padding-bottom: 2px; border-bottom: 1.5px solid var(--line); }
+.visit-day { flex: 1 1 0; min-width: 2px; border-radius: 3px 3px 0 0; background: var(--accent); }
+.visit-head { font-size: 18px; line-height: 24px; font-weight: 500; margin: var(--space-4) 0 0; }
 .heard-months { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0; }
 .heard-months p { margin: 0; }
 @media (max-width: 480px) { .heard-periods { grid-template-columns: repeat(2, minmax(0, 1fr)); } .heard-period:nth-child(3) { border-left: 0; } .heard-period:nth-child(n+3) { border-top: 1.5px solid var(--line); } }
