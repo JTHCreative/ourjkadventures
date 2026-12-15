@@ -239,8 +239,19 @@
       </section>
 
       <section class="card clean admin-card" aria-labelledby="admin-ads-title">
-        <h2 class="admin-title" id="admin-ads-title">meta ads</h2>
-        <p class="caption">shortcuts to meta's own pages, each in a new tab. sign in there with the account that runs our ads. meta shows counts and groups you can advertise to, never who the people are.</p>
+        <!-- the id stays admin-ads-title (it was "meta ads"): saved menu order, groups and the open page are kept by it -->
+        <h2 class="admin-title" id="admin-ads-title">analytics</h2>
+        <p class="caption">shortcuts to the pages that count our visitors, each in a new tab. they show totals, never who the people are.</p>
+
+        <h3 class="admin-subtitle">cloudflare analytics</h3>
+        <p class="caption">every visit to the website, counted without cookies. sign in with the account that runs the website.</p>
+        <ul class="admin-shortcuts">
+          <li><a href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener">visitors</a><span class="caption">web analytics: visits and page views each day, the most opened pages, where people came from (instagram, google) and what device they're on.</span></li>
+          <li><a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">website health</a><span class="caption">workers and pages, then our site, then metrics: every request and any errors. much bigger numbers than visits, as each picture counts too.</span></li>
+        </ul>
+
+        <h3 class="admin-subtitle">meta ads</h3>
+        <p class="caption">sign in there with the account that runs our ads. meta shows counts and groups you can advertise to, never who the people are.</p>
         <ul class="admin-shortcuts">
           <li><a data-ads-link="overview" href="https://business.facebook.com/events_manager2" target="_blank" rel="noopener">website activity</a><span class="caption">events manager: how many page views, pins viewed, adds to bag and orders the site sent each day.</span></li>
           <li><a data-ads-link="test_events" href="https://business.facebook.com/events_manager2" target="_blank" rel="noopener">test events</a><span class="caption">events manager: watch events arrive as you click around the site, to check it's working.</span></li>

@@ -19,6 +19,7 @@
 //   POST /api/admin/preorder  { slug, preorder: true|false, date: "2026-12-15" }  (the date is required to switch on)  pre-order: off sale (whatever the available switch says),
 //                             shows "being made now" and "email me when it's here", no "i'm interested"
 //   POST /api/admin/early  { slug, early: true|false }  collectors first: only accounts with a first look can buy it
+//   POST /api/admin/new    { slug, new: true|false }    a "new" bubble on the pin on the pup club board
 //   POST /api/admin/preorder-date  { slug, date: "2026-12-15" }  when a pre-order pin is expected in stock and shipping
 //   GET  /api/admin/notify   who is waiting for an "it's here" email (and who's had it), per product, and today's email count
 //   POST /api/admin/notify   { slug }  send "it's here" to everyone waiting for it (up to today's allowance)
@@ -68,7 +69,7 @@ import { pendingReviews, setReviewStatus, REVIEW_STATUSES, ownerPhoto, shownRevi
 import { siteProducts, siteKeys, readLinks, saveLinks, freshCatalog, readFeatured, saveFeatured, stockOf, MAX_FEATURED, forgetCatalog } from './catalog.js';
 import { squareConfigured, squareMode, listVariations, stockCounts } from './square.js';
 import { instagramStatus } from './instagram.js';
-import { readAvailability, setAvailable, readPreorder, setPreorder, readEarly, setEarly, readInterest, readAsked, closeRound, readPreorderDates, setPreorderDate, cleanDate } from './interest.js';
+import { readAvailability, setAvailable, readPreorder, setPreorder, readEarly, setEarly, readNew, setNew, readInterest, readAsked, closeRound, readPreorderDates, setPreorderDate, cleanDate } from './interest.js';
 import { shopToday } from './preorder-words.js';
 import { notifySummary, sendItsHere, removeWaiting, restoreWaiting } from './notify.js';
 import { adminMedia, addMedia, removeMedia, editMedia, orderMedia } from './media.js';
@@ -207,6 +208,18 @@ export async function admin(request, env, fetchFn = fetch) {
       await setEarly(env, body.slug, body.early, fetchFn);
       forgetCatalog();
       return json({ slug: body.slug, early: body.early });
+    }
+
+    if (route === 'new') {
+      // marked new by hand: a small "new" bubble on the pin on the pup club board, until switched off. pins only
+      if (request.method !== 'POST') return json({ error: 'method' }, 405);
+      const body = await readJson(request);
+      if (typeof body.new !== 'boolean') return json({ error: 'new must be true or false' }, 400);
+      const pins = new Set((await siteProducts(env, request.url)).items.filter((p) => p.kind === 'pin').map((p) => p.slug));
+      if (typeof body.slug !== 'string' || !pins.has(body.slug)) return json({ error: 'unknown pin' }, 400);
+      await setNew(env, body.slug, body.new, fetchFn);
+      forgetCatalog();
+      return json({ slug: body.slug, new: body.new });
     }
 
     if (route === 'preorder') {
@@ -474,7 +487,9 @@ async function productLinks(request, env, fetchFn) {
   const preorderDates = await readPreorderDates(env, fetchFn);
   const onEarly = await readEarly(env, fetchFn);
   const early = Object.fromEntries(slugs.map((s) => [s, onEarly[s] === true]));
-  return { mode: squareMode(env), products: keys, links, square, squareError, available, preorder, early, preorderDates, today: shopToday(), interest: await readInterest(env, fetchFn),
+  const onNew = await readNew(env, fetchFn);
+  const newPins = Object.fromEntries(slugs.map((s) => [s, onNew[s] === true]));
+  return { mode: squareMode(env), products: keys, links, square, squareError, available, preorder, early, newPins, preorderDates, today: shopToday(), interest: await readInterest(env, fetchFn),
     // how many asked in the last round, for products that arrived and had their "it's here" sent
     asked: await readAsked(env, fetchFn) };
 }
