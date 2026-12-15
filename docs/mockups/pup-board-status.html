@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mockup: what's ready on the pup club board. j+k adventures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* ---- the site's own tokens and a few of its styles, copied from site/assets/styles.css ---- */
+:root {
+  --cream-50: #f9f9f7; --cream-100: #f4f3ef; --cream-200: #efeee8; --cream-300: #eae8e0; --cream-400: #e5e3d9;
+  --parchment: #efe6dd; --ink-900: #3a3532; --ink-600: #5d5d5d; --ink-500: #6a645e;
+  --balloon-500: #bf5249; --balloon-700: #a8423a; --balloon-100: #f0d9d4;
+  --honey-400: #e9a75f; --honey-600: #c58446; --honey-800: #8a5a1c; --honey-100: #f6e3c8;
+  --cobalt-700: #10407b; --cobalt-100: #d6dfeb;
+  --surface: var(--cream-50); --surface-raised: var(--cream-100); --surface-sunken: var(--cream-300);
+  --surface-paper: var(--parchment); --line: var(--cream-400); --line-strong: #86807a;
+  --ink: var(--ink-900); --ink-soft: var(--ink-600); --ink-muted: var(--ink-500);
+  --accent: var(--balloon-500); --honey: var(--honey-400); --cobalt: var(--cobalt-700); --focus-ring: var(--cobalt-700);
+  --felt: #151515;
+  --font-serif: "EB Garamond", Garamond, "Iowan Old Style", Georgia, serif;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-sm: 6px; --radius-md: 12px; --radius-lg: 20px; --radius-pill: 999px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; font-family: var(--font-serif); font-size: 18px; line-height: 28px; color: var(--ink);
+  background: var(--surface); -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1040px; margin: 0 auto; padding: var(--space-7) var(--space-4); }
+.eyebrow { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: .12em; color: var(--honey-800); margin: 0; }
+.display { font-size: 56px; line-height: 58px; color: var(--ink-soft); font-weight: 400; margin: var(--space-2) 0 0; }
+.muted { color: var(--ink-muted); }
+h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--space-7) 0 var(--space-2); }
+.mock-note { max-width: 720px; margin: 0 0 var(--space-5); }
+.mock-note li { margin-bottom: var(--space-1); }
+
+/* ---- mockup-only bar: not part of the design ---- */
+.mock-bar {
+  max-width: 760px; margin: 0 0 var(--space-6); padding: var(--space-3) var(--space-4);
+  border: 1.5px dashed var(--line-strong); border-radius: var(--radius-md); background: var(--cream-200);
+  font-size: 16px; line-height: 24px;
+}
+
+/* ---- the board, as on pup-club.html ---- */
+.pup-frame {
+  position: relative; padding: 18px; border-radius: 10px;
+  background: linear-gradient(135deg, #ebd6ae 0%, #dcc093 38%, #e6cea5 68%, #d4b688 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 3px rgba(120,80,40,.28), 0 2px 4px rgba(58,53,50,.14), 0 20px 40px rgba(58,53,50,.20);
+}
+.pup-felt {
+  position: relative; border-radius: 4px; padding: var(--space-5) var(--space-3);
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-3) var(--space-2); align-items: start;
+  background-color: var(--felt);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  box-shadow: inset 0 4px 12px rgba(0,0,0,.75), inset 0 0 0 1px rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.4);
+}
+.pup-pin {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  color: inherit; text-decoration: none; border-radius: 14px; cursor: pointer;
+}
+.pin-spot { position: relative; width: 100%; aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; }
+.pin-spot img {
+  width: 74%; height: 74%; object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.75)) drop-shadow(0 6px 8px rgba(0,0,0,.5));
+}
+.pup-pin:focus-visible { outline: 2px solid var(--honey-100); outline-offset: 2px; }
+
+/* not here yet: a "ghost". faded, but still the dog, still tappable (it opens the "i'm interested!" panel) */
+.pup-pin.is-ghost .pin-spot img { opacity: .45; filter: saturate(.35) drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+
+/* ---- the paper tag (desktop, and phone version 1) ---- */
+.tag {
+  display: inline-block; margin-top: -10px; padding: 1px 10px 1px 18px; position: relative;
+  font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: .02em; white-space: nowrap;
+  border-radius: 3px 6px 6px 3px; box-shadow: 0 2px 4px rgba(0,0,0,.45);
+  transform: rotate(-2deg);
+}
+/* the punched hole a tag string would go through */
+.tag::before {
+  content: ""; position: absolute; left: 6px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 50%; background: var(--felt); box-shadow: inset 0 1px 1px rgba(0,0,0,.5);
+}
+.tag--new      { background: var(--honey-100); color: var(--honey-800); }
+.tag--pre      { background: var(--parchment); color: var(--ink); }
+.tag--soldout  { background: var(--cream-300); color: var(--ink-muted); }
+.tag--first    { background: var(--cobalt-100); color: var(--cobalt-700); }
+
+/* the hover bubble, shown open on one pin so you can see its second line */
+.bubble {
+  position: absolute; left: 50%; top: 4px; transform: translate(-50%, -100%); z-index: 6;
+  padding: 5px 14px; border-radius: 16px; background: #fcfcfa; color: var(--ink);
+  font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: .02em; white-space: nowrap; text-align: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+.bubble small { display: block; font-size: 16px; font-weight: 400; color: var(--ink-muted); }
+.bubble::after {
+  content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; background: #fcfcfa;
+  transform: translateX(-50%) rotate(45deg); border-radius: 0 0 3px 0;
+}
+
+/* ---- the one line above the board that explains the ghosts (and, on phone version 2, the symbols) ---- */
+.board-key {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-3); font-size: 16px; line-height: 24px; color: var(--ink-muted);
+}
+.board-key span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.key-ghost { width: 18px; height: 18px; border-radius: 50%; border: 1.5px dashed var(--line-strong); display: inline-block; }
+
+/* ---- desktop size ---- */
+.desk { max-width: 760px; }
+
+/* ---- phones ---- */
+.phones { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-start; }
+.phone-col { flex: 0 0 360px; }
+.phone-col h3 { font-size: 22px; line-height: 28px; font-weight: 600; margin: 0 0 var(--space-1); }
+.phone-col > p { font-size: 16px; line-height: 24px; margin: 0 0 var(--space-3); max-width: 360px; }
+.phone {
+  width: 360px; border: 1px solid rgba(58,53,50,.25); border-radius: 28px; overflow: hidden;
+  background: var(--surface); box-shadow: 0 12px 32px rgba(58,53,50,.18);
+}
+.phone-screen { padding: var(--space-5) var(--space-4) var(--space-6); }
+.phone-screen .eyebrow { font-size: 18px; line-height: 24px; }
+.phone-screen .display { font-size: 40px; line-height: 44px; margin-bottom: var(--space-4); }
+.phone .pup-frame { padding: 12px; }
+.phone .pup-felt { padding: var(--space-4) var(--space-2); gap: var(--space-2) 2px; }
+
+/* phone version 1: the tag sits under the pin, a little smaller padding so the words fit in a 70px column */
+.v1 .tag { padding: 0 6px 0 6px; transform: none; border-radius: 4px; text-align: center; white-space: normal; line-height: 18px; margin-top: -6px; max-width: 100%; }
+.v1 .tag::before { display: none; }
+.v1 .tag { white-space: nowrap; }
+.v1 .tag--first { white-space: normal; }
+
+/* phone version 2: a round badge on the pin's corner, with a symbol; the key above says what each means */
+.badge {
+  position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+.badge svg, .key-badge svg { width: 14px; height: 14px; }
+.key-badge { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.b--new     { background: var(--honey-100); color: var(--honey-800); }
+.b--pre     { background: var(--parchment); color: var(--ink); }
+.b--soldout { background: var(--cream-300); color: var(--ink-muted); }
+.b--first   { background: var(--cobalt-100); color: var(--cobalt-700); }
+
+.legend-table { border-collapse: collapse; font-size: 16px; line-height: 24px; margin: var(--space-3) 0 var(--space-5); }
+.legend-table th, .legend-table td { text-align: left; padding: var(--space-2) var(--space-4) var(--space-2) 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.legend-table th { font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <div class="mock-bar">
+    <strong>mockup only.</strong> the statuses below are made up to show every kind of pin at once, not the real shop:
+    goldie and pomeranian are "new", rottweiler is on pre-order, aussie is sold out, shiba is for collectors first,
+    and the cavalier, french bulldog and yorkie aren't in the shop yet. the rest are ready now and get no mark at all.
+  </div>
+
+  <p class="eyebrow">pup club</p>
+  <h1 class="display">the pack.</h1>
+
+  <!-- ======================= desktop ======================= -->
+  <h2 class="mock-h">on a computer</h2>
+  <ul class="mock-note muted">
+    <li>pins you can buy get nothing: the board's normal look means "ready now".</li>
+    <li>one paper tag at most per pin, in plain words. the rottweiler shows its hover bubble with a second line for the date.</li>
+    <li>pins not here yet are faded "ghosts". the line above the board says what that means, and they still open when tapped.</li>
+  </ul>
+  <div class="desk">
+    <p class="board-key"><span><i class="key-ghost" aria-hidden="true"></i>faded pins aren't in the shop yet. tap one to say you're interested.</span></p>
+    <div class="pup-frame"><div class="pup-felt" data-board="desk"></div></div>
+  </div>
+
+  <!-- ======================= phones ======================= -->
+  <h2 class="mock-h">on a phone, two ways</h2>
+  <p class="mock-note muted">both at 360px wide, the narrowest phone we design for. the pins are about 70px across here.</p>
+
+  <div class="phones">
+    <div class="phone-col">
+      <h3>1. words under the pin</h3>
+      <p class="muted">the same tags as on a computer, sitting just under the pin. nothing to learn, but tagged rows get a little taller and "collectors first" wraps onto two lines.</p>
+      <div class="phone v1"><div class="phone-screen">
+        <p class="eyebrow">pup club</p>
+        <h1 class="display">the pack.</h1>
+        <p class="board-key"><span><i class="key-ghost" aria-hidden="true"></i>faded pins aren't in the shop yet.</span></p>
+        <div class="pup-frame"><div class="pup-felt" data-board="v1"></div></div>
+      </div></div>
+    </div>
+
+    <div class="phone-col">
+      <h3>2. symbols and a key</h3>
+      <p class="muted">a small round badge on each pin's corner, with a key right above the board. the grid stays even, but people have to glance up to learn the symbols.</p>
+      <div class="phone v2"><div class="phone-screen">
+        <p class="eyebrow">pup club</p>
+        <h1 class="display">the pack.</h1>
+        <p class="board-key" data-key="v2"></p>
+        <div class="pup-frame"><div class="pup-felt" data-board="v2"></div></div>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- ======================= the rules ======================= -->
+  <h2 class="mock-h">what each pin shows</h2>
+  <table class="legend-table">
+    <thead><tr><th>kind of pin</th><th>on the board</th><th>a screen reader hears</th></tr></thead>
+    <tbody>
+      <tr><td>ready now</td><td>nothing</td><td>"beagle pin, $12"</td></tr>
+      <tr><td>new</td><td>"new" tag (honey)</td><td>"goldie pin, new, $12"</td></tr>
+      <tr><td>on pre-order</td><td>"pre-order" tag (paper); date in the bubble</td><td>"rottweiler pin, pre-order, ships around january 20"</td></tr>
+      <tr><td>sold out</td><td>"sold out" tag (grey)</td><td>"aussie pin, sold out"</td></tr>
+      <tr><td>collectors first</td><td>"collectors first" tag (blue)</td><td>"shiba pin, with our collectors first"</td></tr>
+      <tr><td>not here yet</td><td>faded pin, no tag</td><td>"yorkie pin, not in the shop yet"</td></tr>
+    </tbody>
+  </table>
+  <p class="mock-note muted">only one tag per pin. if more than one fits, the first of these wins: sold out, collectors first, pre-order, new.
+    no glow, pulse or countdown on any of them, and every pin stays in its usual spot.</p>
+</main>
+
+<script>
+(function () {
+  var IMG = '../../site/assets/img/pins/';
+  var ORDER = ['aussie', 'beagle', 'cavalier', 'corgi', 'dachshund', 'doodle', 'french-bulldog', 'german-shepherd', 'golden',
+    'husky', 'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'yorkie'];
+  var NAME = { 'french-bulldog': 'french bulldog', 'german-shepherd': 'german shepherd', 'golden': 'goldie', 'pit-bull': 'pit bull' };
+  // made-up statuses for the mockup
+  var STATUS = { golden: 'new', pomeranian: 'new', rottweiler: 'pre', aussie: 'soldout', shiba: 'first',
+    cavalier: 'ghost', 'french-bulldog': 'ghost', yorkie: 'ghost' };
+  var WORDS = { new: 'new', pre: 'pre‑order', soldout: 'sold out', first: 'collectors first' };
+  var ICON = {
+    new: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5 9.6 6.4 15.5 8 9.6 9.6 8 15.5 6.4 9.6 0.5 8 6.4 6.4z"/></svg>',
+    pre: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8l2.5 1.6"/></svg>',
+    soldout: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/></svg>',
+    first: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 12.5h12l1-8-4 3-3-5-3 5-4-3z"/></svg>'
+  };
+  var SPOKEN = { new: 'new', pre: 'pre-order, ships around january 20', soldout: 'sold out', first: 'with our collectors first', ghost: 'not in the shop yet' };
+
+  function build(board, kind) {
+    ORDER.forEach(function (s) {
+      var st = STATUS[s], name = NAME[s] || s.replace('-', ' ');
+      var a = document.createElement('a');
+      a.className = 'pup-pin' + (st === 'ghost' ? ' is-ghost' : '');
+      a.href = '#';
+      a.setAttribute('aria-label', name + ' pin' + (st ? ', ' + SPOKEN[st] : ', $12'));
+      var spot = document.createElement('span');
+      spot.className = 'pin-spot';
+      spot.innerHTML = '<img src="' + IMG + s + '.webp" alt="">';
+      a.appendChild(spot);
+      if (st && st !== 'ghost') {
+        if (kind === 'v2') {
+          var b = document.createElement('span');
+          b.className = 'badge b--' + st;
+          b.innerHTML = ICON[st];
+          spot.appendChild(b);
+        } else {
+          var t = document.createElement('span');
+          t.className = 'tag tag--' + st;
+          t.textContent = WORDS[st];
+          a.appendChild(t);
+        }
+      }
+      if (kind === 'desk' && s === 'rottweiler') {
+        var bub = document.createElement('span');
+        bub.className = 'bubble';
+        bub.innerHTML = 'rottweiler woof!<small>pre-order · ships around jan 20</small>';
+        spot.appendChild(bub);
+      }
+      board.appendChild(a);
+    });
+  }
+  document.querySelectorAll('[data-board]').forEach(function (b) { build(b, b.getAttribute('data-board')); });
+
+  var key = document.querySelector('[data-key="v2"]');
+  ['new', 'pre', 'soldout', 'first'].forEach(function (st) {
+    var sp = document.createElement('span');
+    sp.innerHTML = '<i class="key-badge b--' + st + '">' + ICON[st] + '</i>' + WORDS[st];
+    key.appendChild(sp);
+  });
+  var g = document.createElement('span');
+  g.innerHTML = '<i class="key-ghost" aria-hidden="true"></i>faded: not in the shop yet';
+  key.appendChild(g);
+})();
+</script>
+</body>
+</html>
