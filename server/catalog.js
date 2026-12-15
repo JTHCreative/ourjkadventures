@@ -20,7 +20,7 @@
 import { configured, firestoreGet, firestoreSet } from './firebase.js';
 import { isShopOpen } from './shop.js';
 import { squareConfigured, squareMode, getVariations, getModifiers, stockCounts } from './square.js';
-import { readShopStates, isAvailable, isPreorder, isEarly, readTallies } from './interest.js';
+import { readShopStates, isAvailable, isPreorder, isEarly, isNew, readTallies } from './interest.js';
 import { preorderDateFor } from './preorder-words.js';
 import { emailConfigured } from './email.js';
 import { stateList, GIFT_MAX } from './ship-to.js';
@@ -99,12 +99,13 @@ async function build(env, origin, fetchFn) {
   let preorder = {};
   let dates = {};
   let early = {};
+  let fresh = {};
   let modifiers = [];
   let ok = true;
   try {
     if (configured(env)) {
       links = await readLinks(env, fetchFn);
-      ({ available: availability, preorder, dates, early } = await readShopStates(env, fetchFn));
+      ({ available: availability, preorder, dates, early, fresh } = await readShopStates(env, fetchFn));
     }
     const ids = [...new Set(Object.values(links))];
     if (ids.length && squareConfigured(env)) {
@@ -145,6 +146,8 @@ async function build(env, origin, fetchFn) {
     const preorderDate = onPreorder ? preorderDateFor(dates[p.slug]) : null;
     // collectors first: for sale, but only to accounts with a first look (checkout checks). only pins
     const collectorsFirst = p.kind === 'pin' && isEarly(early, p.slug) && (available || !!preorderDate);
+    // marked new by the owner: a "new" badge on the pup club board. only pins, and only while it's in the shop
+    const markedNew = p.kind === 'pin' && isNew(fresh, p.slug) && (available || !!preorderDate);
     // not available: no sizes, no price and nothing in byKey, so checkout can't sell it either.
     // on pre-order with a date: sold at its Square price without looking at the shelf or Square's "sold out" tick (the
     // pins are being made, so Square rightly calls them sold out), and ships around its pre-order date
@@ -165,7 +168,8 @@ async function build(env, origin, fetchFn) {
       interest_round: rounds[p.slug] || 0,
       // when it's expected in stock and shipping, "2026-12-15". only while on pre-order with a date
       ...(preorderDate ? { preorder_date: preorderDate } : {}),
-      ...(collectorsFirst ? { early: true } : {})
+      ...(collectorsFirst ? { early: true } : {}),
+      ...(markedNew ? { new: true } : {})
     };
   });
 
