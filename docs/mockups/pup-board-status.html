@@ -70,6 +70,10 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
 
 /* not here yet: a "ghost". faded, but still the dog, still tappable (it opens the "i'm interested!" panel) */
 .pup-pin.is-ghost .pin-spot img { opacity: .45; filter: saturate(.35) drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+.pup-pin.is-ghost .pin-spot::before {
+  content: ""; position: absolute; inset: 6%; border-radius: 50%;
+  border: 1.5px dashed rgba(246, 227, 200, .6); /* honey-100, see-through */
+}
 
 /* ---- the paper tag (desktop, and phone version 1) ---- */
 .tag {
@@ -107,10 +111,16 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
   margin: 0 0 var(--space-3); font-size: 16px; line-height: 24px; color: var(--ink-muted);
 }
 .board-key span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.key-ghost { width: 18px; height: 18px; border-radius: 50%; border: 1.5px dashed var(--line-strong); display: inline-block; }
+.key-ghost { width: 22px; height: 22px; border-radius: 50%; border: 1.5px dashed var(--line-strong); display: inline-block; }
 
 /* ---- desktop size ---- */
 .desk { max-width: 760px; }
+.desk .badge { width: 34px; height: 34px; top: 8px; right: 12%; }
+.desk .badge svg { width: 20px; height: 20px; }
+.desk .board-key { font-size: 18px; line-height: 28px; }
+.desk .key-badge { width: 28px; height: 28px; }
+.desk .key-badge svg { width: 16px; height: 16px; }
+.phone .bubble { font-size: 16px; }
 
 /* ---- phones ---- */
 .phones { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-start; }
@@ -162,61 +172,43 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
   <p class="eyebrow">pup club</p>
   <h1 class="display">the pack.</h1>
 
-  <!-- ======================= desktop ======================= -->
   <h2 class="mock-h">on a computer</h2>
   <ul class="mock-note muted">
+    <li>the same symbols and key as on a phone, so it's one thing to learn wherever someone visits.</li>
     <li>pins you can buy get nothing: the board's normal look means "ready now".</li>
-    <li>one paper tag at most per pin, in plain words. the rottweiler shows its hover bubble with a second line for the date.</li>
-    <li>pins not here yet are faded "ghosts". the line above the board says what that means, and they still open when tapped.</li>
+    <li>hovering a pin says it in words too: the rottweiler's bubble has a second line with its date.</li>
+    <li>pins not here yet are faded, with a dashed ring like a pencilled spot waiting for its pin. they still open when tapped.</li>
   </ul>
   <div class="desk">
-    <p class="board-key"><span><i class="key-ghost" aria-hidden="true"></i>faded pins aren't in the shop yet. tap one to say you're interested.</span></p>
+    <p class="board-key" data-key></p>
     <div class="pup-frame"><div class="pup-felt" data-board="desk"></div></div>
   </div>
 
-  <!-- ======================= phones ======================= -->
-  <h2 class="mock-h">on a phone, two ways</h2>
-  <p class="mock-note muted">both at 360px wide, the narrowest phone we design for. the pins are about 70px across here.</p>
-
+  <h2 class="mock-h">on a phone</h2>
+  <p class="mock-note muted">360px wide, the narrowest phone we design for. holding a pin shows the same bubble (shown on the rottweiler), and a tap opens it with the full words.</p>
   <div class="phones">
-    <div class="phone-col">
-      <h3>1. words under the pin</h3>
-      <p class="muted">the same tags as on a computer, sitting just under the pin. nothing to learn, but tagged rows get a little taller and "collectors first" wraps onto two lines.</p>
-      <div class="phone v1"><div class="phone-screen">
-        <p class="eyebrow">pup club</p>
-        <h1 class="display">the pack.</h1>
-        <p class="board-key"><span><i class="key-ghost" aria-hidden="true"></i>faded pins aren't in the shop yet.</span></p>
-        <div class="pup-frame"><div class="pup-felt" data-board="v1"></div></div>
-      </div></div>
-    </div>
-
-    <div class="phone-col">
-      <h3>2. symbols and a key</h3>
-      <p class="muted">a small round badge on each pin's corner, with a key right above the board. the grid stays even, but people have to glance up to learn the symbols.</p>
-      <div class="phone v2"><div class="phone-screen">
-        <p class="eyebrow">pup club</p>
-        <h1 class="display">the pack.</h1>
-        <p class="board-key" data-key="v2"></p>
-        <div class="pup-frame"><div class="pup-felt" data-board="v2"></div></div>
-      </div></div>
-    </div>
+    <div class="phone"><div class="phone-screen">
+      <p class="eyebrow">pup club</p>
+      <h1 class="display">the pack.</h1>
+      <p class="board-key" data-key></p>
+      <div class="pup-frame"><div class="pup-felt" data-board="phone"></div></div>
+    </div></div>
   </div>
 
-  <!-- ======================= the rules ======================= -->
   <h2 class="mock-h">what each pin shows</h2>
   <table class="legend-table">
-    <thead><tr><th>kind of pin</th><th>on the board</th><th>a screen reader hears</th></tr></thead>
+    <thead><tr><th>kind of pin</th><th>on the board</th><th>in the bubble</th><th>a screen reader hears</th></tr></thead>
     <tbody>
-      <tr><td>ready now</td><td>nothing</td><td>"beagle pin, $12"</td></tr>
-      <tr><td>new</td><td>"new" tag (honey)</td><td>"goldie pin, new, $12"</td></tr>
-      <tr><td>on pre-order</td><td>"pre-order" tag (paper); date in the bubble</td><td>"rottweiler pin, pre-order, ships around january 20"</td></tr>
-      <tr><td>sold out</td><td>"sold out" tag (grey)</td><td>"aussie pin, sold out"</td></tr>
-      <tr><td>collectors first</td><td>"collectors first" tag (blue)</td><td>"shiba pin, with our collectors first"</td></tr>
-      <tr><td>not here yet</td><td>faded pin, no tag</td><td>"yorkie pin, not in the shop yet"</td></tr>
+      <tr><td>ready now</td><td>nothing</td><td>"beagle woof!"</td><td>"beagle pin, $12"</td></tr>
+      <tr><td>new</td><td>&#10022; honey badge</td><td>"new"</td><td>"goldie pin, new, $12"</td></tr>
+      <tr><td>on pre-order</td><td>clock, paper badge</td><td>"pre-order &middot; ships around jan 20"</td><td>"rottweiler pin, pre-order, ships around january 20"</td></tr>
+      <tr><td>sold out</td><td>short bar, grey badge</td><td>"sold out"</td><td>"aussie pin, sold out"</td></tr>
+      <tr><td>collectors first</td><td>crown, blue badge</td><td>"with our collectors first"</td><td>"shiba pin, with our collectors first"</td></tr>
+      <tr><td>not here yet</td><td>faded, dashed ring</td><td>"not in the shop yet"</td><td>"yorkie pin, not in the shop yet"</td></tr>
     </tbody>
   </table>
-  <p class="mock-note muted">only one tag per pin. if more than one fits, the first of these wins: sold out, collectors first, pre-order, new.
-    no glow, pulse or countdown on any of them, and every pin stays in its usual spot.</p>
+  <p class="mock-note muted">one badge per pin. if more than one fits, the first of these wins: sold out, collectors first, pre-order, new.
+    the key only lists the ones on the board right now. no glow, pulse or countdown, and every pin stays in its usual spot.</p>
 </main>
 
 <script>
@@ -232,7 +224,7 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
   var ICON = {
     new: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0.5 9.6 6.4 15.5 8 9.6 9.6 8 15.5 6.4 9.6 0.5 8 6.4 6.4z"/></svg>',
     pre: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8l2.5 1.6"/></svg>',
-    soldout: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/></svg>',
+    soldout: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg>',
     first: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 12.5h12l1-8-4 3-3-5-3 5-4-3z"/></svg>'
   };
   var SPOKEN = { new: 'new', pre: 'pre-order, ships around january 20', soldout: 'sold out', first: 'with our collectors first', ghost: 'not in the shop yet' };
@@ -249,7 +241,7 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
       spot.innerHTML = '<img src="' + IMG + s + '.webp" alt="">';
       a.appendChild(spot);
       if (st && st !== 'ghost') {
-        if (kind === 'v2') {
+        if (true) {
           var b = document.createElement('span');
           b.className = 'badge b--' + st;
           b.innerHTML = ICON[st];
@@ -261,7 +253,7 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
           a.appendChild(t);
         }
       }
-      if (kind === 'desk' && s === 'rottweiler') {
+      if (s === 'rottweiler') {
         var bub = document.createElement('span');
         bub.className = 'bubble';
         bub.innerHTML = 'rottweiler woof!<small>pre-order · ships around jan 20</small>';
@@ -272,15 +264,16 @@ h2.mock-h { font-size: 28px; line-height: 34px; font-weight: 500; margin: var(--
   }
   document.querySelectorAll('[data-board]').forEach(function (b) { build(b, b.getAttribute('data-board')); });
 
-  var key = document.querySelector('[data-key="v2"]');
-  ['new', 'pre', 'soldout', 'first'].forEach(function (st) {
-    var sp = document.createElement('span');
-    sp.innerHTML = '<i class="key-badge b--' + st + '">' + ICON[st] + '</i>' + WORDS[st];
-    key.appendChild(sp);
+  document.querySelectorAll('[data-key]').forEach(function (key) {
+    ['new', 'pre', 'soldout', 'first'].forEach(function (st) {
+      var sp = document.createElement('span');
+      sp.innerHTML = '<i class="key-badge b--' + st + '" aria-hidden="true">' + ICON[st] + '</i>' + WORDS[st];
+      key.appendChild(sp);
+    });
+    var g = document.createElement('span');
+    g.innerHTML = '<i class="key-ghost" aria-hidden="true"></i>faded: not in the shop yet';
+    key.appendChild(g);
   });
-  var g = document.createElement('span');
-  g.innerHTML = '<i class="key-ghost" aria-hidden="true"></i>faded: not in the shop yet';
-  key.appendChild(g);
 })();
 </script>
 </body>
