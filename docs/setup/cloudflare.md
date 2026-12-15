@@ -66,3 +66,24 @@ Gmail > Settings > **Accounts and Import** > **Send mail as** > Add another emai
 
 ## Every update after this
 Push to `main` and Cloudflare publishes in about a minute.
+
+## Visitor counts: Cloudflare Web Analytics (free, added 2026-12-15)
+How many people visit, which pages they open, where they came from (Instagram, Google, typed in) and what device
+they're on. It uses no cookies, so the cookie note doesn't change; the privacy page already says Cloudflare counts
+visits. Nothing in our code: Cloudflare adds its small counter to the pages by itself.
+1. Log in at dash.cloudflare.com.
+2. In the left menu, open **Analytics & Logs** > **Web Analytics** (on some accounts it's under the
+   ourjkadventures.com domain, then **Analytics & Logs** > **Web Analytics**).
+3. Press **Add a site** (or **Enable Web Analytics**). Pick **ourjkadventures.com** from the list.
+4. If it asks how to set it up, choose **automatic setup** and **Enable** (not "excluding EU visitors" and not
+   the "manual" JavaScript snippet).
+5. Wait an hour or so, then come back to the same page: visits and page views show up there, with filters for
+   pages, where people came from, countries and devices.
+
+Good to know:
+- "Visits" are times someone arrived at the site; "page views" counts every page they opened. The numbers count
+  a bit low: some ad blockers block the counter.
+- The Worker's own **Metrics** page (Workers & Pages > our site > Metrics) counts requests (every picture and
+  file), so it's much bigger than visits. Use Web Analytics for people.
+- To check it's on: open the site, right-click, **View page source**, and look for `cloudflareinsights` near the
+  bottom. If it isn't there a day later, write down what the Web Analytics page says and ask.
