@@ -2263,3 +2263,23 @@ html.reel-door-locked { overflow: hidden; }
 .review-borrowed { display: flex; flex-direction: column; gap: var(--space-3); }
 .review-borrowed-title { font-size: 18px; line-height: 24px; font-weight: 500; color: var(--ink-soft); }
 .review-about { margin: 0 0 var(--space-1); font-size: 16px; line-height: 22px; font-style: italic; color: var(--ink-muted); }
+
+/* ---------- the stickers page: one card per pack (buildStickers in app.js) ---------- */
+.sticker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+.sticker-grid > .notice { grid-column: 1 / -1; text-align: center; }
+.sticker-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); padding: var(--space-4); }
+.sticker-art { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1 / 1; border-radius: var(--radius-md); background: var(--surface-raised); }
+.sticker-art img { width: 70%; height: 70%; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(58,53,50,.2)); }
+.sticker-name { font-size: 21px; line-height: 27px; font-weight: 500; }
+.sticker-what { margin: 0; color: var(--ink-muted); }
+.sticker-card .buy { width: 100%; margin-top: auto; }
+.sticker-card .price { margin: 0; font-size: 19px; color: var(--ink-soft); }
+/* mix & match: a "pick a pup" box for each of the three */
+.pup-picks { border: 0; padding: 0; margin: 0; width: 100%; display: flex; flex-direction: column; gap: var(--space-2); text-align: left; }
+.pup-pick { margin: 0; }
+.pup-pick label { font-size: 16px; }
+.pup-pick select { width: 100%; }
+.pup-pick select[aria-invalid="true"] { border-color: var(--accent-text); }
+.pup-picks .addon-msg:empty { display: none; }
+@media (max-width: 900px) { .sticker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .sticker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); } .sticker-card { padding: var(--space-3); } }

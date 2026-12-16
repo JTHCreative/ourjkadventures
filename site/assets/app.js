@@ -12,7 +12,11 @@
     'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'yorkie'].forEach(function (s) {
     // ?v= changes whenever pin pictures are redone, so browsers don't keep showing an old one for a week (see _headers)
     PIN_IMG[s] = 'assets/img/pins/' + s + '.webp?v=9';
+    // its sticker pack shows the same pup's drawing until there are photos of the packs
+    PIN_IMG[s + '-stickers'] = PIN_IMG[s];
   });
+  // the mix & match pack: three pups together
+  PIN_IMG['mix-stickers'] = 'assets/img/stickers/mix-stickers.webp?v=1';
 
   /* ---------- storage that survives a blocked localStorage ---------- */
   var mem = {};
@@ -146,7 +150,11 @@
   }
   // "brown frame", "names: justin & kitty"
   function lineExtras(id) {
-    var words = (linePicks(id) || []).map(function (p) { return p.choice.name; });
+    var all = linePicks(id) || [];
+    // a mix & match pack's pups say so together: "picks: aussie, corgi, shiba"
+    var pups = all.filter(function (p) { return p.choice.pick; }).map(function (p) { return p.choice.name; });
+    var words = all.filter(function (p) { return !p.choice.pick; }).map(function (p) { return p.choice.name; });
+    if (pups.length) words.push('picks: ' + pups.join(', '));
     var ch = lineChoice(id);
     if (ch.names) words.push('names: ' + ch.names);
     if (ch.photos.length) words.push(ch.photos.length + (ch.photos.length > 1 ? ' photos' : ' photo') + ' for the emojis');
@@ -415,7 +423,9 @@
     Object.keys(cart).forEach(function (k) {
       var en = catalog.byKey[lineKey(k)];
       if (!buyable(en)) return;
-      if (en.product.kind === 'pin') { out.pin = true; out.pins += en.size.price_cents * cart[k]; } else out.board = true;
+      // stickers ship with the pins and count toward free shipping like them (server/catalog.js shippingCharge)
+      if (en.product.kind === 'board') out.board = true;
+      else { out.pin = true; out.pins += en.size.price_cents * cart[k]; if (en.product.kind === 'sticker') out.sticker = true; }
     });
     return out;
   }
@@ -476,8 +486,8 @@
     var left = freeOne.free_over_cents - b.pins;
     var box = el('div', 'free-ship');
     box.appendChild(el('p', 'free-ship-words', left <= 0
-      ? freeOne.name + ' shipping is on us, since your pins come to ' + line + ' or more.'
-      : money(left / 100, catalog.currency).replace(/\.00$/, '') + ' more in pins and ' + freeOne.name + ' shipping is free.'));
+      ? freeOne.name + ' shipping is on us, since your ' + (b.sticker ? 'pins and stickers come' : 'pins come') + ' to ' + line + ' or more.'
+      : money(left / 100, catalog.currency).replace(/\.00$/, '') + (b.sticker ? ' more in pins or stickers, and ' : ' more in pins and ') + freeOne.name + ' shipping is free.'));
     var bar = el('div', 'free-ship-bar');
     bar.setAttribute('aria-hidden', 'true');
     var fill = el('span');
@@ -563,7 +573,7 @@
     var parts = lineKey(key).split(':');
     var p = catalog.items[parts[0]];
     if (!p) return key;
-    return (parts[1] === 'large' ? 'large ' : '') + pupName(p) + (p.kind === 'board' ? '' : ' pin');
+    return (parts[1] === 'large' ? 'large ' : '') + pupName(p) + (p.kind === 'pin' ? ' pin' : '');
   }
 
   /* ---------- accounts: the header link, and a sign-in ticket for checkout (see account.js) ---------- */
@@ -691,7 +701,7 @@
     line.setAttribute('aria-live', 'polite');
     var btn = el('button', btnClass + ' interest-btn', '');
     btn.type = 'button';
-    var name = p.kind === 'board' ? p.name : pupName(p) + ' pin';
+    var name = p.kind === 'pin' ? pupName(p) + ' pin' : p.name;
     // an on and off button, like a light switch: tap to say you're interested, tap again to take it back
     btn.setAttribute('aria-label', 'i\'m interested in the ' + name);
     var after = el('div', 'notify');
@@ -1058,7 +1068,8 @@
     var current = startSize(p);
     // a board's add-ons (frame, names): only offered while it can be bought. the price shows what's picked
     var extra = current && current.addons && current.addons.length && buyable(catalog.byKey[current.key])
-      ? addonPicker(p, current.addons, function () { show(current); }) : null;
+      ? (current.addons.every(function (g) { return g.pick; }) ? pupPicker(p, current.addons) : addonPicker(p, current.addons, function () { show(current); }))
+      : null;
     // a pin's facts, under its button: how big it is (with the clasp), and what shipping costs
     var sizeLine = p.kind === 'pin' ? el('p', 'caption buy-fact') : null;
     function show(sz) {
@@ -1220,6 +1231,54 @@
       },
       // the board went in the bag with its photos: the next one starts fresh
       added: function () { if (photo) photo.clear(); }
+    };
+  }
+
+  // a pack the buyer fills (mix & match stickers): a "pick a pup" box for each of the three. like the add-on picker it
+  // gives value() (null, and says which box needs a pup, until all are picked), so "add to bag" works the same way
+  function pupPicker(p, groups) {
+    var box = el('fieldset', 'pup-picks');
+    box.appendChild(el('legend', 'addon-legend', 'pick three pups'));
+    var msg = el('p', 'caption addon-msg', '');
+    msg.id = 'picks-' + p.slug + '-msg';
+    msg.setAttribute('role', 'status');
+    var selects = groups.map(function (g) {
+      var wrap = el('div', 'field pup-pick');
+      var id = 'pick-' + p.slug + '-' + g.id;
+      var lab = el('label', null, g.name);
+      lab.htmlFor = id;
+      var sel = el('select');
+      sel.id = id;
+      sel.setAttribute('aria-describedby', msg.id);
+      var none = el('option', null, g.none || 'pick a pup');
+      none.value = '';
+      sel.appendChild(none);
+      g.choices.forEach(function (c) { var o = el('option', null, c.name); o.value = c.id; sel.appendChild(o); });
+      sel.addEventListener('change', function () { sel.removeAttribute('aria-invalid'); msg.textContent = ''; });
+      wrap.appendChild(lab);
+      wrap.appendChild(sel);
+      box.appendChild(wrap);
+      return { g: g, sel: sel };
+    });
+    box.appendChild(msg);
+    return {
+      box: box,
+      cents: function () { return 0; },
+      value: function () {
+        var addons = {};
+        for (var i = 0; i < selects.length; i++) {
+          var s = selects[i];
+          if (!s.sel.value) {
+            s.sel.setAttribute('aria-invalid', 'true');
+            msg.textContent = 'pick a pup for each of the three.';
+            s.sel.focus();
+            return null;
+          }
+          addons[s.g.id] = s.sel.value;
+        }
+        return { addons: addons, names: '', photos: [] };
+      },
+      added: function () {}
     };
   }
 
@@ -2604,7 +2663,7 @@
   // the framed board: a small copy, and the full-size one for sharp screens
   var BOARD_IMG = { 'bay-area-pin-board': 'assets/img/bay-area-board-brown-280.webp' };
   var BOARD_SRCSET = { 'bay-area-pin-board': 'assets/img/bay-area-board-brown-280.webp 280w, assets/img/bay-area-board-brown-1118.webp 1118w' };
-  var SERIES_PAGE = { 'pup-club': '/pup-club', hometown: '/hometown-series', zodiac: '/chinese-zodiac' };
+  var SERIES_PAGE = { 'pup-club': '/pup-club', 'pup-club-stickers': '/pup-club-stickers', hometown: '/hometown-series', zodiac: '/chinese-zodiac' };
   // where a featured product's picture is, and which page it opens
   function featuredItem(p) {
     var img = p.kind === 'board' ? BOARD_IMG[p.slug] : PIN_IMG[p.slug];
@@ -2613,7 +2672,7 @@
     if (!img) return null;
     var name = p.kind === 'board' ? p.name : pupName(p);
     var price = priceRange(p);
-    return { href: href, img: img, srcset: p.kind === 'board' ? BOARD_SRCSET[p.slug] : '', board: p.kind === 'board', name: name, price: price, label: name + (p.kind === 'board' ? '' : ' pin') + (price ? ', ' + price : '') };
+    return { href: href, img: img, srcset: p.kind === 'board' ? BOARD_SRCSET[p.slug] : '', board: p.kind === 'board', name: name, price: price, label: name + (p.kind === 'pin' ? ' pin' : '') + (price ? ', ' + price : '') };
   }
   // the carousel is resting for now (the owner's call, 2026-12-16): its band stays in shop.html and this code stays
   // here, so switching this back to true brings it back just as it was
@@ -2661,13 +2720,45 @@
     box.hidden = false;
   }
 
+  /* ---------- the stickers page: every pack, ready for the bag ---------- */
+  // the mix & match pack first, then one pack per pup in the board's order. each card is the same buy area as a pin's
+  // (price, stock, button), so stock, sold out and a closed shop all read the same way
+  function stickerCard(p) {
+    var card = el('article', 'card clean sticker-card');
+    var art = el('div', 'sticker-art');
+    var img = el('img');
+    img.src = PIN_IMG[p.slug] || '';
+    img.alt = p.picks ? 'a drawing of three of our pups together' : 'a drawing of the ' + pupName(catalog.items[p.pup] || p) + ' from our pup club';
+    img.width = 900;
+    img.height = 900;
+    img.loading = 'lazy';
+    art.appendChild(img);
+    card.appendChild(art);
+    // "3-pack" stays together on one line (a hyphen that doesn't break)
+    card.appendChild(el('h2', 'sticker-name', p.name.replace('3-pack', '3\u2011pack')));
+    card.appendChild(el('p', 'caption sticker-what', p.picks ? 'three stickers, any three pups you like.' : 'three stickers of the ' + pupName(catalog.items[p.pup] || p) + '.'));
+    card.appendChild(buyArea(p, 'jka-btn jka-btn--sm'));
+    return card;
+  }
+  function buildStickers(grid) {
+    grid.textContent = '';
+    var packs = Object.keys(catalog.items).map(function (s) { return catalog.items[s]; }).filter(function (p) { return p.kind === 'sticker'; });
+    packs.sort(function (a, b) {
+      var ia = a.picks ? -1 : PUP_ORDER.indexOf(a.pup), ib = b.picks ? -1 : PUP_ORDER.indexOf(b.pup);
+      return ia - ib;
+    });
+    packs.forEach(function (p) { grid.appendChild(stickerCard(p)); });
+    if (!packs.length) grid.appendChild(el('p', 'notice', 'the stickers are on their way. check back soon.'));
+  }
+
   function loadShop() {
     var pupGrid = document.getElementById('pup-grid');
     var boardSlot = document.getElementById('board-slot');
     var boardBuy = document.getElementById('board-buy');
     var featured = document.querySelector('[data-featured]');
     var wanted = document.querySelector('[data-wanted]');
-    if (!pupGrid && !boardSlot && !boardBuy && !featured && !wanted) return;
+    var stickerGrid = document.getElementById('sticker-grid');
+    if (!pupGrid && !boardSlot && !boardBuy && !featured && !wanted && !stickerGrid) return;
     function draw() {
       if (boardBuy) {
         boardBuy.textContent = '';
@@ -2680,6 +2771,7 @@
         }
       }
       if (pupGrid) { buildPupBoard(pupGrid, catalog.items); openPupFromAddress(pupGrid); }
+      if (stickerGrid) buildStickers(stickerGrid);
       if (boardSlot) {
         boardSlot.textContent = '';
         var b = catalog.items['bay-area-pin-board'];
@@ -2701,6 +2793,7 @@
         if (pupGrid) { pupGrid.textContent = ''; pupGrid.appendChild(el('p', 'notice', msg)); }
         if (boardSlot) { boardSlot.textContent = ''; boardSlot.appendChild(el('p', 'notice', msg)); }
         if (boardBuy) { boardBuy.textContent = ''; boardBuy.appendChild(el('p', 'notice', msg)); }
+        if (stickerGrid) { stickerGrid.textContent = ''; stickerGrid.appendChild(el('p', 'notice', msg)); }
       }
       fetch('/products.json').then(function (r) {
         if (!r.ok) throw new Error('products ' + r.status);
@@ -2716,7 +2809,7 @@
           catalog.items[p.slug] = copy;
         });
         draw();
-        [pupGrid, boardSlot, boardBuy].forEach(function (box) {
+        [pupGrid, boardSlot, boardBuy, stickerGrid].forEach(function (box) {
           if (box) box.appendChild(el('p', 'notice', 'we could not reach the shop just now, so nothing can go in the bag. try again in a moment.'));
         });
       }).catch(sorry);

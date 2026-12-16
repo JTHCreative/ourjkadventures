@@ -1464,3 +1464,17 @@ Part 2 of making a pin easier to choose (the owner's request).
   from the same list as the home page's "kind words", so the owner already controls which ones show.
 - **No review form on pins that aren't out yet** (coming soon or pre-order): nobody can have worn one.
 - **Shipping and returns page held back** by the owner, to be done on its own.
+
+## Pup club stickers (2026-12-16)
+The owner set up 17 sticker 3-packs in Square ($5 each): one per pup club pin and a mix & match pack.
+- **Shipping: like pins.** Stickers pay the same shipping choices and count toward free ground at $35 (the owner's
+  choice). A bag of only stickers pays shipping, unlike a bag of only boards.
+- **Mix & match: three "pick a pup" boxes**, any of the sixteen, repeats fine. They work like the board's add-ons in
+  the bag and at checkout, but cost nothing and have no Square modifier behind them: the picks go on the order line
+  as a note, which "orders to ship" shows. Considered: a Square modifier list of sixteen pups, three times over; it
+  would need setting up in Square by hand and kept in step with the pups, for no gain.
+- **Pictures: the pin drawings for now**, and the page says the pictures are drawings with photos to come. The mix
+  pack shows three pups together.
+- **Live when in stock**, like pins: linked on `/admin` and in stock means buyable. The page is in the sitemap.
+- **No code cards, reviews or giving** for stickers: code cards go with pins only (the Collector's Path counts pins),
+  reviews are per pin, and the december giving is for pup club pins.

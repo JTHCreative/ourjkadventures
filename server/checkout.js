@@ -104,6 +104,8 @@ export function cleanAddons(en, w) {
       picks.push({ group: g.id, ...c });
     }
   }
+  // a pack the buyer fills (mix & match stickers): every pup has to be picked
+  if ((en.addons || []).some((g) => g.pick && !picks.some((c) => c.group === g.id))) return { error: 'picks' };
   const wantsNames = picks.some((c) => c.names);
   if (!wantsNames) return { picks, names: '' };
   const names = typeof w.names === 'string' ? w.names.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
@@ -114,7 +116,9 @@ export function cleanAddons(en, w) {
 // one line's words for Square: the names, and the photos for the emojis (sent with the order, or to come by email)
 function addonNote(line) {
   const photos = line.photos || [];
+  const pups = line.picks.filter((c) => c.pick);
   return [
+    pups.length ? 'picks: ' + pups.map((c) => c.name).join(', ') : '',
     line.names ? 'names: "' + line.names + '"' : '',
     line.picks.some((c) => c.photo)
       ? (photos.length ? photos.length + ' photo' + (photos.length > 1 ? 's' : '') + ' for the emojis, sent with the order' : "we'll email you for a photo of up to three to draw as emojis")
@@ -226,7 +230,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
     const qty = Math.floor(Number(w && w.qty));
     if (typeof key !== 'string' || !catalog.byKey[key] || !(qty >= 1) || qty > MAX_QTY) return { res: json({ error: 'bad item' }, 400) };
     const extra = cleanAddons(catalog.byKey[key], w);
-    if (extra.error) return { res: json({ error: 'addons', key, reason: extra.error }, extra.error === 'names' ? 400 : 409) };
+    if (extra.error) return { res: json({ error: 'addons', key, reason: extra.error }, extra.error === 'names' || extra.error === 'picks' ? 400 : 409) };
     // photos for the emojis: only with a choice that draws from them, each one ours and not on another order yet
     let photos = [];
     if (w.photos !== undefined && w.photos !== null && !(Array.isArray(w.photos) && !w.photos.length)) {
@@ -314,7 +318,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
     const note = [catalog.byKey[l.key].preorder ? pinWords(l.key) : '', addonNote(l)].filter(Boolean).join(' / ');
     return {
       uid: l.uid, catalog_object_id: catalog.byKey[l.key].variation_id, quantity: String(l.qty),
-      ...(l.picks.length ? { modifiers: l.picks.map((c) => ({ catalog_object_id: c.modifier_id })) } : {}),
+      ...(l.picks.some((c) => c.modifier_id) ? { modifiers: l.picks.filter((c) => c.modifier_id).map((c) => ({ catalog_object_id: c.modifier_id })) } : {}),
       ...(note ? { note } : {})
     };
   });

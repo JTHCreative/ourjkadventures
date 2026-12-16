@@ -81,6 +81,9 @@ export async function namer(env, origin, fetchFn) {
     // a board's add-ons ride on the line as Square modifiers ("brown frame"), and the names to paint in its note
     const mods = (line.modifiers || []).map((m) => String((m && m.name) || '').toLowerCase().trim()).filter(Boolean);
     const said = /names: "([^"]*)"/.exec(line.note || '');
+    // a mix & match pack's pups, from its note ("picks: aussie, corgi, shiba"), so the owner knows what to pack
+    const chosen = /picks: ([^/]+)/.exec(line.note || '');
+    if (chosen) mods.push('picks: ' + chosen[1].trim());
     return {
       name: (hit.size === 'large' ? 'large ' : '') + productNoun(hit.product) + (mods.length ? ', ' + mods.join(', ') : ''),
       qty, slug: hit.product.slug, path: productPath(hit.product), ...(said ? { names: said[1] } : {})

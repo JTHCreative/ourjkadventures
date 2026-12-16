@@ -82,12 +82,14 @@ async function products(env, origin) {
 // "the corgi pin", "the bay area pin board"
 export function productNoun(p) {
   const name = p.slug === 'golden' ? 'goldie' : p.name;
-  return p.kind === 'board' ? name : name + ' pin';
+  // a board or a sticker pack's name already says what it is ("aussie sticker 3-pack")
+  return p.kind === 'pin' ? name + ' pin' : name;
 }
 // where a product lives on the site
 export function productPath(p) {
   if (p.kind === 'board') return p.slug === 'bay-area-pin-board' ? '/bay-area-pin-board' : '/pin-boards';
   if (p.series === 'pup-club') return '/pup-club/' + encodeURIComponent(p.slug);
+  if (p.kind === 'sticker') return '/pup-club-stickers';
   return { hometown: '/hometown-series', zodiac: '/chinese-zodiac' }[p.series] || '/shop';
 }
 
