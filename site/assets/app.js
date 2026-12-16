@@ -479,6 +479,9 @@
   // how far the pins in the bag are from free ground shipping (the owner asked for this in 2026-12; it replaced the
   // single "free when your pins come to $35" line). calm words and a thin bar, nothing flashing. counted the same way
   // as the server (pins only, at square's prices), but only for showing: the server decides what's charged
+  // the bag is drawn afresh on every change, so the bar remembers how full it was: each new bar starts there and
+  // slides to its new width, like a thermometer rising or falling instead of jumping. the first one fills from empty
+  var freeShipWas = 0;
   function paintFreeShip(into) {
     var freeOne = catalog.shipping.filter(function (o) { return o.free_over_cents; })[0];
     var b = bagKinds();
@@ -492,10 +495,16 @@
     var bar = el('div', 'free-ship-bar');
     bar.setAttribute('aria-hidden', 'true');
     var fill = el('span');
-    fill.style.width = Math.min(100, Math.round(b.pins / freeOne.free_over_cents * 100)) + '%';
+    var pct = Math.min(100, Math.round(b.pins / freeOne.free_over_cents * 100));
+    fill.style.width = freeShipWas + '%';
+    if (pct >= 100) box.classList.add('is-free');
     bar.appendChild(fill);
     box.appendChild(bar);
     into.appendChild(box);
+    // read its width once so the browser takes the old width as the starting point, then set the new one
+    fill.getBoundingClientRect();
+    fill.style.width = pct + '%';
+    freeShipWas = pct;
   }
 
   // a few more pins that are in stock and not in the bag yet, each with a quick add. the owner's featured picks come

@@ -2237,7 +2237,9 @@ html.reel-door-locked { overflow: hidden; }
 .free-ship { display: flex; flex-direction: column; gap: var(--space-2); }
 .free-ship-words { margin: 0; font-size: 17px; line-height: 24px; color: var(--ink-soft); }
 .free-ship-bar { height: 6px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden; }
-.free-ship-bar span { display: block; height: 100%; border-radius: inherit; background: var(--ink-soft); transition: width 0.3s ease; }
+.free-ship-bar span { display: block; height: 100%; border-radius: inherit; background: var(--ink-soft); transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.4s ease; }
+/* full: the bar takes the shop's red, a quiet "you're there" */
+.free-ship.is-free .free-ship-bar span { background: var(--accent); }
 .bag-more { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) 0; border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); }
 .bag-more-title { font-size: 18px; line-height: 24px; font-weight: 500; }
 .bag-more-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
