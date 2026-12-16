@@ -2331,3 +2331,23 @@ html.reel-door-locked { overflow: hidden; }
 .admin-restock-size .jka-btn { align-self: flex-start; }
 .admin-restock-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .admin-restock-people li { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: baseline; }
+
+/* ---------- shipping and returns: the page's list, the link under "add to bag", the board's notes ---------- */
+.ship-list { margin: var(--space-2) 0 var(--space-3); padding-left: var(--space-5); }
+.ship-list li { margin: var(--space-1) 0; }
+.buy-policy { margin: var(--space-1) 0 0; font-size: 18px; line-height: 24px; }
+.buy-policy a { color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; }
+/* the warning icon by "make it yours" and its bubble (returnsTip in app.js): shown on hover, focus or a tap */
+.returns-tip { position: relative; display: inline-flex; vertical-align: middle; margin-left: var(--space-1); }
+.returns-tip-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--honey-800); cursor: help; }
+.returns-tip-btn svg { width: 20px; height: 20px; }
+.returns-tip-btn:hover { background: var(--honey-100); }
+.returns-tip-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.returns-tip-bubble { position: absolute; z-index: 20; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(260px, 80vw); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--ink); color: var(--surface); font-size: 16px; line-height: 22px; font-weight: 400; text-align: left; box-shadow: var(--shadow-card); opacity: 0; visibility: hidden; transition: opacity 0.15s ease; pointer-events: none; }
+.returns-tip:hover .returns-tip-bubble, .returns-tip-btn:focus-visible + .returns-tip-bubble, .returns-tip.is-open .returns-tip-bubble { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .returns-tip-bubble { transition: none; } }
+.names-preview { margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--line-strong); background: var(--surface-raised); border-radius: var(--radius-sm); }
+.names-preview[hidden] { display: none; }
+.names-preview-words { margin: 0; font-size: 18px; line-height: 25px; color: var(--ink); }
+.names-preview .caption { margin: var(--space-1) 0 0; }
+.lnote-check { color: var(--ink-muted); }

@@ -157,7 +157,8 @@
     var words = all.filter(function (p) { return !p.choice.pick; }).map(function (p) { return p.choice.name; });
     if (pups.length) words.push('picks: ' + pups.join(', '));
     var ch = lineChoice(id);
-    if (ch.names) words.push('names: ' + ch.names);
+    // the names in quotes, exactly as they'll be printed (the choice before it already says "names")
+    if (ch.names) words.push('\u201c' + ch.names + '\u201d');
     if (ch.photos.length) words.push(ch.photos.length + (ch.photos.length > 1 ? ' photos' : ' photo') + ' for the emojis');
     return words;
   }
@@ -348,6 +349,7 @@
       ctl.appendChild(rm);
       row.appendChild(ctl);
       if (extras.length) row.appendChild(el('p', 'caption lnote', extras.join(' · ')));
+      if (lineChoice(k).names) row.appendChild(el('p', 'caption lnote lnote-check', SPELLING_WORDS));
       if (entry && entry.size.preorder) row.appendChild(el('p', 'caption lnote', preorderText(entry.product)));
       else if (catalog.open && entry && q >= entry.size.stock) row.appendChild(el('p', 'caption lnote', 'that is all we have of this one.'));
       bodyEl.appendChild(row);
@@ -1110,12 +1112,21 @@
       var facts = el('div', 'buy-facts');
       facts.appendChild(sizeLine);
       if (shipWords()) facts.appendChild(el('p', 'caption buy-fact', shipWords()));
+      facts.appendChild(policyLink());
       area.appendChild(facts);
-    }
+    } else if (p.kind === 'board') area.appendChild(policyLink());
     show(current);
     return area;
   }
 
+  // the shipping and returns page, linked under "add to bag"
+  function policyLink() {
+    var line = el('p', 'buy-policy');
+    var a = el('a', null, 'shipping and returns');
+    a.href = '/shipping-returns';
+    line.appendChild(a);
+    return line;
+  }
   // "1.25 inches across, with a locking clasp." from the size's inches in /api/catalog (products.json)
   function sizeWords(sz) {
     return sz && sz.inches ? sz.inches + (sz.inches === 1 ? ' inch' : ' inches') + ' across, with a locking clasp.' : '';
@@ -1213,9 +1224,23 @@
     namesWrap.appendChild(namesIn);
     namesWrap.appendChild(namesHint);
     namesWrap.appendChild(namesMsg);
+    // the names as we'll print them (spaces tidied, nothing else), so the spelling can be checked before it's in the bag
+    var namesShow = el('div', 'names-preview');
+    namesShow.setAttribute('aria-live', 'polite');
+    namesShow.hidden = true;
+    var namesSaid = el('p', 'names-preview-words');
+    namesShow.appendChild(namesSaid);
+    namesShow.appendChild(el('p', 'caption', SPELLING_WORDS));
+    namesWrap.appendChild(namesShow);
     var photo = catalog.emojiPhotos ? emojiPhotoBox(p) : null;
     var photoBox = photo ? photo.box : el('p', 'caption addon-photo', 'after you order, we\'ll email you to ask for a photo of up to three of your crew, people or pets, and draw each one as a little emoji.');
-    namesIn.addEventListener('input', function () { namesIn.removeAttribute('aria-invalid'); namesMsg.hidden = true; });
+    namesIn.addEventListener('input', function () {
+      namesIn.removeAttribute('aria-invalid');
+      namesMsg.hidden = true;
+      var printed = namesIn.value.replace(/\s+/g, ' ').trim();
+      namesShow.hidden = !printed;
+      namesSaid.textContent = printed ? 'we\'ll print: \u201c' + printed + '\u201d' : '';
+    });
 
     function chosen(g) { return g.choices.filter(function (c) { return c.id === picked[g.id]; })[0] || null; }
     function all() { return groups.map(chosen).filter(Boolean); }
@@ -1226,6 +1251,7 @@
     }
     groups.forEach(function (g) {
       var fs = el('fieldset', 'size-pick addon-pick');
+      fs.setAttribute('data-group', g.id);
       fs.appendChild(el('legend', 'addon-legend', g.name));
       [{ id: '', name: g.none }].concat(g.choices).forEach(function (c) {
         var id = 'addon-' + p.slug + '-' + g.id + '-' + (c.id || 'none');
@@ -1250,6 +1276,12 @@
       });
       box.appendChild(fs);
     });
+    // beside the personalization, before "add to bag": what can come back (shipping-returns.html), as a small warning
+    // icon by "make it yours" that shows the words on hover, focus or a tap (the owner's choice), like a little sign
+    // you flip over to read
+    var custom = groups.filter(function (g) { return g.choices.some(function (c) { return c.names; }); })[0];
+    var legend = custom && box.querySelector('[data-group="' + custom.id + '"] legend');
+    if (legend) legend.appendChild(returnsTip(p));
     box.appendChild(namesWrap);
     box.appendChild(photoBox);
     paintNames();
@@ -1276,6 +1308,30 @@
       // the board went in the bag with its photos: the next one starts fresh
       added: function () { if (photo) photo.clear(); }
     };
+  }
+
+  // the warning icon by a board's personalization: a button that shows "personalized boards can only be returned..."
+  // in a bubble while hovered or focused, and on a tap (phones can't hover). escape or a tap elsewhere puts it away.
+  // screen readers hear the words as the button's description
+  var RETURNS_WORDS = 'personalized boards can only be returned if they arrive damaged or we got the personalization wrong.';
+  function returnsTip(p) {
+    var wrap = el('span', 'returns-tip');
+    var btn = el('button', 'returns-tip-btn');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'about returns for personalized boards');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.appendChild(svg(['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01']));
+    var bubble = el('span', 'returns-tip-bubble', RETURNS_WORDS);
+    bubble.id = 'returns-tip-' + p.slug;
+    bubble.setAttribute('role', 'tooltip');
+    btn.setAttribute('aria-describedby', bubble.id);
+    function show(on) { wrap.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+    btn.addEventListener('click', function () { show(!wrap.classList.contains('is-open')); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && wrap.classList.contains('is-open')) show(false); });
+    document.addEventListener('click', function (e) { if (!wrap.contains(e.target)) show(false); });
+    wrap.appendChild(btn);
+    wrap.appendChild(bubble);
+    return wrap;
   }
 
   // a pack the buyer fills (mix & match stickers): a "pick a pup" box for each of the three. like the add-on picker it
@@ -3076,6 +3132,8 @@
   var GIVING_UNTIL = '2026-12-31';
   var GIVING_WORDS = 'all through december, 20% of every pup club pin sold goes to the peninsula humane society & spca.';
   // on a pup club pin's own card, beside its button. never on a board
+  // under names to be printed, on the board page and in the bag (the owner's words)
+  var SPELLING_WORDS = 'please check the spelling. we\'ll print it just like this.';
   var GIVING_PIN_WORDS = '20% of this pin goes to the peninsula humane society & spca.';
   function givingOn() {
     var today;
@@ -3165,6 +3223,28 @@
     }
   }
 
+  /* ---------- shipping-returns.html: the shipping choices, from the same settings as the bag ---------- */
+  function initShipPage() {
+    var list = document.querySelector('[data-ship-list]');
+    if (!list) return;
+    function paint(options) {
+      if (!options || !options.length) return;
+      list.textContent = '';
+      options.forEach(function (o) {
+        list.appendChild(el('li', null, o.name + ', ' + shortMoney(o.cents) + (o.days ? ', ' + o.days : '') + '.'));
+      });
+      var free = options.filter(function (o) { return o.free_over_cents; })[0];
+      var line = document.querySelector('[data-ship-free]');
+      if (free && line) {
+        line.textContent = free.name + ' shipping is free when your pins and stickers come to ' + shortMoney(free.free_over_cents) + ' or more.';
+        line.hidden = false;
+      }
+    }
+    loadCatalog().then(function () { paint(catalog.shipping); }).catch(function () {
+      fetch('/products.json').then(function (r) { return r.json(); }).then(function (j) { paint(j.shipping); }).catch(function () {});
+    });
+  }
+
   /* ---------- start ---------- */
   function init() {
     buildFloatShop();
@@ -3193,6 +3273,7 @@
     initEmailPage();
     initPinRequest();
     initRoom();
+    initShipPage();
     initBoardMock();
     initZoom();
     // the cookie note and the meta pixel: its own file, so a page works the same with or without it
