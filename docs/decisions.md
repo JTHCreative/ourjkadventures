@@ -1534,3 +1534,15 @@ address, built on every push and linked on the pull request; `main` stays the on
   revisiting if previews get used for more than looking.
 - Considered: merging and checking the live site (real customers see it at once), and local runs with Wrangler (needs
   Node and the keys on the owner's computer).
+
+## Shipping and returns page (2026-12-16)
+The owner's policy, written up on `/shipping-returns` and linked in every footer and under "add to bag".
+- **Their rules, in their words**: 30 days from delivery; return shipping paid by the buyer, who is responsible for
+  any loss in value; boards without personalization the same; personalized boards only if damaged or the
+  personalization doesn't match what was typed (then email with a photo, no return shipping).
+- **The owner's answers to the open questions**: a return starts with an email (no return address on the page); the
+  refund is the item's price, not the original shipping; a damaged or wrong pin or sticker is treated like a damaged
+  personalized board (no return shipping); refunds are made "as soon as it's back with us", with no set number of days.
+- **Shipping prices come from the shop's own settings**, not typed into the page, so the page can't drift from the bag.
+- **"Exactly as typed"**: the board page and the bag show the names as they'll be printed. The only change from what
+  was typed is tidied spaces (the server does the same), so what's shown is what's printed.
