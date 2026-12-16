@@ -39,11 +39,11 @@ test('the catalog takes prices and stock from Square for linked products only', 
   assert.equal(c.open, true);
   const aussie = c.items.find((p) => p.slug === 'aussie');
   assert.deepEqual(aussie.sizes, [
-    { size: 'standard', key: 'aussie', price_cents: 1200, stock: 3 },
-    { size: 'large', key: 'aussie:large', price_cents: 1500, stock: 48 }
+    { size: 'standard', key: 'aussie', price_cents: 1200, stock: 3, inches: 1.25 },
+    { size: 'large', key: 'aussie:large', price_cents: 1500, stock: 48, inches: 2 }
   ]);
   // ticked "sold out" in Square wins over the count
-  assert.deepEqual(c.items.find((p) => p.slug === 'pomeranian').sizes, [{ size: 'standard', key: 'pomeranian', price_cents: 1200, stock: 0 }]);
+  assert.deepEqual(c.items.find((p) => p.slug === 'pomeranian').sizes, [{ size: 'standard', key: 'pomeranian', price_cents: 1200, stock: 0, inches: 1.25 }]);
   // not linked yet: on the site, but nothing to buy
   assert.deepEqual(c.items.find((p) => p.slug === 'corgi').sizes, []);
   assert.equal(JSON.stringify(c).includes('V_AUS'), false);

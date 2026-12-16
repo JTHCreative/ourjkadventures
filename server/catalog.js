@@ -157,7 +157,9 @@ async function build(env, origin, fetchFn) {
       const stock = onPreorder ? PREORDER_MAX : v.marked_sold_out ? 0 : (counts[v.id] || 0);
       const addons = addonsFor(p, v, modifiers);
       byKey[k.key] = { variation_id: v.id, price_cents: v.price_cents, currency: v.currency, stock, marked_sold_out: onPreorder ? false : v.marked_sold_out, slug: p.slug, size: k.size, kind: p.kind, ...(onPreorder ? { preorder: true } : {}), ...(collectorsFirst ? { early: true } : {}), ...(addons.length ? { addons } : {}) };
-      sizes.push({ size: k.size, key: k.key, price_cents: v.price_cents, stock, ...(onPreorder ? { preorder: true } : {}), ...(addons.length ? { addons: publicAddons(addons) } : {}) });
+      // how big the pin is across, in inches (products.json: its own "inches", or "pin_inches" for every pin)
+      const inches = (p.inches && p.inches[k.size]) || (p.kind === 'pin' && products.pin_inches && products.pin_inches[k.size]) || 0;
+      sizes.push({ size: k.size, key: k.key, price_cents: v.price_cents, stock, ...(onPreorder ? { preorder: true } : {}), ...(addons.length ? { addons: publicAddons(addons) } : {}), ...(inches ? { inches } : {}) });
     }
     return {
       slug: p.slug, name: p.name, kind: p.kind, series: p.series || '', description: p.description || '', sizes,
@@ -272,7 +274,7 @@ export function publicCatalog(c) {
     shipping: c.shipping || [],
     items: c.items.map((p) => ({
       ...p,
-      sizes: p.sizes.map((s) => ({ size: s.size, key: s.key, price_cents: s.price_cents, stock: c.open ? s.stock : 0, ...(s.preorder ? { preorder: true } : {}), ...(s.addons ? { addons: s.addons } : {}) }))
+      sizes: p.sizes.map((s) => ({ size: s.size, key: s.key, price_cents: s.price_cents, stock: c.open ? s.stock : 0, ...(s.preorder ? { preorder: true } : {}), ...(s.addons ? { addons: s.addons } : {}), ...(s.inches ? { inches: s.inches } : {}) }))
     }))
   };
 }

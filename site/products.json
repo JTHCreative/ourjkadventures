@@ -1,5 +1,6 @@
 {
   "currency": "USD",
+  "pin_inches": { "standard": 1.25 },
   "shipping": [
     { "id": "ground", "name": "ground", "cents": 600, "days": "2 to 5 days", "free_over_cents": 3500 },
     { "id": "priority", "name": "priority", "cents": 1300, "days": "1 to 3 days" },
@@ -15,6 +16,7 @@
       "kind": "pin",
       "series": "pup-club",
       "sizes": ["standard", "large"],
+      "inches": { "large": 2 },
       "breed": "australian shepherd",
       "about": "an australian shepherd, inspired by our own la luna, our happiness specialist. the pin that started them all, with an adventurous spirit and a loyal heart.",
       "summary": "our aussie enamel pin: an australian shepherd with a merle coat and eyes that never quite match. one of sixteen dog breed pins in the j+k adventures pup club."
@@ -146,6 +148,7 @@
       "kind": "pin",
       "series": "pup-club",
       "sizes": ["standard", "large"],
+      "inches": { "large": 1.5 },
       "breed": "pomeranian",
       "about": "a pomeranian, a small cloud with a big opinion. fluffed up like they are twice the size, and expecting you to agree.",
       "summary": "our pomeranian enamel pin, a small cloud with a big opinion. one of sixteen dog breed pins in the j+k adventures pup club."

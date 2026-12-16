@@ -1059,8 +1059,11 @@
     // a board's add-ons (frame, names): only offered while it can be bought. the price shows what's picked
     var extra = current && current.addons && current.addons.length && buyable(catalog.byKey[current.key])
       ? addonPicker(p, current.addons, function () { show(current); }) : null;
+    // a pin's facts, under its button: how big it is (with the clasp), and what shipping costs
+    var sizeLine = p.kind === 'pin' ? el('p', 'caption buy-fact') : null;
     function show(sz) {
       current = sz;
+      if (sizeLine) { sizeLine.textContent = sizeWords(sz); sizeLine.hidden = !sizeLine.textContent; }
       price.textContent = sz ? money((sz.price_cents + (extra ? extra.cents() : 0)) / 100, catalog.currency).replace(/\.00$/, '') : '';
       stock.textContent = stockText(sz);
       stock.hidden = !stock.textContent;
@@ -1081,8 +1084,26 @@
     if (extra) area.appendChild(extra.box);
     area.appendChild(stock);
     area.appendChild(btn);
+    if (sizeLine) {
+      var facts = el('div', 'buy-facts');
+      facts.appendChild(sizeLine);
+      if (shipWords()) facts.appendChild(el('p', 'caption buy-fact', shipWords()));
+      area.appendChild(facts);
+    }
     show(current);
     return area;
+  }
+
+  // "1.25 inches across, with a locking clasp." from the size's inches in /api/catalog (products.json)
+  function sizeWords(sz) {
+    return sz && sz.inches ? sz.inches + (sz.inches === 1 ? ' inch' : ' inches') + ' across, with a locking clasp.' : '';
+  }
+  // "$6 ground shipping, free when your pins come to $35." read from the shipping choices, so it follows them.
+  // only while the shop is open
+  function shipWords() {
+    var o = catalog.shipping.filter(function (x) { return x.free_over_cents; })[0];
+    if (!o || !catalog.open) return '';
+    return shortMoney(o.cents) + ' ' + o.name + ' shipping, free when your pins come to ' + shortMoney(o.free_over_cents) + '.';
   }
 
   // the size picked to start with: the first one that can be bought, so a pin whose standard size is sold out opens on
@@ -1586,6 +1607,7 @@
     }
     sheet.appendChild(see);
     var art = el('div', 'art');
+    art.setAttribute('data-slug', p.slug);
     var img = el('img');
     img.src = PIN_IMG[p.slug] || '';
     img.alt = 'the ' + pupName(p) + ' pin';
@@ -1631,8 +1653,13 @@
     var m = /^(\d{4})-(\d{2})/.exec(iso || '');
     return m ? MONTHS[Number(m[2]) - 1] + ' ' + m[1] : '';
   }
-  function reviewItem(r, showPin) {
+  // about: say which pin the review is about, in words ("about the corgi pin."), for reviews shown away from it
+  function reviewItem(r, showPin, about) {
     var item = el('article', 'review');
+    if (about) {
+      var other = catalog.items[r.slug];
+      item.appendChild(el('p', 'review-about', 'about the ' + (other ? pupName(other) : (PUP_BREED[r.slug] || r.slug)) + ' pin.'));
+    }
     var top = el('div', 'review-top');
     if (showPin && PIN_IMG[r.slug]) {
       var img = el('img', 'review-pin');
@@ -1842,7 +1869,7 @@
       var alt = ph.from === 'shop' ? (ph.alt || 'a photo of the ' + pin + ' pin, from us')
         : 'a photo of the ' + pin + ' pin from ' + ph.name + '\'s review';
       var credit = ph.from === 'shop' ? 'from us.' : 'from ' + ph.name + '\'s review.';
-      return { src: ph.src, w: ph.w, h: ph.h, slug: ph.slug, alt: alt, credit: credit };
+      return { src: ph.src, w: ph.w, h: ph.h, slug: ph.slug, alt: alt, credit: credit, from: ph.from };
     });
     function tile(pic, i) {
       var b = el('button', 'media-tile');
@@ -1876,6 +1903,41 @@
     // the photos fade in after their pup's card (styles.css fades what's inside, so the scroll fade still works)
     if (was) arrive(box);
     paintThumbs(box, pics);
+    leadPhoto(p, pics);
+  }
+
+  // the card's big picture: our own photo of the real pin when there is one, with the drawing second, a small
+  // picture in its corner to swap to. like a shop tag with a polaroid clipped on: the real thing first, the drawing
+  // still there. the board keeps its drawings
+  function leadPhoto(p, pics) {
+    var art = document.querySelector('#pup-panel .pup-sheet .art');
+    var photo = pics.filter(function (pic) { return pic.from === 'shop'; })[0];
+    if (!art || !photo || art.getAttribute('data-slug') !== p.slug) return;
+    var name = pupName(p);
+    var views = [{ src: photo.src, alt: photo.alt, cls: 'art-photo', tell: 'show the photo of the ' + name + ' pin' },
+      { src: PIN_IMG[p.slug], alt: 'a drawing of the ' + name + ' pin', cls: 'art-drawing', tell: 'show the drawing of the ' + name + ' pin' }];
+    var on = 0;
+    var big = el('img');
+    var swap = el('button', 'art-swap');
+    swap.type = 'button';
+    var small = el('img');
+    small.alt = '';
+    swap.appendChild(small);
+    function paint() {
+      var a = views[on], b = views[1 - on];
+      big.src = a.src;
+      big.alt = a.alt;
+      big.className = a.cls;
+      small.src = b.src;
+      small.className = b.cls;
+      swap.setAttribute('aria-label', b.tell);
+    }
+    swap.addEventListener('click', function () { on = 1 - on; paint(); swap.focus(); });
+    paint();
+    art.textContent = '';
+    art.classList.add('has-photo');
+    art.appendChild(big);
+    art.appendChild(swap);
   }
 
   // the first few of the open pup's photos, small, on its card under the price. tapping one opens it big, in the
@@ -2120,10 +2182,29 @@
         photosOn = data.photos === true;
         paintSummary(data);
         paintList(data.reviews || []);
-        paintForm(token, data.mine);
-        block.hidden = false;
+        // a pin that isn't out yet (coming soon, or on pre-order) can't have been worn yet, so no form for it
+        var out = p.available !== false && !p.preorder;
+        if (out) paintForm(token, data.mine); else form.textContent = '';
+        block.hidden = !out && !data.count;
+        // no reviews of this pin yet: a few real ones about our other pins, each saying which pin it's about.
+        // they aren't this pin's: the stars above still say "no reviews yet." and its product card (for google,
+        // server/pup-pages.js) only ever counts its own
+        if (!data.count) return borrowReviews();
       });
     }).catch(function () {});
+
+    var BORROW_MAX = 3;
+    function borrowReviews() {
+      return reviewRequest('GET', '?featured=1').then(function (got) {
+        var others = ((got.status_code === 200 && got.reviews) || []).filter(function (r) { return r.slug !== p.slug && r.text; }).slice(0, BORROW_MAX);
+        if (!others.length) return;
+        var box = el('div', 'review-borrowed');
+        box.appendChild(el('h4', 'review-borrowed-title', 'what people say about our other pins'));
+        others.forEach(function (r) { box.appendChild(reviewItem(r, true, true)); });
+        block.insertBefore(box, form);
+        block.hidden = false;
+      }).catch(function () {});
+    }
 
     function paintSummary(data) {
       starLine.textContent = '';

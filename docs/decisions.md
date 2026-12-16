@@ -1451,3 +1451,16 @@ replaced the grid of pins added to the shop page earlier the same day.
   their way, makes no product claims, and is noindex until there are stickers to sell.
 - **The featured carousel is resting**, not removed: `SHOW_FEATURED` in `app.js` brings it back.
 - **Tab names are lowercase**, like all the shop's words (brand voice).
+
+## Pin card: size, clasp, shipping, real photo first, borrowed reviews (2026-12-16)
+Part 2 of making a pin easier to choose (the owner's request).
+- **Facts under the button, not above it,** so "add to bag" stays in view on a 1280x800 screen: the size across with
+  the locking clasp, and the ground shipping line. Sizes live in `products.json` (a product fact, not a price); the
+  shipping words are read from the shipping choices, so they follow any change there.
+- **Our own photo first.** The first photo the owner uploaded for the pin (their order on `/admin`) leads the card,
+  with the drawing a tap away in the corner. The board keeps its drawings: it's the pack at a glance.
+- **Reviews of other pins on a pin with none**, always saying which pin they're about, and never counted in that
+  pin's stars or its Google product card (which would be misleading, and against Google's review rules). They come
+  from the same list as the home page's "kind words", so the owner already controls which ones show.
+- **No review form on pins that aren't out yet** (coming soon or pre-order): nobody can have worn one.
+- **Shipping and returns page held back** by the owner, to be done on its own.

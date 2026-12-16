@@ -61,8 +61,8 @@ test('a pin on pre-order with its date is for sale at its Square price, without 
   assert.equal(aussie.available, false);
   // Square has 3 standard aussies; a pre-order isn't limited by that, only by 20 an order
   assert.deepEqual(aussie.sizes, [
-    { size: 'standard', key: 'aussie', price_cents: 1200, stock: 20, preorder: true },
-    { size: 'large', key: 'aussie:large', price_cents: 1500, stock: 20, preorder: true }
+    { size: 'standard', key: 'aussie', price_cents: 1200, stock: 20, preorder: true, inches: 1.25 },
+    { size: 'large', key: 'aussie:large', price_cents: 1500, stock: 20, preorder: true, inches: 2 }
   ]);
   const res = await buy(s, [{ key: 'aussie', qty: 10 }]);
   assert.equal(res.status, 200);
@@ -101,7 +101,7 @@ test('a bag with a pre-order and an in-stock pin: the shelf is checked for the i
 
 test('a pin on pre-order sells even when ticked sold out in Square (it is being made); a closed shop sells nothing', async () => {
   const s = setup({ preorder: ['corgi'] }); // corgi is linked to the item ticked sold out
-  assert.deepEqual((await item(s, 'corgi')).sizes, [{ size: 'standard', key: 'corgi', price_cents: 1200, stock: 20, preorder: true }]);
+  assert.deepEqual((await item(s, 'corgi')).sizes, [{ size: 'standard', key: 'corgi', price_cents: 1200, stock: 20, preorder: true, inches: 1.25 }]);
   assert.equal((await buy(s, [{ key: 'corgi', qty: 1 }])).status, 200);
   s.g.docs['settings/shop'] = { open: { booleanValue: false } };
   _resetShopCache();

@@ -183,7 +183,8 @@ Worked in four parts on its own branch, each previewed by the owner before the n
 - [x] Part 1, finding and choosing: name and price or status under each pup on the board; "add to bag" in view on a 1280x800 pin page with a one-line giving note; the bag opens after adding, with free shipping progress and up to three suggestions
 - [x] Shop category tabs (owner's change to part 1, 2026-12-16): "pup club pins", "pup club stickers", "pin boards" on every shop page, one page each; /shop opens on the pup club; the pin grid was taken back out; the featured carousel is resting (`SHOW_FEATURED`)
 - [ ] Owner: sticker products. None in Square yet; the stickers page waits for names, sizes, pictures and the Square items
-- [ ] Part 2, confidence: shipping line under "add to bag", pin sizes and locking clasp, real photos first, borrowed reviews on pins with none, no review form on pins not out yet. (Shipping and returns page held back by the owner, to be done separately)
+- [x] Part 2, confidence: shipping line under "add to bag", pin sizes and locking clasp, real photos first, borrowed reviews on pins with none, no review form on pins not out yet (2026-12-16)
+- [ ] Shipping and returns page (held back by the owner, to be done separately)
 - [ ] Part 3, look and feel: home page "find your pup" button and new line, quieter cookie buttons, a shorter phone header
 - [ ] Part 4, smaller fixes: "tell me when it's back" for sold-out sizes, "ready to ship" / "only X left", "how did you hear about us?" new choices before payment. (Board stock wording held back by the owner)
 - [ ] Photos still needed: doodle, pit bull, rottweiler (on pre-order), beagle, cavalier, dachshund, french bulldog, goldie, pug, yorkie
