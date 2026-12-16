@@ -180,7 +180,9 @@ Dropped 2026-11-28 (the card is the only way to earn): the `/admin/pack` packing
 
 ## Phase 6. Easier to find, choose and buy a pin (owner's request, 2026-12-16)
 Worked in four parts on its own branch, each previewed by the owner before the next.
-- [x] Part 1, finding and choosing: name and price or status under each pup on the board; a grid of every pup club pin at the top of the shop; "add to bag" in view on a 1280x800 pin page with a one-line giving note; the bag opens after adding, with free shipping progress and up to three suggestions
+- [x] Part 1, finding and choosing: name and price or status under each pup on the board; "add to bag" in view on a 1280x800 pin page with a one-line giving note; the bag opens after adding, with free shipping progress and up to three suggestions
+- [x] Shop category tabs (owner's change to part 1, 2026-12-16): "pup club pins", "pup club stickers", "pin boards" on every shop page, one page each; /shop opens on the pup club; the pin grid was taken back out; the featured carousel is resting (`SHOW_FEATURED`)
+- [ ] Owner: sticker products. None in Square yet; the stickers page waits for names, sizes, pictures and the Square items
 - [ ] Part 2, confidence: shipping line under "add to bag", pin sizes and locking clasp, real photos first, borrowed reviews on pins with none, no review form on pins not out yet. (Shipping and returns page held back by the owner, to be done separately)
 - [ ] Part 3, look and feel: home page "find your pup" button and new line, quieter cookie buttons, a shorter phone header
 - [ ] Part 4, smaller fixes: "tell me when it's back" for sold-out sizes, "ready to ship" / "only X left", "how did you hear about us?" new choices before payment. (Board stock wording held back by the owner)

@@ -2534,7 +2534,11 @@
     var price = priceRange(p);
     return { href: href, img: img, srcset: p.kind === 'board' ? BOARD_SRCSET[p.slug] : '', board: p.kind === 'board', name: name, price: price, label: name + (p.kind === 'board' ? '' : ' pin') + (price ? ', ' + price : '') };
   }
+  // the carousel is resting for now (the owner's call, 2026-12-16): its band stays in shop.html and this code stays
+  // here, so switching this back to true brings it back just as it was
+  var SHOW_FEATURED = false;
   function buildFeatured(band) {
+    if (!SHOW_FEATURED) { band.hidden = true; return; }
     var ring = band.querySelector('[data-featured-ring]');
     var items = catalog.featured.map(function (slug) { return catalog.items[slug]; })
       .filter(Boolean).map(featuredItem).filter(Boolean);
@@ -2576,111 +2580,13 @@
     box.hidden = false;
   }
 
-  /* ---------- the shop page's grid: every pup club pin, ready to go in the bag ---------- */
-  // like the pins laid out on the table at a craft fair: each one with its price tag, in the same order as the board.
-  // a pin in two sizes asks which one first (nothing is picked for you), and a size that's sold out says so before
-  // anyone taps it. pins that aren't out yet show "coming soon" and lead to their page
-  function pinCard(p) {
-    var card = el('article', 'card clean shop-pin');
-    var href = '/pup-club/' + encodeURIComponent(p.slug);
-    var art = el('a', 'shop-pin-art');
-    art.href = href;
-    art.tabIndex = -1;
-    art.setAttribute('aria-hidden', 'true');
-    var img = el('img');
-    img.src = PIN_IMG[p.slug] || '';
-    img.alt = '';
-    img.width = 900;
-    img.height = 900;
-    img.loading = 'lazy';
-    art.appendChild(img);
-    card.appendChild(art);
-    var title = el('h3', 'shop-pin-name');
-    var link = el('a', null, pupName(p));
-    link.href = href;
-    title.appendChild(link);
-    card.appendChild(title);
-    var price = el('p', 'shop-pin-price');
-    card.appendChild(price);
-
-    var canBuy = p.sizes.filter(function (sz) { return buyable(catalog.byKey[sz.key]); });
-    // not out yet, or nothing to buy: what the board says, and the pin's page has the rest
-    if (!canBuy.length || p.available === false && !p.preorder) {
-      price.textContent = pupStatus(p).join(', ') || 'coming soon';
-      var see = el('a', 'jka-btn jka-btn--quiet jka-btn--sm shop-pin-btn', 'have a look');
-      see.href = href;
-      see.setAttribute('aria-label', 'have a look at the ' + pupName(p) + ' pin');
-      card.appendChild(see);
-      return card;
-    }
-    var label = p.preorder ? 'pre-order' : 'add to bag';
-    var picked = canBuy.length === 1 ? canBuy[0] : null;
-    function paintPrice() {
-      price.textContent = (picked ? priceOf(picked) : pricesNow(p)) + (p.preorder ? ', pre-order' : '');
-    }
-    var msg = el('p', 'caption shop-pin-msg');
-    msg.id = 'shop-pin-msg-' + p.slug;
-    msg.setAttribute('role', 'status');
-    var sizes = null;
-    if (p.sizes.length > 1) {
-      sizes = el('fieldset', 'size-pick shop-pin-sizes');
-      sizes.appendChild(el('legend', 'sr-only', 'size of the ' + pupName(p) + ' pin'));
-      p.sizes.forEach(function (sz) {
-        var id = 'grid-size-' + p.slug + '-' + sz.size;
-        var radio = el('input');
-        radio.type = 'radio';
-        radio.name = 'grid-size-' + p.slug;
-        radio.id = id;
-        radio.value = sz.key;
-        var ok = canBuy.indexOf(sz) >= 0;
-        radio.disabled = !ok;
-        if (sz === picked) radio.checked = true;
-        radio.setAttribute('aria-describedby', msg.id);
-        radio.addEventListener('change', function () { if (radio.checked) { picked = sz; msg.textContent = ''; paintPrice(); } });
-        var lab = el('label', null, ok ? sz.size + ', ' + priceOf(sz) : sz.size + ', sold out');
-        lab.htmlFor = id;
-        sizes.appendChild(radio);
-        sizes.appendChild(lab);
-      });
-      card.appendChild(sizes);
-    }
-    var btn = el('button', 'jka-btn jka-btn--sm shop-pin-btn', label);
-    btn.type = 'button';
-    btn.setAttribute('aria-label', label + ', ' + pupName(p) + ' pin');
-    btn.addEventListener('click', function () {
-      if (!picked) {
-        msg.textContent = 'pick a size first.';
-        var first = sizes && sizes.querySelector('input:not([disabled])');
-        if (first) first.focus();
-        return;
-      }
-      addToBag(picked.key, btn, label);
-    });
-    card.appendChild(btn);
-    card.appendChild(msg);
-    paintPrice();
-    return card;
-  }
-  function buildPinGrid(band) {
-    var list = band.querySelector('[data-pin-grid-list]');
-    // closed, the bag can't take anything: the sets below still show the pack
-    if (!list || !catalog.open) { band.hidden = true; return; }
-    list.textContent = '';
-    PUP_ORDER.forEach(function (s) {
-      var p = catalog.items[s];
-      if (p && p.kind === 'pin') list.appendChild(pinCard(p));
-    });
-    band.hidden = !list.children.length;
-  }
-
   function loadShop() {
     var pupGrid = document.getElementById('pup-grid');
     var boardSlot = document.getElementById('board-slot');
     var boardBuy = document.getElementById('board-buy');
     var featured = document.querySelector('[data-featured]');
     var wanted = document.querySelector('[data-wanted]');
-    var pinGrid = document.querySelector('[data-pin-grid]');
-    if (!pupGrid && !boardSlot && !boardBuy && !featured && !wanted && !pinGrid) return;
+    if (!pupGrid && !boardSlot && !boardBuy && !featured && !wanted) return;
     function draw() {
       if (boardBuy) {
         boardBuy.textContent = '';
@@ -2701,7 +2607,6 @@
       }
     }
     loadCatalog().then(function () {
-      if (pinGrid) buildPinGrid(pinGrid);
       if (featured) buildFeatured(featured);
       if (wanted) buildWanted(wanted);
       draw();
@@ -2967,6 +2872,24 @@
       n.hidden = !on || (pupOpen && n.hasAttribute('data-giving-pack'));
     });
   }
+
+  /* ---------- the fade between the shop's pages (the category tabs) ---------- */
+  // the shop's pages ask for it in their own head (<style>@view-transition</style>). leaving one for a page that
+  // doesn't (checkout, home), the browser gives up on the fade and complains about it, so: going anywhere but another
+  // shop page skips the fade, and its promises are caught, so nothing shows as an error
+  var SHOP_PAGES = /^\/(shop|pup-club(\/[a-z0-9-]+)?|pup-club-stickers|pin-boards|bay-area-pin-board)$/;
+  function quietFade(vt) {
+    if (!vt) return;
+    ['ready', 'finished', 'updateCallbackDone'].forEach(function (k) { if (vt[k] && vt[k].catch) vt[k].catch(function () {}); });
+  }
+  window.addEventListener('pageswap', function (e) {
+    quietFade(e.viewTransition);
+    var to = e.activation && e.activation.entry && e.activation.entry.url;
+    var path = '';
+    try { path = to ? new URL(to).pathname : ''; } catch (err) {}
+    if (e.viewTransition && !SHOP_PAGES.test(path)) e.viewTransition.skipTransition();
+  });
+  window.addEventListener('pagereveal', function (e) { quietFade(e.viewTransition); });
 
   /* ---------- start ---------- */
   function init() {

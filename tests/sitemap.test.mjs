@@ -10,13 +10,17 @@ const sitemap = read('site/sitemap.xml');
 const pages = readdirSync(new URL('../site/', import.meta.url)).filter((f) => f.endsWith('.html'));
 const noindex = (html) => /<meta name="robots" content="[^"]*noindex/.test(html);
 const pathOf = (file) => (file === 'index.html' ? '/' : '/' + file.replace(/\.html$/, ''));
+// pages that show the same thing as another page and tell search engines so (their canonical is that page's
+// address): they stay out of the sitemap, and their link preview points there too. /shop opens on the pup club
+const SAME_AS = { 'shop.html': '/pup-club' };
+const canonicalOf = (file) => SAME_AS[file] || pathOf(file);
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 
 test('every public page is in the sitemap, and no noindex page is', () => {
   const pageLocs = locs.filter((l) => !l.includes('/assets/'));
   for (const file of pages) {
     const want = ORIGIN + pathOf(file);
-    if (noindex(read('site/' + file))) assert.ok(!pageLocs.includes(want), file + ' says noindex but is in the sitemap');
+    if (noindex(read('site/' + file)) || SAME_AS[file]) assert.ok(!pageLocs.includes(want), file + ' says noindex (or points elsewhere) but is in the sitemap');
     else assert.ok(pageLocs.includes(want), file + ' is public but missing from the sitemap');
   }
   assert.equal(new Set(pageLocs).size, pageLocs.length, 'a page is listed twice');
@@ -33,7 +37,7 @@ test('every public page has its own title, description and canonical address', (
     titles.add(title);
     const desc = html.match(/<meta name="description" content="([^"]+)">/)?.[1];
     assert.ok(desc && desc.length >= 70 && desc.length <= 160, file + ': description missing, or not 70 to 160 characters');
-    assert.match(html, new RegExp('<link rel="canonical" href="' + ORIGIN + pathOf(file) + '">'), file + ': canonical');
+    assert.match(html, new RegExp('<link rel="canonical" href="' + ORIGIN + canonicalOf(file) + '">'), file + ': canonical');
   }
 });
 
@@ -81,7 +85,7 @@ test('every public page says what a shared link shows, matching its title, descr
     if (noindex(html)) continue;
     assert.equal(prop(html, 'og:title'), html.match(/<title>([^<]+)<\/title>/)[1], file + ': og:title');
     assert.equal(prop(html, 'og:description'), html.match(/<meta name="description" content="([^"]+)">/)[1], file + ': og:description');
-    assert.equal(prop(html, 'og:url'), ORIGIN + pathOf(file), file + ': og:url');
+    assert.equal(prop(html, 'og:url'), ORIGIN + canonicalOf(file), file + ': og:url');
     const img = prop(html, 'og:image') || '';
     assert.ok(img.startsWith(ORIGIN + '/assets/img/share/') && existsSync(new URL('../site' + img.slice(ORIGIN.length), import.meta.url)), file + ': og:image ' + img);
     assert.ok(prop(html, 'og:image:alt'), file + ': og:image:alt');

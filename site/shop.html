@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>shop enamel pins and pin boards. j+k adventures</title>
 <meta name="description" content="shop enamel pins and pin boards from j+k adventures: sixteen dog breed pins in the pup club, the bay area pin board, and new pin sets on the way.">
-<link rel="canonical" href="https://ourjkadventures.com/shop">
+<link rel="canonical" href="https://ourjkadventures.com/pup-club">
 <!-- what a shared link shows (messages, instagram, facebook): pictures from scripts/share-pictures.py -->
 <meta property="og:site_name" content="j+k adventures">
 <meta property="og:type" content="website">
 <meta property="og:title" content="shop enamel pins and pin boards. j+k adventures">
 <meta property="og:description" content="shop enamel pins and pin boards from j+k adventures: sixteen dog breed pins in the pup club, the bay area pin board, and new pin sets on the way.">
-<meta property="og:url" content="https://ourjkadventures.com/shop">
+<meta property="og:url" content="https://ourjkadventures.com/pup-club">
 <meta property="og:image" content="https://ourjkadventures.com/assets/img/share/home.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -21,6 +21,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/styles.css">
+<!-- the shop's pages fade across when moving between them (like switching tabs), the category tabs held still.
+     said here in the page itself, so the browser knows before the stylesheet arrives. still under reduced motion -->
+<style>@view-transition { navigation: auto; } @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }</style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"home","item":"https://ourjkadventures.com/"},{"@type":"ListItem","position":2,"name":"shop"}]}</script>
 </head>
 <body>
@@ -41,62 +44,56 @@
   </div>
 </header>
 <main>
+<!-- /shop opens on "pup club pins": the same page as /pup-club underneath (search engines are told /pup-club
+     is the main copy, canonical above). keep the two in step when changing either -->
+<!-- the shop's categories, the same on every shop page (shop, pup club, stickers, pin boards and the pages inside them).
+     each is a real link to its own page, so google can find and list each one; a tap moves to that page, and the
+     page fades across (@view-transition in the head) so it feels like switching tabs. icons from lucide (isc) -->
+<nav class="shop-tabs-band" aria-label="shop categories">
+  <div class="wrap">
+    <div class="shop-tabs">
+      <a class="shop-tab" href="/pup-club" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" /></svg><span>pup club pins</span></a>
+      <a class="shop-tab" href="/pup-club-stickers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z" /><path d="M14 3v4a2 2 0 0 0 2 2h4" /><path d="M8 13h.01" /><path d="M16 13h.01" /><path d="M10 16s.8 1 2 1c1.3 0 2-1 2-1" /></svg><span>pup club stickers</span></a>
+      <a class="shop-tab" href="/pin-boards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg><span>pin boards</span></a>
+    </div>
+  </div>
+</nav>
 
 <section class="section" style="padding-bottom:0">
   <div class="wrap narrow center">
-    <p class="eyebrow">the shop</p>
-    <h1 class="display" style="margin-top:var(--space-2)">pins and boards.</h1>
-    <p class="body-lg muted" style="margin-top:var(--space-4)">small enamel pins for the things you love, and a board to hang them on. pick a set.</p>
+    <p class="eyebrow">pup club</p>
+    <h1 class="display" style="margin-top:var(--space-2)" data-pup-heading>the pack.</h1>
+    <p class="body-lg muted" style="margin-top:var(--space-4)" data-pup-words>sixteen dogs. pins from $12. pick a pup to meet them.</p>
+    <!-- december giving, one line: shown only between the giving dates (givingOn in app.js). while a pup is open it
+         steps aside, and the pup's card says it beside its button instead -->
+    <p class="giving-line" data-giving data-giving-pack hidden>all through december, 20% of every pup club pin sold goes to the peninsula humane society &amp; spca.</p>
   </div>
 </section>
-<!-- every pup club pin, in the board's order, with its price and a way to put it straight in the bag. built by
-     assets/app.js (buildPinGrid) from /api/catalog; hidden while the shop is closed -->
-<section class="section pin-grid-band" data-pin-grid aria-labelledby="pin-grid-title" hidden>
+<section class="section pup-board-section">
   <div class="wrap">
-    <div class="pin-grid-head">
-      <h2 class="title" id="pin-grid-title">pup club pins</h2>
-      <p class="muted">tap a pup to meet them, or pop one straight in your bag.</p>
+    <div class="pup-stage">
+      <div class="pup-frame">
+        <div class="pup-felt" id="pup-grid" aria-live="polite">
+          <p class="notice">fetching the pack.</p>
+        </div>
+      </div>
+      <aside class="pup-panel" id="pup-panel" aria-label="pin details" hidden></aside>
     </div>
-    <div class="pin-grid" data-pin-grid-list></div>
-  </div>
-</section>
-<!-- featured: the owner's picks (chosen on /admin), turning on a ring. built by assets/featured.js from /api/catalog,
-     and left hidden when nothing picked is in stock -->
-<section class="featured-band" data-featured aria-labelledby="featured-title" hidden>
-  <div class="wrap">
-    <h2 class="eyebrow center" id="featured-title">featured</h2>
-    <p class="caption center featured-hint">drag to give it a spin. tap one to meet it.</p>
-    <div class="featured-ring" data-featured-ring></div>
-  </div>
-</section>
-<section class="section">
-  <div class="wrap">
-    <div class="grid grid-2 shop-halves">
-      <section class="card clean shop-half" aria-labelledby="shop-pins-title">
-        <h2 class="title" id="shop-pins-title">pins</h2>
-        <p class="muted">a little enamel dog for every kind of dog person.</p>
-        <a class="board-btn pins-btn" href="/pup-club">
-          <span class="pins-btn-art" aria-hidden="true">
-            <img src="assets/img/pins/aussie.webp" width="900" height="900" alt="" loading="lazy">
-            <img src="assets/img/pins/corgi.webp" width="900" height="900" alt="" loading="lazy">
-            <img src="assets/img/pins/shiba.webp" width="900" height="900" alt="" loading="lazy">
-          </span>
-          <span class="set-btn-words"><span class="set-btn-name">pup club</span><span class="set-btn-note">sixteen dogs. from $12.</span></span>
-        </a>
-        <a class="set-go" href="/pup-club">meet the pack</a>
-        <!-- december giving: shown only in december (givingOn in app.js) -->
-        <p class="giving-note" data-giving hidden>all through december, 20% of every pup club pin sold goes to the peninsula humane society &amp; spca.</p>
-      </section>
-      <section class="card clean shop-half" aria-labelledby="shop-boards-title">
-        <h2 class="title" id="shop-boards-title">pin boards</h2>
-        <p class="muted">a wall you would want to look at, with room for every pin.</p>
-        <a class="board-btn" href="/pin-boards">
-          <img src="assets/img/bay-area-board-brown-280.webp" srcset="assets/img/bay-area-board-brown-280.webp 280w, assets/img/bay-area-board-brown-1118.webp 1118w" sizes="190px" width="280" height="344" alt="" loading="lazy">
-          <span class="set-btn-words"><span class="set-btn-name">bay area pin board</span><span class="set-btn-note">from $70, shipping included. frames and names to add.</span></span>
-        </a>
-        <a class="set-go" href="/pin-boards">see all the boards</a>
-      </section>
+    <!-- under the board, only while no pup is open (app.js, pupAddress, hides it while one is; a pup's own page,
+         /pup-club/corgi, starts with it hidden, server/pup-pages.js). leads to the pin request page -->
+    <div class="card clean pup-request" data-pin-request>
+      <p class="pup-request-ask">don't see your pup in the pack?</p>
+      <p class="muted">tell us which breed you'd love to see next. we read every request!</p>
+      <a class="jka-btn jka-btn--quiet" href="/pin-request?set=pup-club">request a breed</a>
     </div>
+    <!-- below the board and its side cards, across the whole width: the open pup's photos, ours (uploaded on /admin) and
+         the ones collectors shared with their reviews. app.js fills it from /api/media; hidden with no pup open, or none -->
+    <section class="card clean pup-media" data-media aria-labelledby="pup-media-title" hidden>
+      <div class="pup-media-head">
+        <h2 class="pup-media-title" id="pup-media-title" data-media-title>photos</h2>
+      </div>
+      <div class="media-grid" data-media-grid></div>
+    </section>
   </div>
 </section>
 <!-- most asked for: products the owner marked not available yet, by how many tapped "i'm interested".
@@ -108,6 +105,15 @@
       <p class="muted">not in the shop yet. this is how many people would like each one, and it helps us decide what comes next.</p>
       <ol class="wanted-list" data-wanted-list></ol>
     </div>
+  </div>
+</section>
+<!-- resting for now (SHOW_FEATURED in app.js), kept so it can come back. featured: the owner's picks (chosen on /admin), turning on a ring. built by assets/featured.js from /api/catalog,
+     and left hidden when nothing picked is in stock -->
+<section class="featured-band" data-featured aria-labelledby="featured-title" hidden>
+  <div class="wrap">
+    <h2 class="eyebrow center" id="featured-title">featured</h2>
+    <p class="caption center featured-hint">drag to give it a spin. tap one to meet it.</p>
+    <div class="featured-ring" data-featured-ring></div>
   </div>
 </section>
 </main>

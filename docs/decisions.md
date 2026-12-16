@@ -1436,3 +1436,18 @@ The owner asked to make it easier to find, choose and buy a pin. Phase 1 of four
   it. Kept calm: "$11 more in pins and ground shipping is free.", a thin gray bar, no timer or flashing. Up to three
   in-stock pins not in the bag are suggested with a quick add.
 - **Escape closes only the bag**, not the pup card under it (it used to close both).
+
+## Shop categories as tabs, one page each (2026-12-16)
+The owner asked for a category switch at the top of the shop and its pages: "pup club pins", "pup club stickers" and
+"pin boards", joined in one rounded bar, each with a small icon, the chosen one loading its page underneath. This
+replaced the grid of pins added to the shop page earlier the same day.
+- **Separate pages, not one page that swaps its middle.** Each tab is a plain link to its own address, with the tabs
+  copied into each page, so search engines can find and list every category. A test keeps the copies alike. The
+  page fades across with the tabs held still (cross-document view transitions, built into browsers; no library), so
+  it still feels like switching tabs.
+- **/shop opens on pup club pins** (the owner's choice): the same page as /pup-club, which it names as the main copy
+  (canonical), so the two don't compete in search. /shop leaves the sitemap.
+- **Stickers have their own page already.** None are in Square or `products.json` yet, so the page says they're on
+  their way, makes no product claims, and is noindex until there are stickers to sell.
+- **The featured carousel is resting**, not removed: `SHOW_FEATURED` in `app.js` brings it back.
+- **Tab names are lowercase**, like all the shop's words (brand voice).

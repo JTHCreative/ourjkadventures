@@ -2207,35 +2207,8 @@ html.reel-door-locked { overflow: hidden; }
   .sun-layer { transform: none; will-change: auto; }
 }
 
-/* ---------- the shop page's pin grid: every pup club pin, ready to go in the bag (buildPinGrid in app.js) ---------- */
-.pin-grid-band { padding-bottom: var(--space-5); }
-.pin-grid-band[hidden] { display: none; }
-.pin-grid-head { text-align: center; margin-bottom: var(--space-5); }
-.pin-grid-head .muted { margin-top: var(--space-2); }
-.pin-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
-.shop-pin { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); padding: var(--space-4); }
-.shop-pin-art { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1 / 1; border-radius: var(--radius-md); background: var(--surface-raised); }
-.shop-pin-art img { width: 72%; height: 72%; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(58,53,50,.25)) drop-shadow(0 4px 8px rgba(58,53,50,.2)); transition: transform 0.28s ease; }
-@media (hover: hover) { .shop-pin-art:hover img { transform: scale(1.05); } }
-.shop-pin-name { font-size: 22px; line-height: 28px; font-weight: 500; }
-.shop-pin-name a { color: var(--ink); text-decoration: none; }
-.shop-pin-name a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.shop-pin-price { margin: 0; font-size: 18px; line-height: 24px; color: var(--ink-soft); }
-.shop-pin-sizes { margin: 0; }
-.shop-pin-sizes label { min-height: 40px; padding: 0 var(--space-3); font-size: 16px; }
+/* a size that's sold out: grayed out and dashed, and it can't be picked */
 .size-pick input:disabled + label { border-style: dashed; color: var(--ink-muted); background: var(--surface-sunken); cursor: not-allowed; }
-.shop-pin-btn { margin-top: auto; }
-.shop-pin-msg { margin: 0; color: var(--accent-text); min-height: 0; }
-.shop-pin-msg:empty { display: none; }
-@media (max-width: 900px) { .pin-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 640px) {
-  .pin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-  .shop-pin { padding: var(--space-3); }
-  .shop-pin-btn { width: 100%; }
-  .shop-pin-sizes { flex-direction: column; align-items: stretch; width: 100%; }
-  .shop-pin-sizes label { justify-content: center; }
-}
-@media (prefers-reduced-motion: reduce) { .shop-pin-art img { transition: none; } .shop-pin-art:hover img { transform: none; } }
 
 /* ---------- the bag after "add to bag": what went in, free shipping, a few more (app.js) ---------- */
 .bag-added { margin: 0 0 var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--line); font-size: 18px; line-height: 25px; }
@@ -2254,3 +2227,22 @@ html.reel-door-locked { overflow: hidden; }
 .bag-more-name { font-size: 18px; line-height: 23px; }
 .bag-more-price { font-size: 16px; line-height: 21px; color: var(--ink-muted); }
 @media (prefers-reduced-motion: reduce) { .free-ship-bar span { transition: none; } }
+
+/* ---------- the shop's category tabs: pup club pins, pup club stickers, pin boards ---------- */
+/* one rounded bar with the three joined inside it, like the switch on a radio. each is a link to its own page;
+   the one you're on is filled in the shop's red */
+.shop-tabs-band { padding-top: var(--space-5); }
+.shop-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 620px; margin: 0 auto; padding: 4px; gap: 4px; border: 1.5px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); view-transition-name: shop-tabs; }
+.shop-tab { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 48px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-pill); color: var(--ink); text-decoration: none; font-size: 18px; line-height: 22px; font-weight: 500; text-align: center; transition: background-color 0.2s ease, color 0.2s ease; }
+.shop-tab svg { flex: none; width: 20px; height: 20px; }
+.shop-tab:hover { background: var(--surface-raised); }
+.shop-tab[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+.shop-tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* a phone: the icon sits over the words, and a long name can take two lines, so all three still fit side by side */
+@media (max-width: 560px) {
+  .shop-tabs { border-radius: var(--radius-lg); }
+  .shop-tab { flex-direction: column; gap: 2px; min-height: 60px; padding: var(--space-2) var(--space-1); border-radius: var(--radius-md); font-size: 16px; line-height: 19px; }
+}
+/* moving between the shop's pages fades across (turned on in each shop page's head, so the browser knows early),
+   with the tabs held still by their view-transition-name. browsers that can't do this simply open the page */
+@media (prefers-reduced-motion: reduce) { .shop-tab { transition: none; } }
