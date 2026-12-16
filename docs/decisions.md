@@ -1488,3 +1488,10 @@ Part 3 of making a pin easier to find and buy (the owner's request).
 - **Phone header in one row**: logo, a "menu" button and the bag, about 67px instead of 188px, so the first row of
   pups shows on the pup club page's first screen at 375x667. A word ("menu") beside the icon, not the icon alone,
   so it's clear what it does. Built by the script: without it the page keeps the old stacked header, which works.
+
+## "ready to ship" and "only 3 left" (2026-12-16)
+The owner asked for "ready to ship." when more than 5 of a pin are left and "only 3 left." at 5 or fewer, in place of
+the plain "N in stock." the site used before (2026-10: same words at any number, to avoid urgency). The owner chose
+these words knowing "only" leans towards urgency; it stays a plain fact, with no timer, colour or "selling fast".
+Stickers use the same words. The board keeps "N in stock." for now: it's made to order, and the owner will decide its
+words separately.

@@ -95,7 +95,7 @@ an everyday analogy when a concept is technical.
   orders show their card to write in "orders to ship" on `/admin`. The note rides on the Square order (metadata
   `gift_note`); Firestore `gifts/<square order id>` keeps only `createdAt` (no name, email, address or note: `/admin`
   reads those from Square each time). See `docs/decisions.md`.
-- Stock shows as a plain "N in stock." while the shop is open, never as urgency.
+- Stock words (while the shop is open), since 2026-12-16 at the owner's request: pins and stickers say "ready to ship." with more than 5 left and "only 3 left." at 5 or fewer (`FEW_LEFT`, `stockText` in `app.js`); a board still says a plain "20 in stock." (it's made to order; its words are still to decide). Pre-orders say their date. Nothing else about stock (no timers, no "selling fast").
 - Order emails: Square sends the receipt when someone pays (branded in Square's settings, `docs/setup/square.md`).
   We send "your order is on its way" from `/admin` ("orders to ship", `server/shipped.js`): the owner types the
   USPS tracking number and presses "mark shipped"; the buyer gets a branded email (logo, pin pictures, a "track

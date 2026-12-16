@@ -53,6 +53,7 @@
       catalog.giftMax = Number(j.gift_max) || 100;
       // the checkout page's "how did you hear about us?" choices
       catalog.heardFrom = Array.isArray(j.heard_from) ? j.heard_from : [];
+      catalog.heardOtherMax = Number(j.heard_other_max) || 100;
       // the checkout page's embedded card form (Square's Web Payments SDK), or null for Square's hosted page
       catalog.card = j.card || null;
       // whether photos for a board's emojis can be added on its page (server/emoji-photos.js)
@@ -659,10 +660,16 @@
     return FULL_MONTHS[Number(bits[1]) - 1] + ' ' + Number(bits[2]) + (bits[0] !== year ? ', ' + bits[0] : '');
   }
   // a plain count, the same calm words whether there are 2 or 200. a pre-order says when it ships instead
+  // pins and stickers: "ready to ship." with more than 5 on the shelf, "only 3 left." at 5 or fewer (the owner's
+  // wording, 2026-12-16). a board keeps its plain "20 in stock." (made to order; its words are still to decide)
+  var FEW_LEFT = 5;
   function stockText(sz) {
     if (!catalog.open || !sz) return '';
-    if (sz.preorder) return preorderText(catalog.byKey[sz.key] && catalog.byKey[sz.key].product);
-    return sz.stock > 0 ? sz.stock + ' in stock.' : '';
+    var en = catalog.byKey[sz.key];
+    if (sz.preorder) return preorderText(en && en.product);
+    if (!(sz.stock > 0)) return '';
+    if (en && en.product.kind === 'board') return sz.stock + ' in stock.';
+    return sz.stock > FEW_LEFT ? 'ready to ship.' : 'only ' + sz.stock + ' left.';
   }
 
   /* ---------- "i'm interested": products the owner marked not available yet (see server/interest.js) ---------- */
