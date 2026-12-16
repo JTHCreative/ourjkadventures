@@ -535,7 +535,8 @@
     'rottweiler': 'rottweiler', 'shiba': 'shiba inu', 'yorkie': 'yorkshire terrier'
   };
 
-  function priceOf(sz) { return money(sz.price_cents / 100, catalog.currency); }
+  // "$12", not "$12.00" (a price with cents keeps them)
+  function priceOf(sz) { return money(sz.price_cents / 100, catalog.currency).replace(/\.00$/, ''); }
   // the price line: "$12", or "$12 or $15" when a pin comes in two sizes. empty until it is linked to square
   function priceRange(p) {
     var prices = p.sizes.map(function (sz) { return sz.price_cents; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
@@ -972,7 +973,7 @@
       ? addonPicker(p, current.addons, function () { show(current); }) : null;
     function show(sz) {
       current = sz;
-      price.textContent = sz ? money((sz.price_cents + (extra ? extra.cents() : 0)) / 100, catalog.currency) : '';
+      price.textContent = sz ? money((sz.price_cents + (extra ? extra.cents() : 0)) / 100, catalog.currency).replace(/\.00$/, '') : '';
       stock.textContent = stockText(sz);
       stock.hidden = !stock.textContent;
       btn.textContent = buttonLabel(sz);
@@ -1383,6 +1384,11 @@
       try { history.replaceState(null, '', path); } catch (e) {}
     }
     heading.textContent = p ? 'the ' + pupName(p) + '.' : heading.getAttribute('data-pack');
+    // the open pup's card shows its name, so the big heading is only for screen readers (and search engines) then
+    heading.classList.toggle('sr-only', !!p);
+    // the pack's one-line giving note steps aside too: the pup's card says it beside its button
+    var giving = document.querySelector('[data-giving-pack]');
+    if (giving) giving.hidden = !!p || !givingOn();
     if (words) { words.textContent = p ? '' : words.getAttribute('data-pack'); words.hidden = !!p; }
     if (title) document.title = p ? pupTitle(p) : title.getAttribute('data-pack');
     // "don't see your pup in the pack?" is for the whole pack: it steps aside while a pup is open
@@ -1506,12 +1512,14 @@
     var thumbs = el('div', 'pup-thumbs');
     thumbs.setAttribute('data-pup-thumbs', '');
     thumbs.hidden = true;
-    // name, price, photos, stars, about, then size, stock and the button
+    // name, price, photos, stars, then size, stock and the button (in view without scrolling on a laptop), the
+    // december giving line beside it, and the pup's story after
     sheet.appendChild(buy.querySelector('.price'));
     sheet.appendChild(thumbs);
     sheet.appendChild(starLine);
-    sheet.appendChild(about);
     sheet.appendChild(buy);
+    if (givingOn() && p.series === 'pup-club') sheet.appendChild(el('p', 'giving-pin', GIVING_PIN_WORDS));
+    sheet.appendChild(about);
     panel.appendChild(sheet);
     panel.appendChild(reviewBlock(p, starLine));
     panel.hidden = false;
@@ -2757,6 +2765,8 @@
   var GIVING_FROM = '2026-12-01';
   var GIVING_UNTIL = '2026-12-31';
   var GIVING_WORDS = 'all through december, 20% of every pup club pin sold goes to the peninsula humane society & spca.';
+  // on a pup club pin's own card, beside its button. never on a board
+  var GIVING_PIN_WORDS = '20% of this pin goes to the peninsula humane society & spca.';
   function givingOn() {
     var today;
     try { today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()); } catch (e) { return false; }
@@ -2764,7 +2774,11 @@
   }
   function showGiving() {
     var on = givingOn();
-    Array.prototype.forEach.call(document.querySelectorAll('[data-giving]'), function (n) { n.hidden = !on; });
+    // a pup's own page (/pup-club/corgi) starts with its heading tucked away: the pack's giving line stays hidden there
+    var pupOpen = !!document.querySelector('[data-pup-heading].sr-only');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-giving]'), function (n) {
+      n.hidden = !on || (pupOpen && n.hasAttribute('data-giving-pack'));
+    });
   }
 
   /* ---------- start ---------- */
