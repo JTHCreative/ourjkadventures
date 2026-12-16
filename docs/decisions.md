@@ -1509,3 +1509,15 @@ society & spca, word of mouth, i've bought from you before, and somewhere else (
   facebook were not folded into "social media", so the numbers before and after the change aren't mixed up.
 - **"somewhere else" keeps their words** on the Square order (metadata, at most 100 letters, cleaned) and in the payment
   note, the report's rows and its spreadsheet.
+
+## Sold-out sizes and "tell me when it's back" (2026-12-16)
+The owner asked for sold-out sizes to be grayed out and labelled before anyone taps them, with an email signup used
+only for that notice.
+- **A list of its own** (`restock_<mode>`), per size, not the "email me when it's here" list: that one is per product
+  and for products not in the shop yet; mixing them would email the wrong people. The same scrambled id (`who`) as
+  the other list, so one stop link clears both.
+- **Sent by the owner, not automatically.** Sending the moment stock appears would need a scheduled check or a
+  Square inventory webhook, more to go wrong for little gain. The owner presses send once the size is restocked,
+  like "it's here"; the server refuses while it's still sold out or the shop is closed.
+- **Only while sold out**: the server refuses a sign-up for a size on the shelf (it can just be bought).
+- **Privacy page**: a paragraph on what's kept and that it's used for that one email only.

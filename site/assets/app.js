@@ -821,17 +821,19 @@
   // "be notified when it's available:" with one email box. checked on the spot (looks like an email, a common
   // typo, a domain that takes mail), then on the list. nothing is sent until the pin arrives
   // lead: the words before the box ("thank you!" after a tap; nothing for a pin on pre-order)
-  function notifyBox(p, lead) {
+  // back: { key, what } for "tell me when it's back", a sold-out size (server/restock.js), on its own list. without
+  // it, "email me when it's here" for a product not in the shop yet (server/notify.js)
+  function notifyBox(p, lead, back) {
     if (lead === undefined) lead = 'thank you!';
     var box = el('div', 'notify-thanks');
-    var ask = lead ? ' be notified when it\'s available:' : 'be notified when it\'s here:';
+    var ask = back ? 'we\'ll email you once, when ' + back.what + ' is back:' : lead ? ' be notified when it\'s available:' : 'be notified when it\'s here:';
     var words = el('p', 'notify-words', lead + (catalog.email ? ask : ''));
     if (!lead && !catalog.email) words.hidden = true;
     box.appendChild(words);
     if (!catalog.email) return box;
     var form = el('form', 'notify-form');
     form.noValidate = true;
-    var id = 'notify-' + p.slug;
+    var id = 'notify-' + (back ? 'back-' + back.key.replace(':', '-') : p.slug);
     var lab = el('label', 'sr-only', 'your email');
     lab.htmlFor = id;
     var input = el('input');
@@ -887,10 +889,10 @@
       input.removeAttribute('aria-invalid');
       go.disabled = true;
       note.textContent = 'one moment.';
-      fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: p.slug, email: email }) })
+      fetch(back ? '/api/notify/back' : '/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(back ? { key: back.key, email: email } : { slug: p.slug, email: email }) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status_code = r.status; return j; }); })
         .then(function (j) {
-          if (j.status === 'added') say('you\'re on the list. we\'ll email ' + email.toLowerCase() + ' when it\'s here.');
+          if (j.status === 'added') say('you\'re on the list. we\'ll email ' + email.toLowerCase() + (back ? ' when ' + back.what + ' is back.' : ' when it\'s here.'));
           else if (j.status === 'already') say('you\'re already on the list for this one.');
           else if (j.status === 'limit') say('we have had a lot of sign-ups from this connection today. try again tomorrow.');
           else if (j.error === 'email') { input.setAttribute('aria-invalid', 'true'); say('that email doesn\'t look quite right.', true); }
@@ -899,7 +901,7 @@
             say('we couldn\'t find mail at "' + email.slice(email.lastIndexOf('@') + 1) + '". check the part after the @.', true);
             input.focus();
           }
-          else if (j.status_code === 409) say('this one just arrived in the shop. refresh the page to see it.');
+          else if (j.status_code === 409) say(back ? 'it\'s just come back in stock. refresh the page to see it.' : 'this one just arrived in the shop. refresh the page to see it.');
           else say('we could not do that just now. try again in a moment, or write to us at ' + CONTACT_EMAIL + '.', true);
         }).catch(function () { say('we could not do that just now. try again in a moment, or write to us at ' + CONTACT_EMAIL + '.', true); });
     });
@@ -1102,6 +1104,8 @@
     if (extra) area.appendChild(extra.box);
     area.appendChild(stock);
     area.appendChild(btn);
+    var asks = backArea(p);
+    if (asks) area.appendChild(asks);
     if (sizeLine) {
       var facts = el('div', 'buy-facts');
       facts.appendChild(sizeLine);
@@ -1124,6 +1128,36 @@
     return shortMoney(o.cents) + ' ' + o.name + ' shipping, free when your pins come to ' + shortMoney(o.free_over_cents) + '.';
   }
 
+  // a size that's in the shop but not on the shelf right now (not a pre-order, which isn't held back by stock)
+  function sizeGone(sz) { return catalog.open && !sz.preorder && !(sz.stock > 0); }
+
+  // "tell me when it's back" under the button, one for each sold-out size: a small link that opens the email box.
+  // like asking at the counter to be told when they get more in. only with the site's email set up
+  function backArea(p) {
+    if (!catalog.email || p.available === false || p.preorder || (p.early && firstLook !== true)) return null;
+    var gone = p.sizes.filter(sizeGone);
+    if (!gone.length) return null;
+    var wrap = el('div', 'back-asks');
+    gone.forEach(function (sz) {
+      var two = p.sizes.length > 1;
+      var what = two ? 'the ' + sz.size + ' size' : 'it';
+      var open = el('button', 'link-btn back-ask', two ? 'tell me when the ' + sz.size + ' size is back' : 'tell me when it\'s back');
+      open.type = 'button';
+      open.setAttribute('aria-expanded', 'false');
+      var box = notifyBox(p, '', { key: sz.key, what: what });
+      box.hidden = true;
+      open.addEventListener('click', function () {
+        var on = box.hidden;
+        box.hidden = !on;
+        open.setAttribute('aria-expanded', on ? 'true' : 'false');
+        if (on) { var input = box.querySelector('input'); if (input) input.focus(); }
+      });
+      wrap.appendChild(open);
+      wrap.appendChild(box);
+    });
+    return wrap;
+  }
+
   // the size picked to start with: the first one that can be bought, so a pin whose standard size is sold out opens on
   // its large size (and doesn't look sold out). nothing can be bought: the first size, as before
   function startSize(p) {
@@ -1143,7 +1177,10 @@
       radio.value = sz.key;
       if (sz === start) radio.checked = true;
       radio.addEventListener('change', function () { if (radio.checked) onPick(sz); });
-      var lab = el('label', null, sz.size + ', ' + priceOf(sz));
+      // sold out: grayed out and says so before anyone taps it (the one picked to start can't be, see startSize)
+      var gone = sizeGone(sz);
+      if (gone && sz !== start) radio.disabled = true;
+      var lab = el('label', null, sz.size + ', ' + (gone ? 'sold out' : priceOf(sz)));
       lab.htmlFor = id;
       fs.appendChild(radio);
       fs.appendChild(lab);
