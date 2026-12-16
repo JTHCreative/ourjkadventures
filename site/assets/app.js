@@ -353,29 +353,32 @@
       bodyEl.appendChild(row);
     });
     if (trimmed) { saveCart(); paintCount(); }
-    // under the items, scrolling with them: the subtotal, the shipping choice and the notes. the strip at the
-    // bottom keeps only the total and the button, so the list gets the room and both are always in sight
+    // the strip at the bottom stays put while the items scroll, like the counter at the end of a shop aisle: the
+    // subtotal, how far from free shipping, the shipping choice, then the total and the button, always in sight.
+    // the few more pins and the notes scroll with the items, right under them
     var summary = el('div', 'bag-summary');
     var sub = el('div', 'subtotal');
     sub.appendChild(el('span', null, 'subtotal'));
     sub.appendChild(el('span', null, money(sum / 100, catalog.currency)));
     summary.appendChild(sub);
-    bodyEl.appendChild(summary);
     if (!catalog.open || !ready || !catalog.shipping.length) {
-      summary.appendChild(el('p', 'caption', 'shipping and tax are added at checkout.'));
-      if (!catalog.open) summary.appendChild(el('p', 'caption', 'the shop opens soon. your bag will keep these for you.'));
+      if (!catalog.open) bodyEl.appendChild(el('p', 'caption bag-note', 'the shop opens soon. your bag will keep these for you.'));
       paintFoot(sum, catalog.open ? 'check out' : 'coming soon', null);
+      summary.appendChild(el('p', 'caption', 'shipping and tax are added at checkout.'));
+      footEl.insertBefore(summary, footEl.firstChild);
       return;
     }
-    paintFreeShip(summary);
-    if (!onCheckout()) paintSuggestions(summary);
-    paintShipping(sum, summary);
-    if (hasPreorder()) summary.appendChild(el('p', 'caption', preorderTogether()));
+    if (!onCheckout()) paintSuggestions(bodyEl);
+    if (hasPreorder()) bodyEl.appendChild(el('p', 'caption bag-note', preorderTogether()));
     // the checkout page asks where it goes, takes the payment and shows the tax. on the checkout page itself the
     // button just closes the bag, back to the page
     paintFoot(sum + shipCents(shipChoice()), onCheckout() ? 'back to checkout' : 'check out', function () {
       if (onCheckout()) closeBag(); else location.href = '/checkout';
     });
+    // in the page before the bar is drawn, so it can slide from its last width
+    footEl.insertBefore(summary, footEl.firstChild);
+    paintFreeShip(summary);
+    paintShipping(sum, summary);
   }
 
   // the strip at the bottom of the bag: the total (with shipping once it's chosen) and one button, always in sight.
@@ -444,34 +447,36 @@
   }
   // the shipping choice, into `into` (the summary under the items). changing it updates the total at the bottom
   function paintShipping(sum, into) {
-    var box = el('fieldset', 'ship');
-    box.appendChild(el('legend', null, 'shipping'));
     // only boards: nothing to choose, their shipping is in their price
     if (!bagKinds().pin) {
-      box.appendChild(el('p', 'caption', boardShipWords()));
-      into.appendChild(box);
+      var only = el('div', 'ship');
+      only.appendChild(el('p', 'caption', boardShipWords()));
+      into.appendChild(only);
       return;
     }
     function paintGrand() {
       var amount = footEl.querySelector('.total-amount');
       if (amount) amount.textContent = money((sum + shipCents(shipChoice())) / 100, catalog.currency);
     }
+    // one row: "shipping" and a drop-down, so the bag's fixed strip stays snug ("ground, 2 to 5 days, free")
+    var box = el('div', 'ship');
+    var row = el('div', 'ship-row');
+    var label = el('label', 'ship-label', 'shipping');
+    label.htmlFor = 'jka-ship';
+    var pick = el('select');
+    pick.id = 'jka-ship';
     catalog.shipping.forEach(function (o) {
-      var row = el('label', 'ship-opt');
-      var radio = el('input');
-      radio.type = 'radio';
-      radio.name = 'jka-ship';
-      radio.value = o.id;
-      radio.checked = o.id === shipChoice().id;
-      radio.addEventListener('change', function () { if (radio.checked) { save('jka_ship', o.id); paintGrand(); cartChanged(); } });
-      var words = el('span', 'ship-name', o.name);
-      if (o.days) words.appendChild(el('span', 'ship-days', o.days));
-      row.appendChild(radio);
-      row.appendChild(words);
       var cents = shipCents(o);
-      row.appendChild(el('span', 'ship-price', cents === 0 ? 'free' : money(cents / 100, catalog.currency)));
-      box.appendChild(row);
+      var opt = el('option', null, [o.name, o.days, cents === 0 ? 'free' : money(cents / 100, catalog.currency).replace(/\.00$/, '')]
+        .filter(Boolean).join(', '));
+      opt.value = o.id;
+      opt.selected = o.id === shipChoice().id;
+      pick.appendChild(opt);
     });
+    pick.addEventListener('change', function () { save('jka_ship', pick.value); paintGrand(); cartChanged(); });
+    row.appendChild(label);
+    row.appendChild(pick);
+    box.appendChild(row);
     if (boardShipWords()) box.appendChild(el('p', 'caption', boardShipWords()));
     into.appendChild(box);
   }
@@ -479,6 +484,9 @@
   // how far the pins in the bag are from free ground shipping (the owner asked for this in 2026-12; it replaced the
   // single "free when your pins come to $35" line). calm words and a thin bar, nothing flashing. counted the same way
   // as the server (pins only, at square's prices), but only for showing: the server decides what's charged
+  // the bag is drawn afresh on every change, so the bar remembers how full it was: each new bar starts there and
+  // slides to its new width, like a thermometer rising or falling instead of jumping. the first one fills from empty
+  var freeShipWas = 0;
   function paintFreeShip(into) {
     var freeOne = catalog.shipping.filter(function (o) { return o.free_over_cents; })[0];
     var b = bagKinds();
@@ -492,10 +500,16 @@
     var bar = el('div', 'free-ship-bar');
     bar.setAttribute('aria-hidden', 'true');
     var fill = el('span');
-    fill.style.width = Math.min(100, Math.round(b.pins / freeOne.free_over_cents * 100)) + '%';
+    var pct = Math.min(100, Math.round(b.pins / freeOne.free_over_cents * 100));
+    fill.style.width = freeShipWas + '%';
+    if (pct >= 100) box.classList.add('is-free');
     bar.appendChild(fill);
     box.appendChild(bar);
     into.appendChild(box);
+    // read its width once so the browser takes the old width as the starting point, then set the new one
+    fill.getBoundingClientRect();
+    fill.style.width = pct + '%';
+    freeShipWas = pct;
   }
 
   // a few more pins that are in stock and not in the bag yet, each with a quick add. the owner's featured picks come
