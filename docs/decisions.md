@@ -1478,3 +1478,13 @@ The owner set up 17 sticker 3-packs in Square ($5 each): one per pup club pin an
 - **Live when in stock**, like pins: linked on `/admin` and in stock means buyable. The page is in the sitemap.
 - **No code cards, reviews or giving** for stickers: code cards go with pins only (the Collector's Path counts pins),
   reviews are per pin, and the december giving is for pup club pins.
+
+## Home button, cookie buttons and the phone header (2026-12-16)
+Part 3 of making a pin easier to find and buy (the owner's request).
+- **Home: one solid red button, "find your pup"**, straight to the pup club rather than the shop's front, and the line
+  under the title is now "enamel pins of the dogs you love".
+- **Cookie note: "okay" and "turn it off" look the same**, both quiet. A red "okay" beside a plain "turn it off"
+  nudged people towards yes; both choices stay.
+- **Phone header in one row**: logo, a "menu" button and the bag, about 67px instead of 188px, so the first row of
+  pups shows on the pup club page's first screen at 375x667. A word ("menu") beside the icon, not the icon alone,
+  so it's clear what it does. Built by the script: without it the page keeps the old stacked header, which works.

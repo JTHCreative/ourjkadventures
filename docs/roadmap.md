@@ -187,7 +187,7 @@ Worked in four parts on its own branch, each previewed by the owner before the n
 - [ ] Photos of the sticker packs, to replace the drawings
 - [x] Part 2, confidence: shipping line under "add to bag", pin sizes and locking clasp, real photos first, borrowed reviews on pins with none, no review form on pins not out yet (2026-12-16)
 - [ ] Shipping and returns page (held back by the owner, to be done separately)
-- [ ] Part 3, look and feel: home page "find your pup" button and new line, quieter cookie buttons, a shorter phone header
+- [x] Part 3, look and feel: home page "find your pup" button and new line, quieter cookie buttons, a shorter phone header (2026-12-16)
 - [ ] Part 4, smaller fixes: "tell me when it's back" for sold-out sizes, "ready to ship" / "only X left", "how did you hear about us?" new choices before payment. (Board stock wording held back by the owner)
 - [ ] Photos still needed: doodle, pit bull, rottweiler (on pre-order), beagle, cavalier, dachshund, french bulldog, goldie, pug, yorkie
 

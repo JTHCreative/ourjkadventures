@@ -360,6 +360,9 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 }
 .reel-sub { max-width: 560px; margin: var(--space-5) auto var(--space-6); font-size: 21px; line-height: 31px; }
 .jka-btn--on-media { --btn-bg: transparent; --btn-fg: var(--on-media); --btn-line: var(--on-media); min-width: 200px; }
+/* the home page's main button, over the video: solid red, a little bigger, so it's the one thing to tap */
+.jka-btn--hero { --btn-line: var(--accent); min-width: 220px; min-height: 52px; font-size: 19px; }
+.jka-btn--hero:hover::before { background: var(--balloon-700); border-color: var(--balloon-700); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
 .jka-btn--on-media:hover::before { background: rgba(249, 249, 247, 0.12); }
 .reel a:focus-visible, .reel button:focus-visible { outline-color: var(--on-media); }
 
@@ -387,7 +390,7 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 /* ---------- december giving (givingOn in app.js) ---------- */
 
 [data-giving][hidden] { display: none !important; }
-/* home: a little card floating under "visit our shop" */
+/* home: a little card floating under "find your pup" */
 .giving-float { display: flex; align-items: center; gap: var(--space-4); max-width: 520px; margin: var(--space-6) auto 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); text-align: left; text-shadow: none; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28); }
 .giving-float .giving-logo { flex: none; width: 140px; height: auto; }
 .giving-float p { font-size: 18px; line-height: 26px; }
@@ -1280,6 +1283,15 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
   .site-header .wrap { flex-direction: column; gap: var(--space-3); }
   .logo { width: 128px; }
   .nav { justify-content: center; }
+  /* with the menu button (initMenu in app.js): one short row, logo left, menu and bag right */
+  .site-header.has-menu { position: relative; padding: var(--space-2) 0; }
+  .site-header--over.has-menu { position: absolute; }
+  .site-header.has-menu .wrap { flex-direction: row; gap: var(--space-3); }
+  .site-header.has-menu .logo { width: 92px; }
+  .site-header.has-menu .nav { flex-wrap: nowrap; gap: var(--space-2); }
+  .site-header.has-menu .nav > a { display: none; }
+  .site-header.has-menu .menu-btn { display: inline-flex; }
+  .site-header.has-menu + main .reel { padding-top: calc(var(--space-6) + 72px); }
   .site-header--over + main .reel { min-height: min(92svh, 760px); padding-top: calc(var(--space-6) + 150px); }
   .reel-sub { font-size: 19px; line-height: 28px; }
   .story { padding: var(--space-7) 0; }
@@ -2283,3 +2295,20 @@ html.reel-door-locked { overflow: hidden; }
 .pup-picks .addon-msg:empty { display: none; }
 @media (max-width: 900px) { .sticker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .sticker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); } .sticker-card { padding: var(--space-3); } }
+
+/* ---------- the phone menu (initMenu in app.js); hidden on wide screens ---------- */
+.menu-btn { display: none; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border: 1.5px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font-family: var(--font-serif); font-size: 18px; line-height: 22px; font-weight: 500; cursor: pointer; }
+.menu-btn svg { width: 20px; height: 20px; }
+.menu-btn[aria-expanded="true"] { border-color: var(--ink); background: var(--surface-raised); }
+.menu-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.site-header .nav button.cart-btn { min-width: 44px; min-height: 44px; justify-content: center; }
+.menu-panel { position: absolute; top: 100%; left: 0; right: 0; z-index: 40; display: flex; flex-direction: column; padding: var(--space-2) var(--space-4) var(--space-4); background: var(--surface); border-bottom: 1.5px solid var(--line); box-shadow: var(--shadow-card); }
+.menu-panel[hidden] { display: none; }
+.menu-panel a { display: block; padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 20px; line-height: 26px; font-weight: 500; }
+.menu-panel a:last-child { border-bottom: 0; }
+.menu-panel a[aria-current="page"] { color: var(--accent-text); }
+.menu-panel a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (min-width: 641px) { .menu-panel { display: none !important; } }
+/* the home page's header sits over the video: its menu button stays light on dark until opened */
+.site-header--over .menu-btn { background: rgba(0, 0, 0, 0.18); color: var(--on-media); border-color: rgba(249, 249, 247, 0.7); }
+.site-header--over .menu-btn[aria-expanded="true"] { background: var(--surface); color: var(--ink); border-color: var(--ink); }

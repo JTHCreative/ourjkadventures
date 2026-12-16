@@ -3065,9 +3065,66 @@
   });
   window.addEventListener('pagereveal', function (e) { quietFade(e.viewTransition); });
 
+  /* ---------- the phone header: logo, "menu" and the bag on one row ---------- */
+  // on a wide screen the links sit in a row as before. on a phone (styles.css, .has-menu) they fold away behind a
+  // "menu" button, like a shop's opening-hours sign that flips down, so the logo, menu and bag fit on one short row
+  // and the page starts higher up. the button and the panel are added here, so without scripts nothing changes
+  function initMenu() {
+    var header = document.querySelector('.site-header');
+    var nav = header && header.querySelector('.nav');
+    if (!nav || header.querySelector('.menu-btn')) return;
+    var links = Array.prototype.filter.call(nav.children, function (n) { return n.tagName === 'A'; });
+    if (!links.length) return;
+    var btn = el('button', 'menu-btn');
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'site-menu');
+    btn.appendChild(svg(['M4 7h16', 'M4 12h16', 'M4 17h16']));
+    btn.appendChild(el('span', null, 'menu'));
+    var panel = el('nav', 'menu-panel');
+    panel.id = 'site-menu';
+    panel.setAttribute('aria-label', 'menu');
+    panel.hidden = true;
+    links.forEach(function (a) {
+      var copy = a.cloneNode(true);
+      panel.appendChild(copy);
+    });
+    nav.insertBefore(btn, nav.querySelector('[data-cart]') || null);
+    header.appendChild(panel);
+    header.classList.add('has-menu');
+    function open(on) {
+      panel.hidden = !on;
+      btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      header.classList.toggle('menu-open', on);
+    }
+    btn.addEventListener('click', function () {
+      var on = panel.hidden;
+      open(on);
+      // opened: the first link takes the focus, so tab walks down the menu next (escape comes back here)
+      if (on) { var first = panel.querySelector('a'); if (first) first.focus(); }
+    });
+    // tabbing on past the last link puts the menu away
+    panel.addEventListener('focusout', function (e) {
+      if (e.relatedTarget && !panel.contains(e.relatedTarget) && e.relatedTarget !== btn) open(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !panel.hidden) { e.preventDefault(); open(false); btn.focus(); }
+    });
+    document.addEventListener('click', function (e) {
+      if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) open(false);
+    });
+    // turned to a wide screen with it open: put it away
+    if (window.matchMedia) {
+      var wide = window.matchMedia('(min-width: 641px)');
+      var shut = function () { if (wide.matches) open(false); };
+      if (wide.addEventListener) wide.addEventListener('change', shut); else if (wide.addListener) wide.addListener(shut);
+    }
+  }
+
   /* ---------- start ---------- */
   function init() {
     buildFloatShop();
+    initMenu();
     countEls = Array.prototype.slice.call(document.querySelectorAll('[data-cart-count]'));
     // square sends people back to thank-you.html after paying: empty the bag
     if (/thank-you(\.html)?$/.test(location.pathname)) { save('jka_cart', null); save('jka_pay_attempt', null); }
