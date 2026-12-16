@@ -362,8 +362,13 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 .jka-btn--on-media { --btn-bg: transparent; --btn-fg: var(--on-media); --btn-line: var(--on-media); min-width: 200px; }
 /* the home page's main button, over the video: solid red, a little bigger, so it's the one thing to tap */
 .jka-btn--hero { --btn-line: var(--on-media); min-width: 220px; min-height: 52px; font-size: 19px; }
-.jka-btn--hero::before { border-width: 2px; }
+.jka-btn--hero::before { border-width: 1px; }
+/* hovered (or tabbed to): it grows a little, like a pin lifted off the board */
+.jka-btn--hero { transition: transform 0.2s ease; }
+.jka-btn--hero:hover, .jka-btn--hero:focus-visible { transform: scale(1.06); }
 .jka-btn--hero:hover::before { background: var(--balloon-700); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+.jka-btn--hero:active { transform: scale(1.03); }
+@media (prefers-reduced-motion: reduce) { .jka-btn--hero { transition: none; } .jka-btn--hero:hover, .jka-btn--hero:focus-visible, .jka-btn--hero:active { transform: none; } }
 .jka-btn--on-media:hover::before { background: rgba(249, 249, 247, 0.12); }
 .reel a:focus-visible, .reel button:focus-visible { outline-color: var(--on-media); }
 
