@@ -327,8 +327,9 @@ is for sale on the site once it's linked and in stock, just like a pin:
 
 1. In Square, set each pack's stock (Items, open the pack, stock). Today all 17 are ticked "sold out" at your
    location: untick that on the ones you have, or the site shows them as sold out.
-2. On `/admin`, open "products and square". The packs are listed after the pins ("aussie sticker 3-pack" ...
-   "mix & match sticker 3-pack"). Pick each one's Square item from its drop-down, the same way you linked the pins.
+2. On `/admin`, open "products and square", then the **stickers** fold (between pins and pin boards): "aussie sticker
+   3-pack" ... "mix & match sticker 3-pack". Pick each one's Square item from its drop-down, the same way you linked
+   the pins, and press **save links**. They can also be picked as featured, under "stickers".
 3. Check `/pup-club-stickers`: the linked packs show their price and "add to bag".
 
 Good to know:

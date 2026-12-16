@@ -365,9 +365,12 @@ function paintProducts(data) {
   const other = pins.filter((p) => !known.includes(p.series));
   if (other.length) pinGroup.body.appendChild(group('series-other', 'link-series', 'other pins', other, '').box);
   list.appendChild(pinGroup.box);
+  // the pup club sticker packs: one per pup and the mix & match pack (they link to Square like the pins)
+  const stickers = data.products.filter((p) => p.kind === 'sticker');
+  if (stickers.length) list.appendChild(group('stickers', 'link-group', 'stickers', stickers, '').box);
   list.appendChild(group('boards', 'link-group', 'pin boards', data.products.filter((p) => p.kind === 'board'), 'no pin boards yet.').box);
   // anything that is neither a pin nor a board still gets a row, so nothing goes missing
-  const rest = data.products.filter((p) => p.kind !== 'pin' && p.kind !== 'board');
+  const rest = data.products.filter((p) => p.kind !== 'pin' && p.kind !== 'board' && p.kind !== 'sticker');
   if (rest.length) list.appendChild(group('rest', 'link-group', 'everything else', rest, '').box);
   form.hidden = false;
 }
@@ -1243,6 +1246,7 @@ function paintFeatured(data) {
   // every product, grouped the same way as the square links above
   SERIES.forEach((s) => section(s.title, data.products.filter((p) => p.kind === 'pin' && p.series === s.id)));
   section('other pins', data.products.filter((p) => p.kind === 'pin' && !SERIES.some((s) => s.id === p.series)));
+  section('stickers', data.products.filter((p) => p.kind === 'sticker'));
   section('pin boards', data.products.filter((p) => p.kind === 'board'));
   section('everything else', data.products.filter((p) => p.kind !== 'pin' && p.kind !== 'board'));
 
