@@ -217,8 +217,9 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   const gift = addressNeeded ? cleanGift(body.gift) : null;
   if (gift && gift.error) return { res: json({ error: 'gift', reason: gift.error }, 400) };
   // "how did you hear about us?": required on every order, one of our choices (server/heard-from.js)
-  const heard = addressNeeded ? cleanHeardFrom(body.heard_from) : null;
-  if (addressNeeded && !heard) return { res: json({ error: 'heard_from' }, 400) };
+  // "somewhere else" needs their words too (heard_from_other); without them it's refused like no answer at all
+  const heard = addressNeeded ? cleanHeardFrom(body.heard_from, body.heard_from_other) : null;
+  if (addressNeeded && !heard) return { res: json({ error: 'heard_from', ...(body.heard_from === 'somewhere-else' ? { reason: 'other' } : {}) }, 400) };
 
   // each line of the order: a key, how many, and its add-ons (a board's frame and names). the same thing twice is one
   // line; the same board with other choices is a line of its own
@@ -355,7 +356,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (gift) order.metadata = { gift: 'yes', ...(gift.message ? { gift_note: gift.message } : {}) };
   if (preorderKeys.length) order.metadata = { ...(order.metadata || {}), preorder: 'yes' };
   // where they heard about us, tagged on the order so we can count it later
-  if (heard) order.metadata = { ...(order.metadata || {}), heard_from: heard.id };
+  if (heard) order.metadata = { ...(order.metadata || {}), heard_from: heard.id, ...(heard.other ? { heard_from_other: heard.other } : {}) };
   if (freePin) order.metadata = { ...(order.metadata || {}), free_pin: freePin.key };
   // the emoji photos' numbers, so /admin can show them with the order
   if (allPhotos.length) order.metadata = { ...(order.metadata || {}), ...emojiPhotoMetadata(allPhotos) };
@@ -368,7 +369,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   // docs/decisions.md. Not taxed. free ground (pins at $35 or more): no line, and a note on the payment says how to send it
   const notes = [];
   // first, so the 500-letter cut never drops it: shows on the payment in the Square dashboard
-  if (heard) notes.push('found us: ' + heard.label);
+  if (heard) notes.push('found us: ' + heard.label + (heard.other ? ': ' + heard.other : ''));
   if (preorderKeys.length) notes.push(preorderWords);
   if (freePin) notes.push("collector's path: a " + freePin.words + ' on us');
   // names and emojis: the photos came with the order (they're on /admin), or the buyer waits to hear from us for some

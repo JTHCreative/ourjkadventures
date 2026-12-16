@@ -48,7 +48,8 @@ test('adds up the answers per choice, across pages, leaving out booth sales, unp
       order('UNPAID', 'google', { tenders: undefined }),
       order('BACK', 'etsy', { refunds: [{ status: 'COMPLETED', amount_money: usd(2000) }] })
     ],
-    [order('OLD', null, { created_at: '2026-09-02T18:00:00Z' }), order('GONE', 'tiktok')]
+    [order('OLD', null, { created_at: '2026-09-02T18:00:00Z' }), order('GONE', 'tiktok'), order('INSTA', 'instagram'),
+      order('ELSE', 'somewhere-else', { metadata: { heard_from: 'somewhere-else', heard_from_other: 'a dog park flyer' } })]
   ]);
   const r = await (await s.get('?period=all')).json();
   assert.equal(r.square, true);
@@ -57,19 +58,24 @@ test('adds up the answers per choice, across pages, leaving out booth sales, unp
   assert.deepEqual(s.searches[0].query.filter.fulfillment_filter.fulfillment_types, ['SHIPMENT']);
   assert.equal(s.searches[0].query.filter.date_time_filter, undefined);
   const by = Object.fromEntries(r.sources.map((x) => [x.id, x]));
-  assert.deepEqual(by.google, { id: 'google', label: 'google', orders: 2, cents: 3500 });
+  assert.deepEqual(by.google, { id: 'google', label: 'google or ai search', orders: 2, cents: 3500 });
   assert.equal(by.spca.orders, 1);
   assert.equal(by.etsy.orders, 0);
   // every choice on the list shows, even with none, and an answer no longer on the list keeps its own pile
-  assert.deepEqual(r.sources.map((x) => x.id), ['friends-family', 'word-of-mouth', 'craft-fairs', 'spca', 'etsy', 'google', 'instagram', 'facebook', 'tiktok']);
-  assert.equal(r.asked, 4);
+  // older choices (taken off 2026-12-16) keep a readable name; an id we never offered shows as itself
+  assert.deepEqual(r.sources.map((x) => x.id), ['social-media', 'google', 'etsy', 'craft-fairs', 'spca', 'word-of-mouth', 'bought-before', 'somewhere-else', 'tiktok', 'instagram']);
+  assert.equal(by.instagram.label, 'instagram (an older choice)');
+  assert.equal(by.tiktok.label, 'tiktok');
+  assert.equal(r.asked, 6);
   assert.deepEqual(r.unasked, { orders: 1, cents: 2000 });
   // months in california's calendar: 11pm UTC on october 31 is 4pm there, so it counts in october
   assert.deepEqual(r.months.map((m) => m.month), ['2026-11', '2026-10', '2026-09']);
-  assert.deepEqual(r.months[0].counts, { google: 2, tiktok: 1 });
+  assert.deepEqual(r.months[0].counts, { google: 2, tiktok: 1, instagram: 1, 'somewhere-else': 1 });
   assert.equal(r.months[2].unasked, 1);
-  assert.equal(r.rows.length, 5);
-  assert.deepEqual(r.rows[0], { date: '2026-11-09', number: 'A1', heard: 'google', cents: 2000 });
+  assert.equal(r.rows.length, 7);
+  // "somewhere else" keeps their words in the row, and so in the spreadsheet
+  assert.equal(r.rows.find((x) => x.number === 'ELSE').heard, 'somewhere else: a dog park flyer');
+  assert.deepEqual(r.rows[0], { date: '2026-11-09', number: 'A1', heard: 'google or ai search', cents: 2000 });
   assert.equal(r.partial, false);
 });
 

@@ -1495,3 +1495,17 @@ the plain "N in stock." the site used before (2026-10: same words at any number,
 these words knowing "only" leans towards urgency; it stays a plain fact, with no timer, colour or "selling fast".
 Stickers use the same words. The board keeps "N in stock." for now: it's made to order, and the owner will decide its
 words separately.
+
+## "how did you hear about us?": new choices, just before payment (2026-12-16)
+The owner's new list and order: social media, google or ai search, etsy, craft fair or market, peninsula humane
+society & spca, word of mouth, i've bought from you before, and somewhere else (with a required "tell us where" box).
+- **Asked just before payment**, after shipping and the tip, rather than beside the email at the top: the start of
+  checkout asks only for what's needed to send the order.
+- **Ids kept where the meaning holds**, so the report adds up old and new orders together: google (now "google or ai
+  search"), craft-fairs ("craft fair or market"), word-of-mouth, spca, etsy. New ids for new meanings: social-media,
+  bought-before, somewhere-else.
+- **Older answers stay readable**: friends & family, instagram and facebook aren't offered or accepted any more, but
+  orders that have them still show those names in "where buyers come from", marked as an older choice. Instagram and
+  facebook were not folded into "social media", so the numbers before and after the change aren't mixed up.
+- **"somewhere else" keeps their words** on the Square order (metadata, at most 100 letters, cleaned) and in the payment
+  note, the report's rows and its spreadsheet.

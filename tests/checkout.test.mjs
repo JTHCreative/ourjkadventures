@@ -92,7 +92,7 @@ test('checkout points at the Square items, so Square lowers the stock, and never
   ]);
   assert.equal(JSON.stringify(sq.links[0].order).includes('price'), false);
   // no shipping choice sent (a bag from before the choice existed): the first one, ground, free on $51 of pins
-  assert.equal(sq.links[0].payment_note, 'found us: google / free ground shipping (2 to 5 days)');
+  assert.equal(sq.links[0].payment_note, 'found us: google or ai search / free ground shipping (2 to 5 days)');
   const small = await checkout(env, [{ key: 'aussie', qty: 1 }]);
   assert.equal(small.status, 200);
   // the shipping line is on the order (Square refuses its shipping_fee option with its address form off)
@@ -123,14 +123,14 @@ test('ground is free when the pins come to $35, counted at Square prices; the ot
   // $15 + $15 = $30: under, ground costs
   assert.equal((await checkout(env, [{ key: 'aussie:large', qty: 2 }])).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 600);
-  assert.equal(sq.links.at(-1).payment_note, 'found us: google');
+  assert.equal(sq.links.at(-1).payment_note, 'found us: google or ai search');
   // $12 + $12 + $15 = $39: over, ground is free
   assert.equal((await checkout(env, [{ key: 'aussie', qty: 2 }, { key: 'aussie:large', qty: 1 }])).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges, undefined);
   // $45 of pins: no shipping line to pay, and a note on the payment so the owner knows to send it ground
   assert.equal((await checkout(env, [{ key: 'aussie:large', qty: 3 }])).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges, undefined);
-  assert.equal(sq.links.at(-1).payment_note, 'found us: google / free ground shipping (2 to 5 days)');
+  assert.equal(sq.links.at(-1).payment_note, 'found us: google or ai search / free ground shipping (2 to 5 days)');
   // priority and express are never free
   assert.equal((await checkout(env, [{ key: 'aussie:large', qty: 3 }], null, { shipping: 'priority' })).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 1300);
@@ -233,15 +233,31 @@ test('sales tax is Square\'s own per-item tax (the booth\'s), never a rate typed
 test('"how did you hear about us?" is required, listed in the catalog, and tagged on the Square order', async () => {
   const { env, sq } = setup(true);
   const c = await catalog(env);
-  assert.deepEqual(c.heard_from.map((h) => h.id), ['friends-family', 'word-of-mouth', 'craft-fairs', 'spca', 'etsy', 'google', 'instagram', 'facebook']);
-  // no answer, or one that isn't ours: refused before anything reaches Square
+  // the owner's list and order (2026-12-16); "somewhere else" asks where
+  assert.deepEqual(c.heard_from.map((h) => h.label), ['social media', 'google or ai search', 'etsy', 'craft fair or market', 'peninsula humane society & spca', 'word of mouth', "i've bought from you before", 'somewhere else']);
+  assert.deepEqual(c.heard_from.filter((h) => h.other).map((h) => h.id), ['somewhere-else']);
+  assert.equal(c.heard_other_max, 100);
+  // no answer, one that isn't ours, or an older choice no longer offered: refused before anything reaches Square
   assert.equal((await checkout(env, null, null, { heard_from: undefined })).status, 400);
-  const r = await checkout(env, null, null, { heard_from: 'tiktok' });
-  assert.equal(r.status, 400);
-  assert.equal((await r.json()).error, 'heard_from');
+  for (const old of ['tiktok', 'friends-family', 'instagram']) {
+    const r = await checkout(env, null, null, { heard_from: old });
+    assert.equal(r.status, 400, old);
+    assert.equal((await r.json()).error, 'heard_from');
+  }
+  // "somewhere else" without their words: refused, and the page is told which box needs them
+  const bare = await checkout(env, null, null, { heard_from: 'somewhere-else', heard_from_other: '   ' });
+  assert.equal(bare.status, 400);
+  assert.deepEqual(await bare.json(), { error: 'heard_from', reason: 'other' });
   assert.equal(sq.links.length, 0);
   // answered: the id on the order's metadata, and the words on the payment note in the Square dashboard
-  assert.equal((await checkout(env, null, null, { heard_from: 'friends-family' })).status, 200);
-  assert.equal(sq.links[0].order.metadata.heard_from, 'friends-family');
-  assert.ok(sq.links[0].payment_note.startsWith('found us: friends & family'));
+  assert.equal((await checkout(env, null, null, { heard_from: 'bought-before' })).status, 200);
+  assert.equal(sq.links[0].order.metadata.heard_from, 'bought-before');
+  assert.equal(sq.links[0].order.metadata.heard_from_other, undefined);
+  assert.ok(sq.links[0].payment_note.startsWith("found us: i've bought from you before"));
+  // somewhere else, with where: kept on the order (cleaned, at most 100 letters) and on the note
+  assert.equal((await checkout(env, null, null, { heard_from: 'somewhere-else', heard_from_other: '  a <b>dog park</b>\nflyer ' + 'x'.repeat(200) })).status, 200);
+  const other = sq.links[1].order.metadata.heard_from_other;
+  assert.ok(other.startsWith('a  b dog park /b  flyer x'.replace(/\s+/g, ' ')));
+  assert.equal(other.length, 100);
+  assert.ok(sq.links[1].payment_note.startsWith('found us: somewhere else: a b dog park /b flyer'));
 });

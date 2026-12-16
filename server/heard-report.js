@@ -8,7 +8,7 @@
 // Only website orders count (they're the ones with a shipment; booth sales aren't asked). An unpaid or canceled order
 // doesn't count, one refunded in full doesn't count, and a partial refund comes off what was paid.
 
-import { HEARD_FROM } from './heard-from.js';
+import { HEARD_FROM, heardLabel } from './heard-from.js';
 import { square, isPaid, shipmentOf, refundedAll, refundedCents } from './shipped.js';
 
 export const PERIODS = ['30d', '90d', 'year', 'all'];
@@ -59,7 +59,8 @@ export async function heardReport(env, period, fetchFn = fetch, now = new Date()
     const total = o.total_money && Number.isInteger(o.total_money.amount) ? o.total_money.amount : 0;
     const cents = Math.max(0, total - refundedCents(o));
     const id = typeof (o.metadata || {}).heard_from === 'string' ? o.metadata.heard_from : '';
-    if (id && !piles.has(id)) piles.set(id, { id, label: id, orders: 0, cents: 0 });
+    // an answer no longer offered gets its own pile, named as it was (heardLabel knows the older choices)
+    if (id && !piles.has(id)) piles.set(id, { id, label: heardLabel(id), orders: 0, cents: 0 });
     const pile = id ? piles.get(id) : unasked;
     pile.orders += 1;
     pile.cents += cents;
@@ -67,7 +68,9 @@ export async function heardReport(env, period, fetchFn = fetch, now = new Date()
     if (!months.has(m)) months.set(m, { month: m, counts: {}, unasked: 0 });
     if (id) months.get(m).counts[id] = (months.get(m).counts[id] || 0) + 1;
     else months.get(m).unasked += 1;
-    rows.push({ date: dayOf(o.created_at), number: o.id.slice(-6).toUpperCase(), heard: id ? piles.get(id).label : '', cents });
+    // "somewhere else": their own words ride along in the row (and the spreadsheet)
+    const other = typeof (o.metadata || {}).heard_from_other === 'string' ? o.metadata.heard_from_other : '';
+    rows.push({ date: dayOf(o.created_at), number: o.id.slice(-6).toUpperCase(), heard: id ? piles.get(id).label + (other ? ': ' + other : '') : '', cents });
   }
   const sources = [...piles.values()];
   return {
