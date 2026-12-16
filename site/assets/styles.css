@@ -1144,10 +1144,14 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .drawer-foot .jka-btn { flex: none; }
 .go-square a { font-size: 18px; color: var(--cobalt); }
 /* under the items: subtotal, shipping choice and notes */
-.bag-summary { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) 0 var(--space-2); }
-.bag-summary .subtotal { display: flex; justify-content: space-between; font-size: 20px; font-weight: 500; }
-.bag-summary .ship { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.bag-summary .ship legend { font-size: 18px; font-weight: 500; padding: 0; margin-bottom: var(--space-2); }
+/* the fixed strip at the bag's bottom: subtotal, free shipping bar, shipping choice, then total and button.
+   kept snug so the items keep room; on a short screen the strip itself scrolls rather than push the button off */
+.drawer-foot { max-height: 72vh; max-height: 72dvh; overflow-y: auto; }
+.bag-summary { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+.bag-summary .subtotal { display: flex; justify-content: space-between; font-size: 19px; font-weight: 500; }
+.bag-summary .ship { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0; }
+.bag-summary .ship legend { font-size: 18px; font-weight: 500; padding: 0; margin-bottom: var(--space-1); }
+.bag-note { margin-top: var(--space-3); }
 .bag-summary .linklike { align-self: center; }
 .ship-opt { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); font-size: 18px; cursor: pointer; padding: var(--space-1) 0; }
 .ship-opt input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
@@ -2240,7 +2244,7 @@ html.reel-door-locked { overflow: hidden; }
 .free-ship-bar span { display: block; height: 100%; border-radius: inherit; background: var(--ink-soft); transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.4s ease; }
 /* full: the bar takes the shop's red, a quiet "you're there" */
 .free-ship.is-free .free-ship-bar span { background: var(--accent); }
-.bag-more { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) 0; border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); }
+.bag-more { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) 0 0; margin-top: var(--space-2); border-top: 1.5px solid var(--line); }
 .bag-more-title { font-size: 18px; line-height: 24px; font-weight: 500; }
 .bag-more-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .bag-more-row { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: var(--space-3); }

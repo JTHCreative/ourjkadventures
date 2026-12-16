@@ -353,29 +353,32 @@
       bodyEl.appendChild(row);
     });
     if (trimmed) { saveCart(); paintCount(); }
-    // under the items, scrolling with them: the subtotal, the shipping choice and the notes. the strip at the
-    // bottom keeps only the total and the button, so the list gets the room and both are always in sight
+    // the strip at the bottom stays put while the items scroll, like the counter at the end of a shop aisle: the
+    // subtotal, how far from free shipping, the shipping choice, then the total and the button, always in sight.
+    // the few more pins and the notes scroll with the items, right under them
     var summary = el('div', 'bag-summary');
     var sub = el('div', 'subtotal');
     sub.appendChild(el('span', null, 'subtotal'));
     sub.appendChild(el('span', null, money(sum / 100, catalog.currency)));
     summary.appendChild(sub);
-    bodyEl.appendChild(summary);
     if (!catalog.open || !ready || !catalog.shipping.length) {
-      summary.appendChild(el('p', 'caption', 'shipping and tax are added at checkout.'));
-      if (!catalog.open) summary.appendChild(el('p', 'caption', 'the shop opens soon. your bag will keep these for you.'));
+      if (!catalog.open) bodyEl.appendChild(el('p', 'caption bag-note', 'the shop opens soon. your bag will keep these for you.'));
       paintFoot(sum, catalog.open ? 'check out' : 'coming soon', null);
+      summary.appendChild(el('p', 'caption', 'shipping and tax are added at checkout.'));
+      footEl.insertBefore(summary, footEl.firstChild);
       return;
     }
-    paintFreeShip(summary);
-    if (!onCheckout()) paintSuggestions(summary);
-    paintShipping(sum, summary);
-    if (hasPreorder()) summary.appendChild(el('p', 'caption', preorderTogether()));
+    if (!onCheckout()) paintSuggestions(bodyEl);
+    if (hasPreorder()) bodyEl.appendChild(el('p', 'caption bag-note', preorderTogether()));
     // the checkout page asks where it goes, takes the payment and shows the tax. on the checkout page itself the
     // button just closes the bag, back to the page
     paintFoot(sum + shipCents(shipChoice()), onCheckout() ? 'back to checkout' : 'check out', function () {
       if (onCheckout()) closeBag(); else location.href = '/checkout';
     });
+    // in the page before the bar is drawn, so it can slide from its last width
+    footEl.insertBefore(summary, footEl.firstChild);
+    paintFreeShip(summary);
+    paintShipping(sum, summary);
   }
 
   // the strip at the bottom of the bag: the total (with shipping once it's chosen) and one button, always in sight.
