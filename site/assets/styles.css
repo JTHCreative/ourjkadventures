@@ -42,7 +42,7 @@
 
   --font-serif: "EB Garamond", Garamond, "Iowan Old Style", Georgia, serif;
   /* the owner's page only: a plain modern face for reading, kept in our own site (assets/fonts, OFL licence) */
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -2344,20 +2344,20 @@ html.reel-door-locked { overflow: hidden; }
 .admin-restock-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .admin-restock-people li { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: baseline; }
 
-/* ---------- the owner's page (/admin): headings in garamond, reading text in inter ----------
+/* ---------- the owner's page (/admin): headings in garamond, reading text in manrope ----------
    like a shop's back office: the sign over the door keeps the shop's lettering, the ledgers inside are typed plainly.
-   buttons, drop-downs, the menu and the fold titles keep garamond too. inter is our own copy, loaded only here */
+   buttons, drop-downs, the menu and the fold titles keep garamond too. manrope (a light, thin-stroked modern face) is our own copy, loaded only here */
 @font-face {
-  font-family: "Inter";
-  src: url("/assets/fonts/inter-latin.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Manrope";
+  src: url("/assets/fonts/manrope-latin.woff2") format("woff2");
+  font-weight: 200 800;
   font-style: normal;
   font-display: swap;
 }
 [data-account-page="admin"] main { font-family: var(--font-sans); }
 [data-account-page="admin"] main :is(input, textarea) { font-family: var(--font-sans); }
 [data-account-page="admin"] main :is(h1, h2, h3, h4, h5, h6, th, summary, legend, button, select, .jka-btn, .eyebrow) { font-family: var(--font-serif); }
-/* inter reads larger than garamond at the same size, so its text comes down a touch to sit level with the headings */
+/* manrope reads larger than garamond at the same size, so its text comes down a touch to sit level with the headings */
 [data-account-page="admin"] main :is(p, li, label, td, dd, dt, span, input, textarea) { font-size-adjust: 0.5; }
 [data-account-page="admin"] main :is(h1, h2, h3, h4, h5, h6, th, summary, legend, button, select, .jka-btn, .eyebrow),
 [data-account-page="admin"] main :is(h1, h2, h3, h4, h5, h6, th, summary, legend, button, select, .jka-btn, .eyebrow) * { font-size-adjust: none; }

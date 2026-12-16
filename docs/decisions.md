@@ -1535,13 +1535,14 @@ address, built on every push and linked on the pull request; `main` stays the on
 - Considered: merging and checking the live site (real customers see it at once), and local runs with Wrangler (needs
   Node and the keys on the owner's computer).
 
-## Inter for reading text on /admin, Garamond for its headings (2026-12-16)
+## Manrope for reading text on /admin, Garamond for its headings (2026-12-16)
 The owner asked for a sleeker, more modern font on the owner's page, with headings still in the shop's Garamond and
 buttons and menus allowed to stay serif.
 - **Admin only.** Customers never see `/admin`, so the brand rule (all Garamond) still holds on every customer page.
-- **Inter, kept in our own site** (`site/assets/fonts/inter-latin.woff2`, 48 KB, the latin letters only, SIL Open Font
-  Licence beside it), not loaded from Google: no new outside service, and the browser only fetches it on `/admin`.
+- **Manrope, kept in our own site** (`site/assets/fonts/manrope-latin.woff2`, 25 KB, the latin letters only, SIL Open
+  Font Licence beside it), not loaded from Google. Inter came first, but the owner found it too thick; Manrope has
+  thinner strokes and still reads clearly: no new outside service, and the browser only fetches it on `/admin`.
   If it can't load, the device's own modern font (`system-ui`) stands in.
 - **Garamond stays** on headings, fold titles, table headings, buttons, drop-downs and the menu.
-- **Sized to sit level**: Inter looks bigger than Garamond at the same size, so its text is scaled down a little
+- **Sized to sit level**: Manrope looks bigger than Garamond at the same size, so its text is scaled down a little
   with `font-size-adjust`, rather than changing every font size in the admin styles.
