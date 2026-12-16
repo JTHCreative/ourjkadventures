@@ -2340,6 +2340,24 @@
     b.addEventListener('contextmenu', function (e) { if (timer || b.classList.contains('is-held')) e.preventDefault(); });
   }
 
+  // "$12" rather than "$12.00", for the short labels on the board and the shop's grid
+  function shortMoney(cents) { return money(cents / 100, catalog.currency).replace(/\.00$/, ''); }
+  // the prices of the sizes that can be had now, lowest first: "$12", "$12 or $15", or "$15" when the standard
+  // size is sold out. a pre-order isn't held back by stock
+  function pricesNow(p) {
+    return p.sizes.filter(function (sz) { return sz.preorder || sz.stock > 0; })
+      .map(function (sz) { return sz.price_cents; }).sort(function (a, b) { return a - b; })
+      .filter(function (c, i, a) { return a.indexOf(c) === i; }).map(shortMoney).join(' or ');
+  }
+  // what the board says under a pup's name: its price, its price and "pre-order", "coming soon" or "sold out".
+  // nothing while the shop is closed (or its list didn't load), when nothing can be bought anyway
+  function pupStatus(p) {
+    if (!catalog.open) return [];
+    if (p.preorder) return p.sizes.length && pricesNow(p) ? [pricesNow(p), 'pre-order'] : ['coming soon'];
+    if (p.available === false) return ['coming soon'];
+    return pricesNow(p) ? [pricesNow(p)] : ['sold out'];
+  }
+
   function buildPupBoard(grid, bySlug) {
     grid.textContent = '';
     var shown = 0;
@@ -2352,21 +2370,31 @@
       b.href = '/pup-club/' + s;
       b.setAttribute('data-breed', PUP_BREED[s] || p.name);
       b.setAttribute('data-slug', s);
-      b.setAttribute('aria-label', pupName(p) + ' pin' + (p.new ? ', new' : '') + (priceRange(p) ? ', ' + priceRange(p) : ''));
+      // under each pup, like the little card under a pin at a craft fair stall: its name and its price, or
+      // "pre-order" or "coming soon". the same words make the link's label, for screen readers
+      var status = pupStatus(p);
+      b.setAttribute('aria-label', [pupName(p) + ' pin'].concat(p.new ? ['new'] : [], status).join(', '));
+      var art = el('span', 'pup-pin-art');
       var img = el('img');
       img.src = PIN_IMG[s] || '';
       img.width = 900;
       img.height = 900;
-      img.alt = 'the ' + pupName(p) + ' enamel pin';
+      img.alt = '';
       img.draggable = false;
-      b.appendChild(img);
+      art.appendChild(img);
       // marked new on /admin (only while it's in the shop): a small "new" bubble on the pin's corner. said in the
       // link's label above, so it's hidden from screen readers here
       if (p.new) {
         var fresh = el('span', 'pup-new', 'new');
         fresh.setAttribute('aria-hidden', 'true');
-        b.appendChild(fresh);
+        art.appendChild(fresh);
       }
+      b.appendChild(art);
+      var label = el('span', 'pup-label');
+      label.setAttribute('aria-hidden', 'true');
+      label.appendChild(el('span', 'pup-label-name', pupName(p)));
+      status.forEach(function (w) { label.appendChild(el('span', 'pup-label-note', w)); });
+      b.appendChild(label);
       addHoldShake(b);
       b.addEventListener('click', function (e) {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0) return;
