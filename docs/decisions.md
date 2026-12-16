@@ -1418,3 +1418,21 @@ The owner wanted the Web Analytics numbers on the analytics page instead of only
   Longer periods can be added if wanted; Cloudflare limits how far one question can reach.
 - **The site is picked by our address** (`requestHost`), or by Web Analytics' site tag when `CF_WEB_ANALYTICS_SITE_TAG`
   is set. Free, no new service, nothing added to the public pages.
+
+## Finding and choosing a pin (2026-12-16)
+The owner asked to make it easier to find, choose and buy a pin. Phase 1 of four:
+- **Labels on the pup club board.** Name and price (or "pre-order", "coming soon", "sold out") under each pup, the
+  board's frame, 4x4 layout and order unchanged. At 375px each square is about 74px wide; at 16px the labels fit by
+  wrapping long names ("german / shepherd") to two lines, so the board grows taller but keeps its grid. Prices show
+  only the sizes in stock (the pomeranian reads $15 while its standard size is sold out). No "collectors first" label
+  (the owner's choice for now); such a pin shows its price. Nothing but the name while the shop is closed.
+- **A pin grid at the top of the shop**, every pup club pin in the board's order (the owner asked for all of them, not
+  only those in stock). Two-size pins start with no size picked: the buyer picks first.
+- **The pin page fits "add to bag" on a laptop screen (1280x800).** The big heading is hidden from view but kept for
+  search engines and screen readers, and the pup's story moved below the button. The december giving band became one
+  line ("20% of this pin goes to ..."), under the button.
+- **The bag opens after "add to bag"** and shows how far the pins are from free ground shipping. This replaces the
+  earlier rule of saying the free shipping line once with no "add $X more" countdown (2026-11): the owner chose to show
+  it. Kept calm: "$11 more in pins and ground shipping is free.", a thin gray bar, no timer or flashing. Up to three
+  in-stock pins not in the bag are suggested with a quick add.
+- **Escape closes only the bag**, not the pup card under it (it used to close both).

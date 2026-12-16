@@ -2236,3 +2236,21 @@ html.reel-door-locked { overflow: hidden; }
   .shop-pin-sizes label { justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .shop-pin-art img { transition: none; } .shop-pin-art:hover img { transform: none; } }
+
+/* ---------- the bag after "add to bag": what went in, free shipping, a few more (app.js) ---------- */
+.bag-added { margin: 0 0 var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--line); font-size: 18px; line-height: 25px; }
+.bag-added:focus { outline: none; }
+.bag-added:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.free-ship { display: flex; flex-direction: column; gap: var(--space-2); }
+.free-ship-words { margin: 0; font-size: 17px; line-height: 24px; color: var(--ink-soft); }
+.free-ship-bar { height: 6px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden; }
+.free-ship-bar span { display: block; height: 100%; border-radius: inherit; background: var(--ink-soft); transition: width 0.3s ease; }
+.bag-more { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) 0; border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); }
+.bag-more-title { font-size: 18px; line-height: 24px; font-weight: 500; }
+.bag-more-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.bag-more-row { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: var(--space-3); }
+.bag-more-row img { width: 48px; height: 48px; object-fit: contain; }
+.bag-more-words { display: flex; flex-direction: column; }
+.bag-more-name { font-size: 18px; line-height: 23px; }
+.bag-more-price { font-size: 16px; line-height: 21px; color: var(--ink-muted); }
+@media (prefers-reduced-motion: reduce) { .free-ship-bar span { transition: none; } }

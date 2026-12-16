@@ -210,7 +210,8 @@
     document.body.appendChild(drawer);
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && drawer.classList.contains('open')) closeBag();
+      // the bag's own escape: marked as handled, so the pup card underneath stays open
+      if (e.key === 'Escape' && drawer.classList.contains('open')) { e.preventDefault(); closeBag(); }
     });
     // back with the back button: the browser may show this page just as it was left, so paint the bag afresh
     window.addEventListener('pageshow', function (e) {
@@ -218,16 +219,24 @@
     });
   }
 
-  function openBag() {
-    lastFocus = document.activeElement;
+  // added: the name of what just went in ("aussie pin"), when the bag opens because of it. the bag then says so on top,
+  // and that line takes the focus, so a screen reader reads it out
+  var justAdded = '';
+  function openBag(added) {
+    justAdded = typeof added === 'string' ? added : '';
+    if (!drawer.classList.contains('open') && !justAdded) lastFocus = document.activeElement;
     drawer.classList.add('open');
     scrim.classList.add('open');
     drawer.setAttribute('aria-hidden', 'false');
-    refreshCart();
     var c = drawer.querySelector('.icon-btn');
-    if (c) c.focus();
+    if (c && !justAdded) c.focus();
+    refreshCart().then(function () {
+      var note = justAdded && bodyEl.querySelector('.bag-added');
+      if (note) note.focus(); else if (c && document.activeElement !== c) c.focus();
+    });
   }
   function closeBag() {
+    justAdded = '';
     drawer.classList.remove('open');
     scrim.classList.remove('open');
     drawer.setAttribute('aria-hidden', 'true');
@@ -279,6 +288,11 @@
     if (!keys.length) {
       bodyEl.appendChild(el('p', 'empty', 'your bag is empty. a pin would look good in it.'));
       return;
+    }
+    if (justAdded) {
+      var added = el('p', 'bag-added', 'the ' + justAdded + ' is in your bag.');
+      added.tabIndex = -1;
+      bodyEl.appendChild(added);
     }
     var sum = 0;
     var ready = 0;
@@ -344,6 +358,8 @@
       paintFoot(sum, catalog.open ? 'check out' : 'coming soon', null);
       return;
     }
+    paintFreeShip(summary);
+    if (!onCheckout()) paintSuggestions(summary);
     paintShipping(sum, summary);
     if (hasPreorder()) summary.appendChild(el('p', 'caption', preorderTogether()));
     // the checkout page asks where it goes, takes the payment and shows the tax. on the checkout page itself the
@@ -445,15 +461,84 @@
       row.appendChild(el('span', 'ship-price', cents === 0 ? 'free' : money(cents / 100, catalog.currency)));
       box.appendChild(row);
     });
-    // the standing policy, said plainly once. no countdown to it
-    var freeOne = catalog.shipping.filter(function (o) { return o.free_over_cents; })[0];
-    if (freeOne) {
-      var line = money(freeOne.free_over_cents / 100, catalog.currency).replace(/\.00$/, '');
-      box.appendChild(el('p', 'caption', shipCents(freeOne) === 0
-        ? freeOne.name + ' shipping is on us, since your pins come to ' + line + ' or more.'
-        : freeOne.name + ' shipping is free when your pins come to ' + line + ' or more.'));
-    }
     if (boardShipWords()) box.appendChild(el('p', 'caption', boardShipWords()));
+    into.appendChild(box);
+  }
+
+  // how far the pins in the bag are from free ground shipping (the owner asked for this in 2026-12; it replaced the
+  // single "free when your pins come to $35" line). calm words and a thin bar, nothing flashing. counted the same way
+  // as the server (pins only, at square's prices), but only for showing: the server decides what's charged
+  function paintFreeShip(into) {
+    var freeOne = catalog.shipping.filter(function (o) { return o.free_over_cents; })[0];
+    var b = bagKinds();
+    if (!freeOne || !b.pin) return;
+    var line = money(freeOne.free_over_cents / 100, catalog.currency).replace(/\.00$/, '');
+    var left = freeOne.free_over_cents - b.pins;
+    var box = el('div', 'free-ship');
+    box.appendChild(el('p', 'free-ship-words', left <= 0
+      ? freeOne.name + ' shipping is on us, since your pins come to ' + line + ' or more.'
+      : money(left / 100, catalog.currency).replace(/\.00$/, '') + ' more in pins and ' + freeOne.name + ' shipping is free.'));
+    var bar = el('div', 'free-ship-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    var fill = el('span');
+    fill.style.width = Math.min(100, Math.round(b.pins / freeOne.free_over_cents * 100)) + '%';
+    bar.appendChild(fill);
+    box.appendChild(bar);
+    into.appendChild(box);
+  }
+
+  // a few more pins that are in stock and not in the bag yet, each with a quick add. the owner's featured picks come
+  // first, then the board's order. a pin in two sizes adds its standard size, or the size that's in stock
+  var SUGGEST_MAX = 3;
+  function suggestSize(p) {
+    var ok = p.sizes.filter(function (sz) { return !sz.preorder && sz.stock > 0 && buyable(catalog.byKey[sz.key]); });
+    return ok[0] || null;
+  }
+  function paintSuggestions(into) {
+    var inBag = {};
+    Object.keys(cart).forEach(function (k) { inBag[lineKey(k).split(':')[0]] = true; });
+    var order = catalog.featured.concat(PUP_ORDER).filter(function (s, i, a) { return a.indexOf(s) === i; });
+    var picks = order.map(function (s) { return catalog.items[s]; }).filter(function (p) {
+      return p && p.kind === 'pin' && !inBag[p.slug] && p.available !== false && suggestSize(p);
+    }).slice(0, SUGGEST_MAX);
+    if (!picks.length) return;
+    var box = el('section', 'bag-more');
+    box.setAttribute('aria-label', 'more pins you could add');
+    box.appendChild(el('h3', 'bag-more-title', 'a few more from the pack'));
+    var list = el('ul', 'bag-more-list');
+    picks.forEach(function (p) {
+      var sz = suggestSize(p);
+      var li = el('li', 'bag-more-row');
+      var img = el('img');
+      img.src = PIN_IMG[p.slug] || '';
+      img.alt = '';
+      img.width = 48;
+      img.height = 48;
+      img.loading = 'lazy';
+      li.appendChild(img);
+      var words = el('span', 'bag-more-words');
+      var name = (sz.size === 'large' ? 'large ' : '') + pupName(p);
+      words.appendChild(el('span', 'bag-more-name', name));
+      words.appendChild(el('span', 'bag-more-price', priceOf(sz)));
+      li.appendChild(words);
+      var add = el('button', 'jka-btn jka-btn--quiet jka-btn--sm', 'add');
+      add.type = 'button';
+      add.setAttribute('aria-label', 'add the ' + name + ' pin to your bag, ' + priceOf(sz));
+      add.addEventListener('click', function () {
+        if (!buyable(catalog.byKey[sz.key])) return;
+        cart[sz.key] = Math.min((cart[sz.key] || 0) + 1, maxQty(catalog.byKey[sz.key]));
+        saveCart();
+        paintCount();
+        pixel('AddToCart', [{ key: sz.key, qty: 1 }]);
+        justAdded = lineName(sz.key);
+        paintDrawer();
+        var note = bodyEl.querySelector('.bag-added');
+        if (note) note.focus();
+      });
+      li.appendChild(add);
+      list.appendChild(li);
+    });
+    box.appendChild(list);
     into.appendChild(box);
   }
 
@@ -519,9 +604,12 @@
     saveCart();
     paintCount();
     if (cart[id] > before) pixel('AddToCart', [{ key: key, qty: 1 }]);
-    btn.disabled = true;
     btn.textContent = cart[id] > before ? 'in your bag.' : 'that is all we have.';
-    setTimeout(function () { btn.textContent = label; btn.disabled = false; }, 1600);
+    setTimeout(function () { btn.textContent = label; }, 1600);
+    // the bag slides open to show it's in, with how far the pins are from free shipping and a few more to add.
+    // closing it comes back to this button. when nothing more could go in, the button just says so, as before
+    if (cart[id] > before) { lastFocus = btn; openBag(lineName(id)); }
+    else { btn.disabled = true; setTimeout(function () { btn.disabled = false; }, 1600); }
     return cart[id] > before;
   }
 
@@ -2415,7 +2503,7 @@
     });
     if (!shown) grid.appendChild(el('p', 'notice', 'the pack is out for a walk. check back soon.'));
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !(v3d && v3d.root.classList.contains('open')) && !(pv && pv.root.classList.contains('open'))) closePup();
+      if (e.key === 'Escape' && !e.defaultPrevented && !(v3d && v3d.root.classList.contains('open')) && !(pv && pv.root.classList.contains('open'))) closePup();
     });
   }
 
