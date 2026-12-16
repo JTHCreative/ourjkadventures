@@ -57,6 +57,13 @@ switches on its `/admin`, register code cards or post reviews there: those write
 6. Tell Claude it's done: the next push to the pull request's branch builds the first preview, and its link shows up
    as a comment on the pull request (also under **ourjkadventures** > **Previews**).
 
+### A link that stays the same (once)
+Each push gets its own link (`<code>-ourjkadventures.justin-t-hui.workers.dev`). For one that stays the same for the
+whole branch (`<branch name>-ourjkadventures.justin-t-hui.workers.dev`):
+1. **Workers & Pages** > **ourjkadventures** > the **Domains** tab.
+2. Under **Worker URL**, turn on **Preview**. Leave the others as they are: this switch is for previews only.
+The pull request comment then shows both links. Cloudflare tells search engines not to list `workers.dev` previews.
+
 ### Good to know
 - **Sandbox products**: the preview reads its Square links from the sandbox list (`settings/square_sandbox`), not the
   live one. If pins show as sold out on the preview, link sandbox items to them once on the preview's `/admin` >
