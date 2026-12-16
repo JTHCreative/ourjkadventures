@@ -12,7 +12,11 @@
     'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'yorkie'].forEach(function (s) {
     // ?v= changes whenever pin pictures are redone, so browsers don't keep showing an old one for a week (see _headers)
     PIN_IMG[s] = 'assets/img/pins/' + s + '.webp?v=9';
+    // its sticker pack shows the same pup's drawing until there are photos of the packs
+    PIN_IMG[s + '-stickers'] = PIN_IMG[s];
   });
+  // the mix & match pack: three pups together
+  PIN_IMG['mix-stickers'] = 'assets/img/stickers/mix-stickers.webp?v=1';
 
   /* ---------- storage that survives a blocked localStorage ---------- */
   var mem = {};
@@ -49,6 +53,7 @@
       catalog.giftMax = Number(j.gift_max) || 100;
       // the checkout page's "how did you hear about us?" choices
       catalog.heardFrom = Array.isArray(j.heard_from) ? j.heard_from : [];
+      catalog.heardOtherMax = Number(j.heard_other_max) || 100;
       // the checkout page's embedded card form (Square's Web Payments SDK), or null for Square's hosted page
       catalog.card = j.card || null;
       // whether photos for a board's emojis can be added on its page (server/emoji-photos.js)
@@ -146,7 +151,11 @@
   }
   // "brown frame", "names: justin & kitty"
   function lineExtras(id) {
-    var words = (linePicks(id) || []).map(function (p) { return p.choice.name; });
+    var all = linePicks(id) || [];
+    // a mix & match pack's pups say so together: "picks: aussie, corgi, shiba"
+    var pups = all.filter(function (p) { return p.choice.pick; }).map(function (p) { return p.choice.name; });
+    var words = all.filter(function (p) { return !p.choice.pick; }).map(function (p) { return p.choice.name; });
+    if (pups.length) words.push('picks: ' + pups.join(', '));
     var ch = lineChoice(id);
     if (ch.names) words.push('names: ' + ch.names);
     if (ch.photos.length) words.push(ch.photos.length + (ch.photos.length > 1 ? ' photos' : ' photo') + ' for the emojis');
@@ -210,7 +219,8 @@
     document.body.appendChild(drawer);
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && drawer.classList.contains('open')) closeBag();
+      // the bag's own escape: marked as handled, so the pup card underneath stays open
+      if (e.key === 'Escape' && drawer.classList.contains('open')) { e.preventDefault(); closeBag(); }
     });
     // back with the back button: the browser may show this page just as it was left, so paint the bag afresh
     window.addEventListener('pageshow', function (e) {
@@ -218,16 +228,24 @@
     });
   }
 
-  function openBag() {
-    lastFocus = document.activeElement;
+  // added: the name of what just went in ("aussie pin"), when the bag opens because of it. the bag then says so on top,
+  // and that line takes the focus, so a screen reader reads it out
+  var justAdded = '';
+  function openBag(added) {
+    justAdded = typeof added === 'string' ? added : '';
+    if (!drawer.classList.contains('open') && !justAdded) lastFocus = document.activeElement;
     drawer.classList.add('open');
     scrim.classList.add('open');
     drawer.setAttribute('aria-hidden', 'false');
-    refreshCart();
     var c = drawer.querySelector('.icon-btn');
-    if (c) c.focus();
+    if (c && !justAdded) c.focus();
+    refreshCart().then(function () {
+      var note = justAdded && bodyEl.querySelector('.bag-added');
+      if (note) note.focus(); else if (c && document.activeElement !== c) c.focus();
+    });
   }
   function closeBag() {
+    justAdded = '';
     drawer.classList.remove('open');
     scrim.classList.remove('open');
     drawer.setAttribute('aria-hidden', 'true');
@@ -279,6 +297,11 @@
     if (!keys.length) {
       bodyEl.appendChild(el('p', 'empty', 'your bag is empty. a pin would look good in it.'));
       return;
+    }
+    if (justAdded) {
+      var added = el('p', 'bag-added', 'the ' + justAdded + ' is in your bag.');
+      added.tabIndex = -1;
+      bodyEl.appendChild(added);
     }
     var sum = 0;
     var ready = 0;
@@ -344,6 +367,8 @@
       paintFoot(sum, catalog.open ? 'check out' : 'coming soon', null);
       return;
     }
+    paintFreeShip(summary);
+    if (!onCheckout()) paintSuggestions(summary);
     paintShipping(sum, summary);
     if (hasPreorder()) summary.appendChild(el('p', 'caption', preorderTogether()));
     // the checkout page asks where it goes, takes the payment and shows the tax. on the checkout page itself the
@@ -399,7 +424,9 @@
     Object.keys(cart).forEach(function (k) {
       var en = catalog.byKey[lineKey(k)];
       if (!buyable(en)) return;
-      if (en.product.kind === 'pin') { out.pin = true; out.pins += en.size.price_cents * cart[k]; } else out.board = true;
+      // stickers ship with the pins and count toward free shipping like them (server/catalog.js shippingCharge)
+      if (en.product.kind === 'board') out.board = true;
+      else { out.pin = true; out.pins += en.size.price_cents * cart[k]; if (en.product.kind === 'sticker') out.sticker = true; }
     });
     return out;
   }
@@ -445,15 +472,84 @@
       row.appendChild(el('span', 'ship-price', cents === 0 ? 'free' : money(cents / 100, catalog.currency)));
       box.appendChild(row);
     });
-    // the standing policy, said plainly once. no countdown to it
-    var freeOne = catalog.shipping.filter(function (o) { return o.free_over_cents; })[0];
-    if (freeOne) {
-      var line = money(freeOne.free_over_cents / 100, catalog.currency).replace(/\.00$/, '');
-      box.appendChild(el('p', 'caption', shipCents(freeOne) === 0
-        ? freeOne.name + ' shipping is on us, since your pins come to ' + line + ' or more.'
-        : freeOne.name + ' shipping is free when your pins come to ' + line + ' or more.'));
-    }
     if (boardShipWords()) box.appendChild(el('p', 'caption', boardShipWords()));
+    into.appendChild(box);
+  }
+
+  // how far the pins in the bag are from free ground shipping (the owner asked for this in 2026-12; it replaced the
+  // single "free when your pins come to $35" line). calm words and a thin bar, nothing flashing. counted the same way
+  // as the server (pins only, at square's prices), but only for showing: the server decides what's charged
+  function paintFreeShip(into) {
+    var freeOne = catalog.shipping.filter(function (o) { return o.free_over_cents; })[0];
+    var b = bagKinds();
+    if (!freeOne || !b.pin) return;
+    var line = money(freeOne.free_over_cents / 100, catalog.currency).replace(/\.00$/, '');
+    var left = freeOne.free_over_cents - b.pins;
+    var box = el('div', 'free-ship');
+    box.appendChild(el('p', 'free-ship-words', left <= 0
+      ? freeOne.name + ' shipping is on us, since your ' + (b.sticker ? 'pins and stickers come' : 'pins come') + ' to ' + line + ' or more.'
+      : money(left / 100, catalog.currency).replace(/\.00$/, '') + (b.sticker ? ' more in pins or stickers, and ' : ' more in pins and ') + freeOne.name + ' shipping is free.'));
+    var bar = el('div', 'free-ship-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    var fill = el('span');
+    fill.style.width = Math.min(100, Math.round(b.pins / freeOne.free_over_cents * 100)) + '%';
+    bar.appendChild(fill);
+    box.appendChild(bar);
+    into.appendChild(box);
+  }
+
+  // a few more pins that are in stock and not in the bag yet, each with a quick add. the owner's featured picks come
+  // first, then the board's order. a pin in two sizes adds its standard size, or the size that's in stock
+  var SUGGEST_MAX = 3;
+  function suggestSize(p) {
+    var ok = p.sizes.filter(function (sz) { return !sz.preorder && sz.stock > 0 && buyable(catalog.byKey[sz.key]); });
+    return ok[0] || null;
+  }
+  function paintSuggestions(into) {
+    var inBag = {};
+    Object.keys(cart).forEach(function (k) { inBag[lineKey(k).split(':')[0]] = true; });
+    var order = catalog.featured.concat(PUP_ORDER).filter(function (s, i, a) { return a.indexOf(s) === i; });
+    var picks = order.map(function (s) { return catalog.items[s]; }).filter(function (p) {
+      return p && p.kind === 'pin' && !inBag[p.slug] && p.available !== false && suggestSize(p);
+    }).slice(0, SUGGEST_MAX);
+    if (!picks.length) return;
+    var box = el('section', 'bag-more');
+    box.setAttribute('aria-label', 'more pins you could add');
+    box.appendChild(el('h3', 'bag-more-title', 'a few more from the pack'));
+    var list = el('ul', 'bag-more-list');
+    picks.forEach(function (p) {
+      var sz = suggestSize(p);
+      var li = el('li', 'bag-more-row');
+      var img = el('img');
+      img.src = PIN_IMG[p.slug] || '';
+      img.alt = '';
+      img.width = 48;
+      img.height = 48;
+      img.loading = 'lazy';
+      li.appendChild(img);
+      var words = el('span', 'bag-more-words');
+      var name = (sz.size === 'large' ? 'large ' : '') + pupName(p);
+      words.appendChild(el('span', 'bag-more-name', name));
+      words.appendChild(el('span', 'bag-more-price', priceOf(sz)));
+      li.appendChild(words);
+      var add = el('button', 'jka-btn jka-btn--quiet jka-btn--sm', 'add');
+      add.type = 'button';
+      add.setAttribute('aria-label', 'add the ' + name + ' pin to your bag, ' + priceOf(sz));
+      add.addEventListener('click', function () {
+        if (!buyable(catalog.byKey[sz.key])) return;
+        cart[sz.key] = Math.min((cart[sz.key] || 0) + 1, maxQty(catalog.byKey[sz.key]));
+        saveCart();
+        paintCount();
+        pixel('AddToCart', [{ key: sz.key, qty: 1 }]);
+        justAdded = lineName(sz.key);
+        paintDrawer();
+        var note = bodyEl.querySelector('.bag-added');
+        if (note) note.focus();
+      });
+      li.appendChild(add);
+      list.appendChild(li);
+    });
+    box.appendChild(list);
     into.appendChild(box);
   }
 
@@ -478,7 +574,7 @@
     var parts = lineKey(key).split(':');
     var p = catalog.items[parts[0]];
     if (!p) return key;
-    return (parts[1] === 'large' ? 'large ' : '') + pupName(p) + (p.kind === 'board' ? '' : ' pin');
+    return (parts[1] === 'large' ? 'large ' : '') + pupName(p) + (p.kind === 'pin' ? ' pin' : '');
   }
 
   /* ---------- accounts: the header link, and a sign-in ticket for checkout (see account.js) ---------- */
@@ -519,9 +615,12 @@
     saveCart();
     paintCount();
     if (cart[id] > before) pixel('AddToCart', [{ key: key, qty: 1 }]);
-    btn.disabled = true;
     btn.textContent = cart[id] > before ? 'in your bag.' : 'that is all we have.';
-    setTimeout(function () { btn.textContent = label; btn.disabled = false; }, 1600);
+    setTimeout(function () { btn.textContent = label; }, 1600);
+    // the bag slides open to show it's in, with how far the pins are from free shipping and a few more to add.
+    // closing it comes back to this button. when nothing more could go in, the button just says so, as before
+    if (cart[id] > before) { lastFocus = btn; openBag(lineName(id)); }
+    else { btn.disabled = true; setTimeout(function () { btn.disabled = false; }, 1600); }
     return cart[id] > before;
   }
 
@@ -535,7 +634,8 @@
     'rottweiler': 'rottweiler', 'shiba': 'shiba inu', 'yorkie': 'yorkshire terrier'
   };
 
-  function priceOf(sz) { return money(sz.price_cents / 100, catalog.currency); }
+  // "$12", not "$12.00" (a price with cents keeps them)
+  function priceOf(sz) { return money(sz.price_cents / 100, catalog.currency).replace(/\.00$/, ''); }
   // the price line: "$12", or "$12 or $15" when a pin comes in two sizes. empty until it is linked to square
   function priceRange(p) {
     var prices = p.sizes.map(function (sz) { return sz.price_cents; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
@@ -560,10 +660,16 @@
     return FULL_MONTHS[Number(bits[1]) - 1] + ' ' + Number(bits[2]) + (bits[0] !== year ? ', ' + bits[0] : '');
   }
   // a plain count, the same calm words whether there are 2 or 200. a pre-order says when it ships instead
+  // pins and stickers: "ready to ship." with more than 5 on the shelf, "only 3 left." at 5 or fewer (the owner's
+  // wording, 2026-12-16). a board keeps its plain "20 in stock." (made to order; its words are still to decide)
+  var FEW_LEFT = 5;
   function stockText(sz) {
     if (!catalog.open || !sz) return '';
-    if (sz.preorder) return preorderText(catalog.byKey[sz.key] && catalog.byKey[sz.key].product);
-    return sz.stock > 0 ? sz.stock + ' in stock.' : '';
+    var en = catalog.byKey[sz.key];
+    if (sz.preorder) return preorderText(en && en.product);
+    if (!(sz.stock > 0)) return '';
+    if (en && en.product.kind === 'board') return sz.stock + ' in stock.';
+    return sz.stock > FEW_LEFT ? 'ready to ship.' : 'only ' + sz.stock + ' left.';
   }
 
   /* ---------- "i'm interested": products the owner marked not available yet (see server/interest.js) ---------- */
@@ -602,7 +708,7 @@
     line.setAttribute('aria-live', 'polite');
     var btn = el('button', btnClass + ' interest-btn', '');
     btn.type = 'button';
-    var name = p.kind === 'board' ? p.name : pupName(p) + ' pin';
+    var name = p.kind === 'pin' ? pupName(p) + ' pin' : p.name;
     // an on and off button, like a light switch: tap to say you're interested, tap again to take it back
     btn.setAttribute('aria-label', 'i\'m interested in the ' + name);
     var after = el('div', 'notify');
@@ -715,17 +821,19 @@
   // "be notified when it's available:" with one email box. checked on the spot (looks like an email, a common
   // typo, a domain that takes mail), then on the list. nothing is sent until the pin arrives
   // lead: the words before the box ("thank you!" after a tap; nothing for a pin on pre-order)
-  function notifyBox(p, lead) {
+  // back: { key, what } for "tell me when it's back", a sold-out size (server/restock.js), on its own list. without
+  // it, "email me when it's here" for a product not in the shop yet (server/notify.js)
+  function notifyBox(p, lead, back) {
     if (lead === undefined) lead = 'thank you!';
     var box = el('div', 'notify-thanks');
-    var ask = lead ? ' be notified when it\'s available:' : 'be notified when it\'s here:';
+    var ask = back ? 'we\'ll email you once, when ' + back.what + ' is back:' : lead ? ' be notified when it\'s available:' : 'be notified when it\'s here:';
     var words = el('p', 'notify-words', lead + (catalog.email ? ask : ''));
     if (!lead && !catalog.email) words.hidden = true;
     box.appendChild(words);
     if (!catalog.email) return box;
     var form = el('form', 'notify-form');
     form.noValidate = true;
-    var id = 'notify-' + p.slug;
+    var id = 'notify-' + (back ? 'back-' + back.key.replace(':', '-') : p.slug);
     var lab = el('label', 'sr-only', 'your email');
     lab.htmlFor = id;
     var input = el('input');
@@ -781,10 +889,10 @@
       input.removeAttribute('aria-invalid');
       go.disabled = true;
       note.textContent = 'one moment.';
-      fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: p.slug, email: email }) })
+      fetch(back ? '/api/notify/back' : '/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(back ? { key: back.key, email: email } : { slug: p.slug, email: email }) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status_code = r.status; return j; }); })
         .then(function (j) {
-          if (j.status === 'added') say('you\'re on the list. we\'ll email ' + email.toLowerCase() + ' when it\'s here.');
+          if (j.status === 'added') say('you\'re on the list. we\'ll email ' + email.toLowerCase() + (back ? ' when ' + back.what + ' is back.' : ' when it\'s here.'));
           else if (j.status === 'already') say('you\'re already on the list for this one.');
           else if (j.status === 'limit') say('we have had a lot of sign-ups from this connection today. try again tomorrow.');
           else if (j.error === 'email') { input.setAttribute('aria-invalid', 'true'); say('that email doesn\'t look quite right.', true); }
@@ -793,7 +901,7 @@
             say('we couldn\'t find mail at "' + email.slice(email.lastIndexOf('@') + 1) + '". check the part after the @.', true);
             input.focus();
           }
-          else if (j.status_code === 409) say('this one just arrived in the shop. refresh the page to see it.');
+          else if (j.status_code === 409) say(back ? 'it\'s just come back in stock. refresh the page to see it.' : 'this one just arrived in the shop. refresh the page to see it.');
           else say('we could not do that just now. try again in a moment, or write to us at ' + CONTACT_EMAIL + '.', true);
         }).catch(function () { say('we could not do that just now. try again in a moment, or write to us at ' + CONTACT_EMAIL + '.', true); });
     });
@@ -969,10 +1077,14 @@
     var current = startSize(p);
     // a board's add-ons (frame, names): only offered while it can be bought. the price shows what's picked
     var extra = current && current.addons && current.addons.length && buyable(catalog.byKey[current.key])
-      ? addonPicker(p, current.addons, function () { show(current); }) : null;
+      ? (current.addons.every(function (g) { return g.pick; }) ? pupPicker(p, current.addons) : addonPicker(p, current.addons, function () { show(current); }))
+      : null;
+    // a pin's facts, under its button: how big it is (with the clasp), and what shipping costs
+    var sizeLine = p.kind === 'pin' ? el('p', 'caption buy-fact') : null;
     function show(sz) {
       current = sz;
-      price.textContent = sz ? money((sz.price_cents + (extra ? extra.cents() : 0)) / 100, catalog.currency) : '';
+      if (sizeLine) { sizeLine.textContent = sizeWords(sz); sizeLine.hidden = !sizeLine.textContent; }
+      price.textContent = sz ? money((sz.price_cents + (extra ? extra.cents() : 0)) / 100, catalog.currency).replace(/\.00$/, '') : '';
       stock.textContent = stockText(sz);
       stock.hidden = !stock.textContent;
       btn.textContent = buttonLabel(sz);
@@ -992,8 +1104,58 @@
     if (extra) area.appendChild(extra.box);
     area.appendChild(stock);
     area.appendChild(btn);
+    var asks = backArea(p);
+    if (asks) area.appendChild(asks);
+    if (sizeLine) {
+      var facts = el('div', 'buy-facts');
+      facts.appendChild(sizeLine);
+      if (shipWords()) facts.appendChild(el('p', 'caption buy-fact', shipWords()));
+      area.appendChild(facts);
+    }
     show(current);
     return area;
+  }
+
+  // "1.25 inches across, with a locking clasp." from the size's inches in /api/catalog (products.json)
+  function sizeWords(sz) {
+    return sz && sz.inches ? sz.inches + (sz.inches === 1 ? ' inch' : ' inches') + ' across, with a locking clasp.' : '';
+  }
+  // "$6 ground shipping, free when your pins come to $35." read from the shipping choices, so it follows them.
+  // only while the shop is open
+  function shipWords() {
+    var o = catalog.shipping.filter(function (x) { return x.free_over_cents; })[0];
+    if (!o || !catalog.open) return '';
+    return shortMoney(o.cents) + ' ' + o.name + ' shipping, free when your pins come to ' + shortMoney(o.free_over_cents) + '.';
+  }
+
+  // a size that's in the shop but not on the shelf right now (not a pre-order, which isn't held back by stock)
+  function sizeGone(sz) { return catalog.open && !sz.preorder && !(sz.stock > 0); }
+
+  // "tell me when it's back" under the button, one for each sold-out size: a small link that opens the email box.
+  // like asking at the counter to be told when they get more in. only with the site's email set up
+  function backArea(p) {
+    if (!catalog.email || p.available === false || p.preorder || (p.early && firstLook !== true)) return null;
+    var gone = p.sizes.filter(sizeGone);
+    if (!gone.length) return null;
+    var wrap = el('div', 'back-asks');
+    gone.forEach(function (sz) {
+      var two = p.sizes.length > 1;
+      var what = two ? 'the ' + sz.size + ' size' : 'it';
+      var open = el('button', 'link-btn back-ask', two ? 'tell me when the ' + sz.size + ' size is back' : 'tell me when it\'s back');
+      open.type = 'button';
+      open.setAttribute('aria-expanded', 'false');
+      var box = notifyBox(p, '', { key: sz.key, what: what });
+      box.hidden = true;
+      open.addEventListener('click', function () {
+        var on = box.hidden;
+        box.hidden = !on;
+        open.setAttribute('aria-expanded', on ? 'true' : 'false');
+        if (on) { var input = box.querySelector('input'); if (input) input.focus(); }
+      });
+      wrap.appendChild(open);
+      wrap.appendChild(box);
+    });
+    return wrap;
   }
 
   // the size picked to start with: the first one that can be bought, so a pin whose standard size is sold out opens on
@@ -1015,7 +1177,10 @@
       radio.value = sz.key;
       if (sz === start) radio.checked = true;
       radio.addEventListener('change', function () { if (radio.checked) onPick(sz); });
-      var lab = el('label', null, sz.size + ', ' + priceOf(sz));
+      // sold out: grayed out and says so before anyone taps it (the one picked to start can't be, see startSize)
+      var gone = sizeGone(sz);
+      if (gone && sz !== start) radio.disabled = true;
+      var lab = el('label', null, sz.size + ', ' + (gone ? 'sold out' : priceOf(sz)));
       lab.htmlFor = id;
       fs.appendChild(radio);
       fs.appendChild(lab);
@@ -1110,6 +1275,54 @@
       },
       // the board went in the bag with its photos: the next one starts fresh
       added: function () { if (photo) photo.clear(); }
+    };
+  }
+
+  // a pack the buyer fills (mix & match stickers): a "pick a pup" box for each of the three. like the add-on picker it
+  // gives value() (null, and says which box needs a pup, until all are picked), so "add to bag" works the same way
+  function pupPicker(p, groups) {
+    var box = el('fieldset', 'pup-picks');
+    box.appendChild(el('legend', 'addon-legend', 'pick three pups'));
+    var msg = el('p', 'caption addon-msg', '');
+    msg.id = 'picks-' + p.slug + '-msg';
+    msg.setAttribute('role', 'status');
+    var selects = groups.map(function (g) {
+      var wrap = el('div', 'field pup-pick');
+      var id = 'pick-' + p.slug + '-' + g.id;
+      var lab = el('label', null, g.name);
+      lab.htmlFor = id;
+      var sel = el('select');
+      sel.id = id;
+      sel.setAttribute('aria-describedby', msg.id);
+      var none = el('option', null, g.none || 'pick a pup');
+      none.value = '';
+      sel.appendChild(none);
+      g.choices.forEach(function (c) { var o = el('option', null, c.name); o.value = c.id; sel.appendChild(o); });
+      sel.addEventListener('change', function () { sel.removeAttribute('aria-invalid'); msg.textContent = ''; });
+      wrap.appendChild(lab);
+      wrap.appendChild(sel);
+      box.appendChild(wrap);
+      return { g: g, sel: sel };
+    });
+    box.appendChild(msg);
+    return {
+      box: box,
+      cents: function () { return 0; },
+      value: function () {
+        var addons = {};
+        for (var i = 0; i < selects.length; i++) {
+          var s = selects[i];
+          if (!s.sel.value) {
+            s.sel.setAttribute('aria-invalid', 'true');
+            msg.textContent = 'pick a pup for each of the three.';
+            s.sel.focus();
+            return null;
+          }
+          addons[s.g.id] = s.sel.value;
+        }
+        return { addons: addons, names: '', photos: [] };
+      },
+      added: function () {}
     };
   }
 
@@ -1383,6 +1596,11 @@
       try { history.replaceState(null, '', path); } catch (e) {}
     }
     heading.textContent = p ? 'the ' + pupName(p) + '.' : heading.getAttribute('data-pack');
+    // the open pup's card shows its name, so the big heading is only for screen readers (and search engines) then
+    heading.classList.toggle('sr-only', !!p);
+    // the pack's one-line giving note steps aside too: the pup's card says it beside its button
+    var giving = document.querySelector('[data-giving-pack]');
+    if (giving) giving.hidden = !!p || !givingOn();
     if (words) { words.textContent = p ? '' : words.getAttribute('data-pack'); words.hidden = !!p; }
     if (title) document.title = p ? pupTitle(p) : title.getAttribute('data-pack');
     // "don't see your pup in the pack?" is for the whole pack: it steps aside while a pup is open
@@ -1492,6 +1710,7 @@
     }
     sheet.appendChild(see);
     var art = el('div', 'art');
+    art.setAttribute('data-slug', p.slug);
     var img = el('img');
     img.src = PIN_IMG[p.slug] || '';
     img.alt = 'the ' + pupName(p) + ' pin';
@@ -1506,12 +1725,14 @@
     var thumbs = el('div', 'pup-thumbs');
     thumbs.setAttribute('data-pup-thumbs', '');
     thumbs.hidden = true;
-    // name, price, photos, stars, about, then size, stock and the button
+    // name, price, photos, stars, then size, stock and the button (in view without scrolling on a laptop), the
+    // december giving line beside it, and the pup's story after
     sheet.appendChild(buy.querySelector('.price'));
     sheet.appendChild(thumbs);
     sheet.appendChild(starLine);
-    sheet.appendChild(about);
     sheet.appendChild(buy);
+    if (givingOn() && p.series === 'pup-club') sheet.appendChild(el('p', 'giving-pin', GIVING_PIN_WORDS));
+    sheet.appendChild(about);
     panel.appendChild(sheet);
     panel.appendChild(reviewBlock(p, starLine));
     panel.hidden = false;
@@ -1535,8 +1756,13 @@
     var m = /^(\d{4})-(\d{2})/.exec(iso || '');
     return m ? MONTHS[Number(m[2]) - 1] + ' ' + m[1] : '';
   }
-  function reviewItem(r, showPin) {
+  // about: say which pin the review is about, in words ("about the corgi pin."), for reviews shown away from it
+  function reviewItem(r, showPin, about) {
     var item = el('article', 'review');
+    if (about) {
+      var other = catalog.items[r.slug];
+      item.appendChild(el('p', 'review-about', 'about the ' + (other ? pupName(other) : (PUP_BREED[r.slug] || r.slug)) + ' pin.'));
+    }
     var top = el('div', 'review-top');
     if (showPin && PIN_IMG[r.slug]) {
       var img = el('img', 'review-pin');
@@ -1746,7 +1972,7 @@
       var alt = ph.from === 'shop' ? (ph.alt || 'a photo of the ' + pin + ' pin, from us')
         : 'a photo of the ' + pin + ' pin from ' + ph.name + '\'s review';
       var credit = ph.from === 'shop' ? 'from us.' : 'from ' + ph.name + '\'s review.';
-      return { src: ph.src, w: ph.w, h: ph.h, slug: ph.slug, alt: alt, credit: credit };
+      return { src: ph.src, w: ph.w, h: ph.h, slug: ph.slug, alt: alt, credit: credit, from: ph.from };
     });
     function tile(pic, i) {
       var b = el('button', 'media-tile');
@@ -1780,6 +2006,41 @@
     // the photos fade in after their pup's card (styles.css fades what's inside, so the scroll fade still works)
     if (was) arrive(box);
     paintThumbs(box, pics);
+    leadPhoto(p, pics);
+  }
+
+  // the card's big picture: our own photo of the real pin when there is one, with the drawing second, a small
+  // picture in its corner to swap to. like a shop tag with a polaroid clipped on: the real thing first, the drawing
+  // still there. the board keeps its drawings
+  function leadPhoto(p, pics) {
+    var art = document.querySelector('#pup-panel .pup-sheet .art');
+    var photo = pics.filter(function (pic) { return pic.from === 'shop'; })[0];
+    if (!art || !photo || art.getAttribute('data-slug') !== p.slug) return;
+    var name = pupName(p);
+    var views = [{ src: photo.src, alt: photo.alt, cls: 'art-photo', tell: 'show the photo of the ' + name + ' pin' },
+      { src: PIN_IMG[p.slug], alt: 'a drawing of the ' + name + ' pin', cls: 'art-drawing', tell: 'show the drawing of the ' + name + ' pin' }];
+    var on = 0;
+    var big = el('img');
+    var swap = el('button', 'art-swap');
+    swap.type = 'button';
+    var small = el('img');
+    small.alt = '';
+    swap.appendChild(small);
+    function paint() {
+      var a = views[on], b = views[1 - on];
+      big.src = a.src;
+      big.alt = a.alt;
+      big.className = a.cls;
+      small.src = b.src;
+      small.className = b.cls;
+      swap.setAttribute('aria-label', b.tell);
+    }
+    swap.addEventListener('click', function () { on = 1 - on; paint(); swap.focus(); });
+    paint();
+    art.textContent = '';
+    art.classList.add('has-photo');
+    art.appendChild(big);
+    art.appendChild(swap);
   }
 
   // the first few of the open pup's photos, small, on its card under the price. tapping one opens it big, in the
@@ -2024,10 +2285,29 @@
         photosOn = data.photos === true;
         paintSummary(data);
         paintList(data.reviews || []);
-        paintForm(token, data.mine);
-        block.hidden = false;
+        // a pin that isn't out yet (coming soon, or on pre-order) can't have been worn yet, so no form for it
+        var out = p.available !== false && !p.preorder;
+        if (out) paintForm(token, data.mine); else form.textContent = '';
+        block.hidden = !out && !data.count;
+        // no reviews of this pin yet: a few real ones about our other pins, each saying which pin it's about.
+        // they aren't this pin's: the stars above still say "no reviews yet." and its product card (for google,
+        // server/pup-pages.js) only ever counts its own
+        if (!data.count) return borrowReviews();
       });
     }).catch(function () {});
+
+    var BORROW_MAX = 3;
+    function borrowReviews() {
+      return reviewRequest('GET', '?featured=1').then(function (got) {
+        var others = ((got.status_code === 200 && got.reviews) || []).filter(function (r) { return r.slug !== p.slug && r.text; }).slice(0, BORROW_MAX);
+        if (!others.length) return;
+        var box = el('div', 'review-borrowed');
+        box.appendChild(el('h4', 'review-borrowed-title', 'what people say about our other pins'));
+        others.forEach(function (r) { box.appendChild(reviewItem(r, true, true)); });
+        block.insertBefore(box, form);
+        block.hidden = false;
+      }).catch(function () {});
+    }
 
     function paintSummary(data) {
       starLine.textContent = '';
@@ -2340,6 +2620,24 @@
     b.addEventListener('contextmenu', function (e) { if (timer || b.classList.contains('is-held')) e.preventDefault(); });
   }
 
+  // "$12" rather than "$12.00", for the short labels on the board and the shop's grid
+  function shortMoney(cents) { return money(cents / 100, catalog.currency).replace(/\.00$/, ''); }
+  // the prices of the sizes that can be had now, lowest first: "$12", "$12 or $15", or "$15" when the standard
+  // size is sold out. a pre-order isn't held back by stock
+  function pricesNow(p) {
+    return p.sizes.filter(function (sz) { return sz.preorder || sz.stock > 0; })
+      .map(function (sz) { return sz.price_cents; }).sort(function (a, b) { return a - b; })
+      .filter(function (c, i, a) { return a.indexOf(c) === i; }).map(shortMoney).join(' or ');
+  }
+  // what the board says under a pup's name: its price, its price and "pre-order", "coming soon" or "sold out".
+  // nothing while the shop is closed (or its list didn't load), when nothing can be bought anyway
+  function pupStatus(p) {
+    if (!catalog.open) return [];
+    if (p.preorder) return p.sizes.length && pricesNow(p) ? [pricesNow(p), 'pre-order'] : ['coming soon'];
+    if (p.available === false) return ['coming soon'];
+    return pricesNow(p) ? [pricesNow(p)] : ['sold out'];
+  }
+
   function buildPupBoard(grid, bySlug) {
     grid.textContent = '';
     var shown = 0;
@@ -2352,21 +2650,31 @@
       b.href = '/pup-club/' + s;
       b.setAttribute('data-breed', PUP_BREED[s] || p.name);
       b.setAttribute('data-slug', s);
-      b.setAttribute('aria-label', pupName(p) + ' pin' + (p.new ? ', new' : '') + (priceRange(p) ? ', ' + priceRange(p) : ''));
+      // under each pup, like the little card under a pin at a craft fair stall: its name and its price, or
+      // "pre-order" or "coming soon". the same words make the link's label, for screen readers
+      var status = pupStatus(p);
+      b.setAttribute('aria-label', [pupName(p) + ' pin'].concat(p.new ? ['new'] : [], status).join(', '));
+      var art = el('span', 'pup-pin-art');
       var img = el('img');
       img.src = PIN_IMG[s] || '';
       img.width = 900;
       img.height = 900;
-      img.alt = 'the ' + pupName(p) + ' enamel pin';
+      img.alt = '';
       img.draggable = false;
-      b.appendChild(img);
+      art.appendChild(img);
       // marked new on /admin (only while it's in the shop): a small "new" bubble on the pin's corner. said in the
       // link's label above, so it's hidden from screen readers here
       if (p.new) {
         var fresh = el('span', 'pup-new', 'new');
         fresh.setAttribute('aria-hidden', 'true');
-        b.appendChild(fresh);
+        art.appendChild(fresh);
       }
+      b.appendChild(art);
+      var label = el('span', 'pup-label');
+      label.setAttribute('aria-hidden', 'true');
+      label.appendChild(el('span', 'pup-label-name', pupName(p)));
+      status.forEach(function (w) { label.appendChild(el('span', 'pup-label-note', w)); });
+      b.appendChild(label);
       addHoldShake(b);
       b.addEventListener('click', function (e) {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0) return;
@@ -2379,7 +2687,7 @@
     });
     if (!shown) grid.appendChild(el('p', 'notice', 'the pack is out for a walk. check back soon.'));
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !(v3d && v3d.root.classList.contains('open')) && !(pv && pv.root.classList.contains('open'))) closePup();
+      if (e.key === 'Escape' && !e.defaultPrevented && !(v3d && v3d.root.classList.contains('open')) && !(pv && pv.root.classList.contains('open'))) closePup();
     });
   }
 
@@ -2399,7 +2707,7 @@
   // the framed board: a small copy, and the full-size one for sharp screens
   var BOARD_IMG = { 'bay-area-pin-board': 'assets/img/bay-area-board-brown-280.webp' };
   var BOARD_SRCSET = { 'bay-area-pin-board': 'assets/img/bay-area-board-brown-280.webp 280w, assets/img/bay-area-board-brown-1118.webp 1118w' };
-  var SERIES_PAGE = { 'pup-club': '/pup-club', hometown: '/hometown-series', zodiac: '/chinese-zodiac' };
+  var SERIES_PAGE = { 'pup-club': '/pup-club', 'pup-club-stickers': '/pup-club-stickers', hometown: '/hometown-series', zodiac: '/chinese-zodiac' };
   // where a featured product's picture is, and which page it opens
   function featuredItem(p) {
     var img = p.kind === 'board' ? BOARD_IMG[p.slug] : PIN_IMG[p.slug];
@@ -2408,9 +2716,13 @@
     if (!img) return null;
     var name = p.kind === 'board' ? p.name : pupName(p);
     var price = priceRange(p);
-    return { href: href, img: img, srcset: p.kind === 'board' ? BOARD_SRCSET[p.slug] : '', board: p.kind === 'board', name: name, price: price, label: name + (p.kind === 'board' ? '' : ' pin') + (price ? ', ' + price : '') };
+    return { href: href, img: img, srcset: p.kind === 'board' ? BOARD_SRCSET[p.slug] : '', board: p.kind === 'board', name: name, price: price, label: name + (p.kind === 'pin' ? ' pin' : '') + (price ? ', ' + price : '') };
   }
+  // the carousel is resting for now (the owner's call, 2026-12-16): its band stays in shop.html and this code stays
+  // here, so switching this back to true brings it back just as it was
+  var SHOW_FEATURED = false;
   function buildFeatured(band) {
+    if (!SHOW_FEATURED) { band.hidden = true; return; }
     var ring = band.querySelector('[data-featured-ring]');
     var items = catalog.featured.map(function (slug) { return catalog.items[slug]; })
       .filter(Boolean).map(featuredItem).filter(Boolean);
@@ -2452,13 +2764,45 @@
     box.hidden = false;
   }
 
+  /* ---------- the stickers page: every pack, ready for the bag ---------- */
+  // the mix & match pack first, then one pack per pup in the board's order. each card is the same buy area as a pin's
+  // (price, stock, button), so stock, sold out and a closed shop all read the same way
+  function stickerCard(p) {
+    var card = el('article', 'card clean sticker-card');
+    var art = el('div', 'sticker-art');
+    var img = el('img');
+    img.src = PIN_IMG[p.slug] || '';
+    img.alt = p.picks ? 'a drawing of three of our pups together' : 'a drawing of the ' + pupName(catalog.items[p.pup] || p) + ' from our pup club';
+    img.width = 900;
+    img.height = 900;
+    img.loading = 'lazy';
+    art.appendChild(img);
+    card.appendChild(art);
+    // "3-pack" stays together on one line (a hyphen that doesn't break)
+    card.appendChild(el('h2', 'sticker-name', p.name.replace('3-pack', '3\u2011pack')));
+    card.appendChild(el('p', 'caption sticker-what', p.picks ? 'three stickers, any three pups you like.' : 'three stickers of the ' + pupName(catalog.items[p.pup] || p) + '.'));
+    card.appendChild(buyArea(p, 'jka-btn jka-btn--sm'));
+    return card;
+  }
+  function buildStickers(grid) {
+    grid.textContent = '';
+    var packs = Object.keys(catalog.items).map(function (s) { return catalog.items[s]; }).filter(function (p) { return p.kind === 'sticker'; });
+    packs.sort(function (a, b) {
+      var ia = a.picks ? -1 : PUP_ORDER.indexOf(a.pup), ib = b.picks ? -1 : PUP_ORDER.indexOf(b.pup);
+      return ia - ib;
+    });
+    packs.forEach(function (p) { grid.appendChild(stickerCard(p)); });
+    if (!packs.length) grid.appendChild(el('p', 'notice', 'the stickers are on their way. check back soon.'));
+  }
+
   function loadShop() {
     var pupGrid = document.getElementById('pup-grid');
     var boardSlot = document.getElementById('board-slot');
     var boardBuy = document.getElementById('board-buy');
     var featured = document.querySelector('[data-featured]');
     var wanted = document.querySelector('[data-wanted]');
-    if (!pupGrid && !boardSlot && !boardBuy && !featured && !wanted) return;
+    var stickerGrid = document.getElementById('sticker-grid');
+    if (!pupGrid && !boardSlot && !boardBuy && !featured && !wanted && !stickerGrid) return;
     function draw() {
       if (boardBuy) {
         boardBuy.textContent = '';
@@ -2471,6 +2815,7 @@
         }
       }
       if (pupGrid) { buildPupBoard(pupGrid, catalog.items); openPupFromAddress(pupGrid); }
+      if (stickerGrid) buildStickers(stickerGrid);
       if (boardSlot) {
         boardSlot.textContent = '';
         var b = catalog.items['bay-area-pin-board'];
@@ -2492,6 +2837,7 @@
         if (pupGrid) { pupGrid.textContent = ''; pupGrid.appendChild(el('p', 'notice', msg)); }
         if (boardSlot) { boardSlot.textContent = ''; boardSlot.appendChild(el('p', 'notice', msg)); }
         if (boardBuy) { boardBuy.textContent = ''; boardBuy.appendChild(el('p', 'notice', msg)); }
+        if (stickerGrid) { stickerGrid.textContent = ''; stickerGrid.appendChild(el('p', 'notice', msg)); }
       }
       fetch('/products.json').then(function (r) {
         if (!r.ok) throw new Error('products ' + r.status);
@@ -2507,7 +2853,7 @@
           catalog.items[p.slug] = copy;
         });
         draw();
-        [pupGrid, boardSlot, boardBuy].forEach(function (box) {
+        [pupGrid, boardSlot, boardBuy, stickerGrid].forEach(function (box) {
           if (box) box.appendChild(el('p', 'notice', 'we could not reach the shop just now, so nothing can go in the bag. try again in a moment.'));
         });
       }).catch(sorry);
@@ -2729,6 +3075,8 @@
   var GIVING_FROM = '2026-12-01';
   var GIVING_UNTIL = '2026-12-31';
   var GIVING_WORDS = 'all through december, 20% of every pup club pin sold goes to the peninsula humane society & spca.';
+  // on a pup club pin's own card, beside its button. never on a board
+  var GIVING_PIN_WORDS = '20% of this pin goes to the peninsula humane society & spca.';
   function givingOn() {
     var today;
     try { today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()); } catch (e) { return false; }
@@ -2736,12 +3084,91 @@
   }
   function showGiving() {
     var on = givingOn();
-    Array.prototype.forEach.call(document.querySelectorAll('[data-giving]'), function (n) { n.hidden = !on; });
+    // a pup's own page (/pup-club/corgi) starts with its heading tucked away: the pack's giving line stays hidden there
+    var pupOpen = !!document.querySelector('[data-pup-heading].sr-only');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-giving]'), function (n) {
+      n.hidden = !on || (pupOpen && n.hasAttribute('data-giving-pack'));
+    });
+  }
+
+  /* ---------- the fade between the shop's pages (the category tabs) ---------- */
+  // the shop's pages ask for it in their own head (<style>@view-transition</style>). leaving one for a page that
+  // doesn't (checkout, home), the browser gives up on the fade and complains about it, so: going anywhere but another
+  // shop page skips the fade, and its promises are caught, so nothing shows as an error
+  var SHOP_PAGES = /^\/(shop|pup-club(\/[a-z0-9-]+)?|pup-club-stickers|pin-boards|bay-area-pin-board)$/;
+  function quietFade(vt) {
+    if (!vt) return;
+    ['ready', 'finished', 'updateCallbackDone'].forEach(function (k) { if (vt[k] && vt[k].catch) vt[k].catch(function () {}); });
+  }
+  window.addEventListener('pageswap', function (e) {
+    quietFade(e.viewTransition);
+    var to = e.activation && e.activation.entry && e.activation.entry.url;
+    var path = '';
+    try { path = to ? new URL(to).pathname : ''; } catch (err) {}
+    if (e.viewTransition && !SHOP_PAGES.test(path)) e.viewTransition.skipTransition();
+  });
+  window.addEventListener('pagereveal', function (e) { quietFade(e.viewTransition); });
+
+  /* ---------- the phone header: logo, "menu" and the bag on one row ---------- */
+  // on a wide screen the links sit in a row as before. on a phone (styles.css, .has-menu) they fold away behind a
+  // "menu" button, like a shop's opening-hours sign that flips down, so the logo, menu and bag fit on one short row
+  // and the page starts higher up. the button and the panel are added here, so without scripts nothing changes
+  function initMenu() {
+    var header = document.querySelector('.site-header');
+    var nav = header && header.querySelector('.nav');
+    if (!nav || header.querySelector('.menu-btn')) return;
+    var links = Array.prototype.filter.call(nav.children, function (n) { return n.tagName === 'A'; });
+    if (!links.length) return;
+    var btn = el('button', 'menu-btn');
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'site-menu');
+    btn.appendChild(svg(['M4 7h16', 'M4 12h16', 'M4 17h16']));
+    btn.appendChild(el('span', null, 'menu'));
+    var panel = el('nav', 'menu-panel');
+    panel.id = 'site-menu';
+    panel.setAttribute('aria-label', 'menu');
+    panel.hidden = true;
+    links.forEach(function (a) {
+      var copy = a.cloneNode(true);
+      panel.appendChild(copy);
+    });
+    nav.insertBefore(btn, nav.querySelector('[data-cart]') || null);
+    header.appendChild(panel);
+    header.classList.add('has-menu');
+    function open(on) {
+      panel.hidden = !on;
+      btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      header.classList.toggle('menu-open', on);
+    }
+    btn.addEventListener('click', function () {
+      var on = panel.hidden;
+      open(on);
+      // opened: the first link takes the focus, so tab walks down the menu next (escape comes back here)
+      if (on) { var first = panel.querySelector('a'); if (first) first.focus(); }
+    });
+    // tabbing on past the last link puts the menu away
+    panel.addEventListener('focusout', function (e) {
+      if (e.relatedTarget && !panel.contains(e.relatedTarget) && e.relatedTarget !== btn) open(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !panel.hidden) { e.preventDefault(); open(false); btn.focus(); }
+    });
+    document.addEventListener('click', function (e) {
+      if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) open(false);
+    });
+    // turned to a wide screen with it open: put it away
+    if (window.matchMedia) {
+      var wide = window.matchMedia('(min-width: 641px)');
+      var shut = function () { if (wide.matches) open(false); };
+      if (wide.addEventListener) wide.addEventListener('change', shut); else if (wide.addListener) wide.addListener(shut);
+    }
   }
 
   /* ---------- start ---------- */
   function init() {
     buildFloatShop();
+    initMenu();
     countEls = Array.prototype.slice.call(document.querySelectorAll('[data-cart-count]'));
     // square sends people back to thank-you.html after paying: empty the bag
     if (/thank-you(\.html)?$/.test(location.pathname)) { save('jka_cart', null); save('jka_pay_attempt', null); }

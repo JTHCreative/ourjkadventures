@@ -31,7 +31,8 @@
     city: 'which city?',
     state: 'pick the state it\'s going to.',
     zip: 'that zip code doesn\'t look right. five numbers, like 94607.',
-    heard: 'pick how you heard about us.'
+    heard: 'pick how you heard about us.',
+    'heard-other': 'tell us where you heard about us.'
   };
   var CARD_SAYS = {
     cvv: 'the security code on the card didn\'t match. could you check it?',
@@ -114,7 +115,7 @@
 
   /* ---------- the form: remembered in this tab, so a reload or a trip to the bag keeps it ---------- */
   var boxes = {};
-  ['email', 'heard', 'name', 'line1', 'line2', 'city', 'state', 'zip'].forEach(function (k) {
+  ['email', 'name', 'line1', 'line2', 'city', 'state', 'zip', 'heard', 'heard-other'].forEach(function (k) {
     var input = $('#co-' + k);
     boxes[k] = { input: input, msg: $('#co-' + k + '-msg') };
     input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', function () { clearFlag(k); remember(); });
@@ -152,13 +153,25 @@
   function problems(o) {
     var bad = [];
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) bad.push('email');
-    if (!o.heard) bad.push('heard');
     if (!o.name) bad.push('name');
     if (!o.line1) bad.push('line1');
     if (!o.city) bad.push('city');
     if (!o.state) bad.push('state');
     if (!/^\d{5}(-?\d{4})?$/.test(o.zip)) bad.push('zip');
+    // in the order they come on the page: the question sits just before payment
+    if (!o.heard) bad.push('heard');
+    else if (heardNeedsWords(o.heard) && !o['heard-other']) bad.push('heard-other');
     return bad;
+  }
+  // "somewhere else" (marked other in server/heard-from.js) asks where, in a box that only shows then
+  function heardNeedsWords(id) {
+    return catalog.heardFrom.some(function (h) { return h.id === id && h.other; });
+  }
+  function paintHeardOther() {
+    var on = heardNeedsWords(boxes.heard.input.value);
+    $('[data-co-heard-other]').hidden = !on;
+    boxes['heard-other'].input.required = on;
+    if (!on) clearFlag('heard-other');
   }
   function stateName(code) {
     for (var i = 0; i < catalog.states.length; i++) if (catalog.states[i].code === code) return catalog.states[i].name;
@@ -175,11 +188,17 @@
     });
     // "how did you hear about us?": the choices come from the server (server/heard-from.js)
     catalog.heardFrom.forEach(function (h) {
-      var o = el('option', null, h.label);
+      var o = el('option', null, h.label + (h.other ? ', tell us where' : ''));
       o.value = h.id;
       boxes.heard.input.appendChild(o);
     });
+    boxes['heard-other'].input.maxLength = Number(catalog.heardOtherMax) || 100;
     Object.keys(boxes).forEach(function (k) { boxes[k].input.value = v[k] || ''; });
+    // a saved answer that isn't on today's list goes back to "pick one"
+    if (boxes.heard.input.value !== (v.heard || '')) boxes.heard.input.value = '';
+    // "somewhere else": the box for where opens under it (and is needed then)
+    boxes.heard.input.addEventListener('change', paintHeardOther);
+    paintHeardOther();
     // "did you mean ...@gmail.com?", once, under the email box
     var hint = $('#co-email-hint');
     boxes.email.input.addEventListener('change', function () {
@@ -692,12 +711,14 @@
     return o;
   }
   function order(o) {
-    return {
+    var out = {
       items: sendItems(), shipping: J.shipChoice().id,
       ship_to: { name: o.name, email: o.email, line1: o.line1, line2: o.line2, city: o.city, state: o.state, zip: o.zip },
       gift: o.gift ? { gift: true, message: o.message.trim() } : null,
       heard_from: o.heard
     };
+    if (heardNeedsWords(o.heard)) out.heard_from_other = o['heard-other'];
+    return out;
   }
   function setBusy(on, words) {
     busy = on;
@@ -734,8 +755,9 @@
       return true;
     }
     if (r.status === 400 && j.error === 'heard_from') {
-      flag('heard');
-      boxes.heard.input.focus();
+      var which = j.reason === 'other' ? 'heard-other' : 'heard';
+      flag(which);
+      boxes[which].input.focus();
       return true;
     }
     if (r.status === 402) {

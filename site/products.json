@@ -1,5 +1,6 @@
 {
   "currency": "USD",
+  "pin_inches": { "standard": 1.25 },
   "shipping": [
     { "id": "ground", "name": "ground", "cents": 600, "days": "2 to 5 days", "free_over_cents": 3500 },
     { "id": "priority", "name": "priority", "cents": 1300, "days": "1 to 3 days" },
@@ -15,6 +16,7 @@
       "kind": "pin",
       "series": "pup-club",
       "sizes": ["standard", "large"],
+      "inches": { "large": 2 },
       "breed": "australian shepherd",
       "about": "an australian shepherd, inspired by our own la luna, our happiness specialist. the pin that started them all, with an adventurous spirit and a loyal heart.",
       "summary": "our aussie enamel pin: an australian shepherd with a merle coat and eyes that never quite match. one of sixteen dog breed pins in the j+k adventures pup club."
@@ -146,6 +148,7 @@
       "kind": "pin",
       "series": "pup-club",
       "sizes": ["standard", "large"],
+      "inches": { "large": 1.5 },
       "breed": "pomeranian",
       "about": "a pomeranian, a small cloud with a big opinion. fluffed up like they are twice the size, and expecting you to agree.",
       "summary": "our pomeranian enamel pin, a small cloud with a big opinion. one of sixteen dog breed pins in the j+k adventures pup club."
@@ -196,6 +199,142 @@
       "breed": "yorkshire terrier",
       "about": "a yorkshire terrier, small in size and large in personality. a tiny boss in a silky coat who runs the house with a bark and a wink.",
       "summary": "our yorkshire terrier enamel pin, a tiny boss in a silky coat. one of sixteen dog breed pins in the j+k adventures pup club."
+    },
+    {
+      "slug": "aussie-stickers",
+      "name": "aussie sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "aussie",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "beagle-stickers",
+      "name": "beagle sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "beagle",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "cavalier-stickers",
+      "name": "cavalier sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "cavalier",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "corgi-stickers",
+      "name": "corgi sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "corgi",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "dachshund-stickers",
+      "name": "dachshund sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "dachshund",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "doodle-stickers",
+      "name": "doodle sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "doodle",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "french-bulldog-stickers",
+      "name": "french bulldog sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "french-bulldog",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "german-shepherd-stickers",
+      "name": "german shepherd sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "german-shepherd",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "golden-stickers",
+      "name": "goldie sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "golden",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "husky-stickers",
+      "name": "husky sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "husky",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "pit-bull-stickers",
+      "name": "pit bull sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "pit-bull",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "pomeranian-stickers",
+      "name": "pomeranian sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "pomeranian",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "pug-stickers",
+      "name": "pug sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "pug",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "rottweiler-stickers",
+      "name": "rottweiler sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "rottweiler",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "shiba-stickers",
+      "name": "shiba sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "shiba",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "yorkie-stickers",
+      "name": "yorkie sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "pup": "yorkie",
+      "sizes": ["standard"]
+    },
+    {
+      "slug": "mix-stickers",
+      "name": "mix & match sticker 3-pack",
+      "kind": "sticker",
+      "series": "pup-club-stickers",
+      "picks": 3,
+      "sizes": ["standard"]
     },
     {
       "slug": "bay-area-pin-board",

@@ -31,6 +31,7 @@ import { readShopSwitch } from './shop.js';
 import { emailConfigured, emailsLeftToday, sentToday, dailyLimit, sendBatch, escapeHtml } from './email.js';
 import { emailPage, emailImages, para } from './email-look.js';
 import { fromOurSite } from './same-site.js';
+import { backSignUp, stopRestock } from './restock.js';
 
 export const SIGNUPS_PER_DAY = 5;
 const BATCH = 100;
@@ -82,12 +83,14 @@ async function products(env, origin) {
 // "the corgi pin", "the bay area pin board"
 export function productNoun(p) {
   const name = p.slug === 'golden' ? 'goldie' : p.name;
-  return p.kind === 'board' ? name : name + ' pin';
+  // a board or a sticker pack's name already says what it is ("aussie sticker 3-pack")
+  return p.kind === 'pin' ? name + ' pin' : name;
 }
 // where a product lives on the site
 export function productPath(p) {
   if (p.kind === 'board') return p.slug === 'bay-area-pin-board' ? '/bay-area-pin-board' : '/pin-boards';
   if (p.series === 'pup-club') return '/pup-club/' + encodeURIComponent(p.slug);
+  if (p.kind === 'sticker') return '/pup-club-stickers';
   return { hometown: '/hometown-series', zodiac: '/chinese-zodiac' }[p.series] || '/shop';
 }
 
@@ -126,7 +129,7 @@ export function itsHereEmail(p, link, stop, pictures) {
 }
 
 // the stop link proves we made it (an HMAC of the scrambled address), so it needs nothing stored and can't be guessed
-async function stopCode(env, who) { return who + '.' + (await scramble(env, 'stop|' + who)); }
+export async function stopCode(env, who) { return who + '.' + (await scramble(env, 'stop|' + who)); }
 function stopLink(origin, code) { return origin + '/email.html?stop=' + code; }
 
 /* ---------- the public side ---------- */
@@ -144,8 +147,10 @@ export async function notifyRoute(request, env, fetchFn = fetch) {
   try {
     // mail apps' one-click button posts a form with the code in the link itself
     if (route === 'stop') return json(...(await stop(env, body.code || url.searchParams.get('code'), fetchFn)));
-    if (route !== '') return json({ error: 'not found' }, 404);
+    if (route !== '' && route !== 'back') return json({ error: 'not found' }, 404);
     if (!emailConfigured(env)) return json({ error: 'email not set up' }, 503);
+    // "tell me when it's back", for a sold-out size (server/restock.js)
+    if (route === 'back') return json(...(await backSignUp(env, request, body, fetchFn)));
     return json(...(await signUp(env, request, body, fetchFn)));
   } catch (e) {
     console.log('notify error', e.message);
@@ -186,6 +191,8 @@ async function stop(env, code, fetchFn) {
   if (!m || (await stopCode(env, m[1])) !== code) return [{ stopped: false }, 400];
   const mine = await firestoreQuery(env, list(env), { who: m[1] }, 100, fetchFn);
   if (mine.length) await firestoreCommit(env, mine.map((d) => ({ remove: list(env) + '/' + encodeURIComponent(d.id), any: true })), fetchFn);
+  // and off every "tell me when it's back" list too (server/restock.js)
+  await stopRestock(env, m[1], fetchFn);
   return [{ stopped: true }];
 }
 

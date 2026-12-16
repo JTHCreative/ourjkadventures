@@ -177,3 +177,18 @@ Dropped 2026-11-28 (the card is the only way to earn): the `/admin/pack` packing
 - [ ] Owner: make the Conversions API token and add `META_CAPI_TOKEN` in Cloudflare, then run the checks (`setup/meta-pixel.md`)
 - [ ] Later, if ads should show the exact pin someone looked at: a Meta product catalog whose ids match our keys (`aussie`, `aussie:large`)
 - [ ] The pup club intro says "pins from $12", a price typed into the page. Prices should come from Square only: reword it or fill it from the catalog
+
+## Phase 6. Easier to find, choose and buy a pin (owner's request, 2026-12-16)
+Worked in four parts on its own branch, each previewed by the owner before the next.
+- [x] Part 1, finding and choosing: name and price or status under each pup on the board; "add to bag" in view on a 1280x800 pin page with a one-line giving note; the bag opens after adding, with free shipping progress and up to three suggestions
+- [x] Shop category tabs (owner's change to part 1, 2026-12-16): "pup club pins", "pup club stickers", "pin boards" on every shop page, one page each; /shop opens on the pup club; the pin grid was taken back out; the featured carousel is resting (`SHOW_FEATURED`)
+- [x] Pup club stickers on `/pup-club-stickers`: 16 breed 3-packs and a mix & match pack, shipping like pins (2026-12-16)
+- [ ] Owner: link the 17 sticker packs to their Square items on `/admin` ("products and square") and set their stock in Square (all marked sold out there today)
+- [ ] Photos of the sticker packs, to replace the drawings
+- [x] Part 2, confidence: shipping line under "add to bag", pin sizes and locking clasp, real photos first, borrowed reviews on pins with none, no review form on pins not out yet (2026-12-16)
+- [ ] Shipping and returns page (held back by the owner, to be done separately)
+- [x] Part 3, look and feel: home page "find your pup" button and new line, quieter cookie buttons, a shorter phone header (2026-12-16)
+- [x] Part 4, smaller fixes: "tell me when it's back" for sold-out sizes, "ready to ship" / "only X left", "how did you hear about us?" new choices before payment (2026-12-16)
+- [ ] Board stock wording (held back by the owner; boards still say "N in stock.")
+- [ ] Photos still needed: doodle, pit bull, rottweiler (on pre-order), beagle, cavalier, dachshund, french bulldog, goldie, pug, yorkie
+

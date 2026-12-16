@@ -15,6 +15,7 @@ cream card, a lowercase heading, a red button, signed justin and kitty (`server/
 | Email | Goes to | When | Needs |
 |---|---|---|---|
 | "the ... pin is here!" | people on a pin's list | you press send on `/admin` (interest and emails) | this page |
+| "the ... pin is back!" | people waiting for a sold-out size | you press send on `/admin` (back in stock emails), once it's restocked | this page |
 | "thank you for your order" | the buyer | Square says it's paid | this page, and the payment webhook (`setup/square.md`) |
 | "your order is on its way" | the buyer | you press "mark shipped" on `/admin` | this page |
 | "your refund is on its way" | the buyer | you refund a website order in Square (all or part) | this page, and the refund events on the payment webhook (`setup/square.md`) |
@@ -72,6 +73,11 @@ address after a change. Those two are set up in Square and Firebase.
 ## Day to day
 - When a pin arrives: on `/admin`, switch it on, open the shop if it's closed, then in **interest and emails**
   press **send**. You'll be asked to confirm first. Everyone waiting gets one email. They stay on the list, marked "emailed" with the day, so you keep a record of everyone who asked; **copy the addresses** copies them all. Pressing send again never emails them twice.
+- When a sold-out size is back (the standard pomeranian, say): set its stock in Square, then on `/admin` open
+  **back in stock emails**, open that size and press **send "it's back"**. The button only works once Square shows some
+  on the shelf and the shop is open. Everyone waiting gets one email and stays on the list marked emailed. **remove**
+  takes one address off (no undo there). The signup ("tell me when it's back") shows under a pin's button whenever one
+  of its sizes is sold out.
 - More than 100 waiting: the first press sends what today allows. Press send again the next day for the rest.
   The day's count starts again at midnight UTC (4 or 5 pm in California).
 - Someone asks to be taken off, or you want to clear out old test addresses: their stop link does it, or on `/admin`

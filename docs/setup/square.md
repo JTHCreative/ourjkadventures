@@ -319,3 +319,24 @@ Good to know:
   to the buyer. An order of only boards has no shipping to pay; an order with pins too pays shipping for the pins
   only. The payment note says "board: shipping is in its price, it ships on its own from printful", and on `/admin`
   the order says the same. Place the board's order with Printful yourself.
+
+### Pup club stickers (built 2026-12-16)
+The stickers page (`/pup-club-stickers`) lists 17 sticker 3-packs: one for each pup club pin and a mix & match pack.
+They're already in Square ("Aussie Sticker (3-Pack)" and so on, and "Pup Club Stickers (Mix & Match 3-Pack)"). Each one
+is for sale on the site once it's linked and in stock, just like a pin:
+
+1. In Square, set each pack's stock (Items, open the pack, stock). Today all 17 are ticked "sold out" at your
+   location: untick that on the ones you have, or the site shows them as sold out.
+2. On `/admin`, open "products and square", then the **stickers** fold (between pins and pin boards): "aussie sticker
+   3-pack" ... "mix & match sticker 3-pack". Pick each one's Square item from its drop-down, the same way you linked
+   the pins, and press **save links**. They can also be picked as featured, under "stickers".
+3. Check `/pup-club-stickers`: the linked packs show their price and "add to bag".
+
+Good to know:
+- Mix & match: the buyer picks three pups (any of the sixteen, the same one twice is fine). The picks are on the
+  order line's note in Square ("picks: aussie, corgi, goldie") and in "orders to ship" on `/admin`. Nothing to set
+  up in Square for this: no modifiers.
+- Stickers pay the same shipping as pins and count toward free ground at $35.
+- Stickers don't get a code card (those go with pins only).
+- The pictures are the pin drawings until you have photos of the packs. To use photos, send them over and they'll go
+  in their place.

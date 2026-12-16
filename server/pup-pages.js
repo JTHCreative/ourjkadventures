@@ -144,7 +144,9 @@ export function fillPupPage(html, p, catalog, rv) {
     .replace(SPOTS.ogImage, () => '<meta property="og:image" content="' + SITE + '/assets/img/share/' + p.slug + '.jpg">')
     .replace(SPOTS.ogImageAlt, () => '<meta property="og:image:alt" content="' + esc('the ' + pupName(p) + ' enamel pin from j+k adventures') + '">')
     // the pack's own heading and words ride along, so the board can put them back when the pin is closed
-    .replace(SPOTS.heading, (m, open, text, close) => open.replace('>', ' data-pack="' + text + '">') + esc('the ' + pupName(p) + '.') + close)
+    // the pin's card on the board carries its name, so on the page the heading is kept for search engines and screen
+    // readers but not shown twice (sr-only); app.js does the same when a pup is opened on the board
+    .replace(SPOTS.heading, (m, open, text, close) => open.replace('class="display"', 'class="display sr-only"').replace(/>$/, ' data-pack="' + text + '">') + esc('the ' + pupName(p) + '.') + close)
     // the pup's words are in its card on the board, so the pack's intro line steps aside instead of repeating them
     .replace(SPOTS.words, (m, open, text, close) => open.replace('>', ' data-pack="' + text + '" hidden>') + close)
     .replace(SPOTS.request, (m) => m.replace('>', ' hidden>'))

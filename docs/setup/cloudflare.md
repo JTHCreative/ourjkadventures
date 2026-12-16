@@ -24,6 +24,58 @@ Now and then GitHub's "new code is here" message doesn't reach Cloudflare, so a 
 
 After adding or changing one, press **Deploy**.
 
+## Previews: see a branch before it goes live (set up 2026-12-16)
+A preview is a test copy of the site for a branch that isn't `main`, at its own web address, like a dress rehearsal on
+a second stage while the real show keeps running. Cloudflare builds it on every push to the branch and posts the link
+on its pull request. Merging to `main` is still the only thing that changes the live site.
+
+What a preview uses (set in `wrangler.jsonc`, under `previews`): Square's **sandbox** (always: test cards, sandbox
+items and stock, no real money), the live reels drawer and photo bucket, and the live Firebase project. It gets no
+email, Meta or Instagram keys, so it never sends a real email or ad event, and the About page shows stand-in reels.
+
+**On a preview: browse, open pins, fill the bag and pay with a sandbox test card (4111 1111 1111 1111).** Don't flip
+switches on its `/admin`, register code cards or post reviews there: those write to the same Firebase as the live site.
+(The one shop switch, open or closed, is shared too: the preview is open when the live shop is.)
+
+### Turn previews on (once)
+1. In the Cloudflare dashboard, open **Workers & Pages** > **ourjkadventures** > **Settings** > **Builds**.
+2. In the **Set up Worker Previews** banner, select **Set up**. (This switch can't be undone. It only changes how
+   branches other than `main` are built; the live site and its settings don't change.)
+3. When it asks for preview settings: the variables and the reels drawer and photo bucket are already in
+   `wrangler.jsonc`. Add these **secrets** for previews (the dashboard's **Previews Base** toggle under
+   **Variables and secrets**; secrets must be typed in, they aren't copied from the live site):
+   - `SQUARE_ACCESS_TOKEN`: your Square **sandbox** access token (Square Developer dashboard > your app >
+     **Sandbox** > Credentials). Never the production one: previews are set to the sandbox and a production token
+     simply won't work there.
+   - `SQUARE_LOCATION_ID`: your sandbox location id (Square Developer dashboard > **Sandbox** > Locations).
+   - `SQUARE_APPLICATION_ID`: your sandbox application id (starts `sandbox-sq0idb-`), for the card form at checkout.
+     Optional: without it, checkout hands over to Square's own sandbox payment page.
+   - `FIREBASE_SERVICE_ACCOUNT`: the same value as the live site's (see `firebase.md`). Without it, previews show the
+     shop as closed.
+4. Check the **Preview command** is `npx wrangler preview`, then select **Switch to Worker Previews**.
+5. Under **Settings** > **Build** > **Branch control**, make sure **Enable Preview Builds** is ticked.
+6. Tell Claude it's done: the next push to the pull request's branch builds the first preview, and its link shows up
+   as a comment on the pull request (also under **ourjkadventures** > **Previews**).
+
+### A link that stays the same (once)
+Each push gets its own link (`<code>-ourjkadventures.justin-t-hui.workers.dev`). For one that stays the same for the
+whole branch (`<branch name>-ourjkadventures.justin-t-hui.workers.dev`):
+1. **Workers & Pages** > **ourjkadventures** > the **Domains** tab.
+2. Under **Worker URL**, turn on **Preview**. Leave the others as they are: this switch is for previews only.
+The pull request comment then shows both links. Cloudflare tells search engines not to list `workers.dev` previews.
+
+### Good to know
+- **Sandbox products**: the preview reads its Square links from the sandbox list (`settings/square_sandbox`), not the
+  live one. If pins show as sold out on the preview, link sandbox items to them once on the preview's `/admin` >
+  **products and square** (this list is separate from the live one, so it's safe to change).
+- **Signing in on a preview** (for its `/admin`): Firebase only allows sign-in from addresses it knows. Add the
+  preview's address (the part after `https://`, ending `workers.dev`) in the Firebase console > **Authentication** >
+  **Settings** > **Authorized domains**. Not needed just to look around.
+- **Who can see it**: anyone with the link. To require a sign-in, put Cloudflare Access in front of the previews
+  (**Zero Trust** > **Access**).
+- **If the preview build fails with "unknown command: preview"**: Cloudflare used an older Wrangler. Tell Claude: the
+  fix is to pin Wrangler 4.135 or later in a `package.json`.
+
 ## Your domain
 `ourjkadventures.com` and `www.ourjkadventures.com` are on Cloudflare and point at the Worker.
 

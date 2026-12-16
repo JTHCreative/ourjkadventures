@@ -180,7 +180,8 @@ function showBar(focus) {
   row.className = 'cookie-note-row';
   var yes = document.createElement('button');
   yes.type = 'button';
-  yes.className = 'jka-btn jka-btn--sm';
+  // both choices look the same, quiet buttons side by side: neither one is pushed (the owner asked, 2026-12-16)
+  yes.className = 'jka-btn jka-btn--quiet jka-btn--sm';
   yes.textContent = 'okay';
   yes.addEventListener('click', function () { answer(true); });
   var no = document.createElement('button');

@@ -24,7 +24,7 @@ import { readShopStates, isAvailable, isPreorder, isEarly, isNew, readTallies } 
 import { preorderDateFor } from './preorder-words.js';
 import { emailConfigured } from './email.js';
 import { stateList, GIFT_MAX } from './ship-to.js';
-import { HEARD_FROM } from './heard-from.js';
+import { HEARD_FROM, OTHER_MAX } from './heard-from.js';
 import { emojiPhotosOn } from './emoji-photos.js';
 
 const CACHE_MS = 60 * 1000;
@@ -155,14 +155,18 @@ async function build(env, origin, fetchFn) {
       const v = variations[links[k.key]];
       if (!v || !v.sellable || v.price_cents === null) continue;
       const stock = onPreorder ? PREORDER_MAX : v.marked_sold_out ? 0 : (counts[v.id] || 0);
-      const addons = addonsFor(p, v, modifiers);
+      const addons = p.picks ? pickGroups(products, p.picks) : addonsFor(p, v, modifiers);
       byKey[k.key] = { variation_id: v.id, price_cents: v.price_cents, currency: v.currency, stock, marked_sold_out: onPreorder ? false : v.marked_sold_out, slug: p.slug, size: k.size, kind: p.kind, ...(onPreorder ? { preorder: true } : {}), ...(collectorsFirst ? { early: true } : {}), ...(addons.length ? { addons } : {}) };
-      sizes.push({ size: k.size, key: k.key, price_cents: v.price_cents, stock, ...(onPreorder ? { preorder: true } : {}), ...(addons.length ? { addons: publicAddons(addons) } : {}) });
+      // how big the pin is across, in inches (products.json: its own "inches", or "pin_inches" for every pin)
+      const inches = (p.inches && p.inches[k.size]) || (p.kind === 'pin' && products.pin_inches && products.pin_inches[k.size]) || 0;
+      sizes.push({ size: k.size, key: k.key, price_cents: v.price_cents, stock, ...(onPreorder ? { preorder: true } : {}), ...(addons.length ? { addons: publicAddons(addons) } : {}), ...(inches ? { inches } : {}) });
     }
     return {
       slug: p.slug, name: p.name, kind: p.kind, series: p.series || '', description: p.description || '', sizes,
       // a pup's breed and its few sentences, shown on the board and on its own page (server/pup-pages.js)
       ...(p.breed ? { breed: p.breed } : {}), ...(p.about ? { about: p.about } : {}),
+      // a sticker pack: which pup it is, or how many pups the buyer picks (mix & match)
+      ...(p.pup ? { pup: p.pup } : {}), ...(p.picks ? { picks: p.picks } : {}),
       available, preorder: onPreorder, interest: available || onPreorder ? 0 : interest[p.slug] || 0,
       // which round of "i'm interested" this is: a browser's remembered vote from an earlier round no longer counts
       interest_round: rounds[p.slug] || 0,
@@ -215,6 +219,17 @@ export function addonsFor(p, v, modifiers) {
   }
   return out;
 }
+// a pack the buyer fills: "picks": 3 in products.json is three choices of pup ("first pup", "second pup", "third pup"),
+// each any pup club pin's breed (repeats are fine), at no extra cost. they work like add-ons, but there's no Square
+// modifier behind them: they ride on the order line as a note ("picks: aussie, corgi, shiba"), so the owner knows
+// what to pack. like a pick-and-mix counter where the bag costs the same whatever goes in it
+const PICK_WORDS = ['first', 'second', 'third', 'fourth', 'fifth'];
+export function pickGroups(products, count) {
+  const pups = (products.items || []).filter((x) => x.kind === 'pin' && x.series === 'pup-club')
+    .map((x) => ({ id: x.slug, name: x.slug === 'golden' ? 'goldie' : x.name, price_cents: 0, pick: true }));
+  const n = Math.max(0, Math.min(PICK_WORDS.length, Math.floor(Number(count) || 0)));
+  return Array.from({ length: n }, (_, i) => ({ id: 'p' + (i + 1), name: PICK_WORDS[i] + ' pup', none: 'pick a pup', pick: true, choices: pups }));
+}
 // what the browser sees of them: no Square ids
 export function publicAddons(addons) {
   return addons.map((g) => ({ ...g, choices: g.choices.map(({ modifier_id, ...c }) => c) }));
@@ -237,8 +252,9 @@ export function shippingOptions(products) {
 // lines: [{ kind, price_cents, qty }] from our own catalog (Square prices), never from the browser.
 // shipping is for the pins: a board's shipping is in its price (the printer sends it straight to the buyer), so an
 // order of only boards ships free (boardsOnly), and a board never counts toward, or against, the pins' free line
+// stickers ship with the pins and count toward the free line like pins (the owner's choice, 2026-12-16)
 export function shippingCharge(option, lines) {
-  const pinLines = lines.filter((l) => l.kind === 'pin');
+  const pinLines = lines.filter((l) => l.kind !== 'board');
   if (!pinLines.length) return { cents: 0, free: true, boardsOnly: true };
   const pins = pinLines.reduce((n, l) => n + l.price_cents * l.qty, 0);
   const free = Boolean(option.free_over_cents) && pins >= option.free_over_cents;
@@ -272,7 +288,7 @@ export function publicCatalog(c) {
     shipping: c.shipping || [],
     items: c.items.map((p) => ({
       ...p,
-      sizes: p.sizes.map((s) => ({ size: s.size, key: s.key, price_cents: s.price_cents, stock: c.open ? s.stock : 0, ...(s.preorder ? { preorder: true } : {}), ...(s.addons ? { addons: s.addons } : {}) }))
+      sizes: p.sizes.map((s) => ({ size: s.size, key: s.key, price_cents: s.price_cents, stock: c.open ? s.stock : 0, ...(s.preorder ? { preorder: true } : {}), ...(s.addons ? { addons: s.addons } : {}), ...(s.inches ? { inches: s.inches } : {}) }))
     }))
   };
 }
@@ -285,7 +301,7 @@ export async function catalogRoute(request, env, fetchFn = fetch) {
     // states: where we ship (u.s. states and d.c.), for the checkout page's address (server/ship-to.js)
     // card: what the checkout page needs for Square's embedded card form (all public, nothing secret), or null
     // while SQUARE_APPLICATION_ID isn't set, and the page sends people to Square's hosted page instead
-    return new Response(JSON.stringify({ ...publicCatalog(c), email: emailConfigured(env), states: stateList(), gift_max: GIFT_MAX, heard_from: HEARD_FROM, card: cardForm(env), emoji_photos: emojiPhotosOn(env) }), {
+    return new Response(JSON.stringify({ ...publicCatalog(c), email: emailConfigured(env), states: stateList(), gift_max: GIFT_MAX, heard_from: HEARD_FROM, heard_other_max: OTHER_MAX, card: cardForm(env), emoji_photos: emojiPhotosOn(env) }), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
     });
   } catch (e) {

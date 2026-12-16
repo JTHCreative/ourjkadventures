@@ -1418,3 +1418,119 @@ The owner wanted the Web Analytics numbers on the analytics page instead of only
   Longer periods can be added if wanted; Cloudflare limits how far one question can reach.
 - **The site is picked by our address** (`requestHost`), or by Web Analytics' site tag when `CF_WEB_ANALYTICS_SITE_TAG`
   is set. Free, no new service, nothing added to the public pages.
+
+## Finding and choosing a pin (2026-12-16)
+The owner asked to make it easier to find, choose and buy a pin. Phase 1 of four:
+- **Labels on the pup club board.** Name and price (or "pre-order", "coming soon", "sold out") under each pup, the
+  board's frame, 4x4 layout and order unchanged. At 375px each square is about 74px wide; at 16px the labels fit by
+  wrapping long names ("german / shepherd") to two lines, so the board grows taller but keeps its grid. Prices show
+  only the sizes in stock (the pomeranian reads $15 while its standard size is sold out). No "collectors first" label
+  (the owner's choice for now); such a pin shows its price. Nothing but the name while the shop is closed.
+- **A pin grid at the top of the shop**, every pup club pin in the board's order (the owner asked for all of them, not
+  only those in stock). Two-size pins start with no size picked: the buyer picks first.
+- **The pin page fits "add to bag" on a laptop screen (1280x800).** The big heading is hidden from view but kept for
+  search engines and screen readers, and the pup's story moved below the button. The december giving band became one
+  line ("20% of this pin goes to ..."), under the button.
+- **The bag opens after "add to bag"** and shows how far the pins are from free ground shipping. This replaces the
+  earlier rule of saying the free shipping line once with no "add $X more" countdown (2026-11): the owner chose to show
+  it. Kept calm: "$11 more in pins and ground shipping is free.", a thin gray bar, no timer or flashing. Up to three
+  in-stock pins not in the bag are suggested with a quick add.
+- **Escape closes only the bag**, not the pup card under it (it used to close both).
+
+## Shop categories as tabs, one page each (2026-12-16)
+The owner asked for a category switch at the top of the shop and its pages: "pup club pins", "pup club stickers" and
+"pin boards", joined in one rounded bar, each with a small icon, the chosen one loading its page underneath. This
+replaced the grid of pins added to the shop page earlier the same day.
+- **Separate pages, not one page that swaps its middle.** Each tab is a plain link to its own address, with the tabs
+  copied into each page, so search engines can find and list every category. A test keeps the copies alike. The
+  page fades across with the tabs held still (cross-document view transitions, built into browsers; no library), so
+  it still feels like switching tabs.
+- **/shop opens on pup club pins** (the owner's choice): the same page as /pup-club, which it names as the main copy
+  (canonical), so the two don't compete in search. /shop leaves the sitemap.
+- **Stickers have their own page already.** None are in Square or `products.json` yet, so the page says they're on
+  their way, makes no product claims, and is noindex until there are stickers to sell.
+- **The featured carousel is resting**, not removed: `SHOW_FEATURED` in `app.js` brings it back.
+- **Tab names are lowercase**, like all the shop's words (brand voice).
+
+## Pin card: size, clasp, shipping, real photo first, borrowed reviews (2026-12-16)
+Part 2 of making a pin easier to choose (the owner's request).
+- **Facts under the button, not above it,** so "add to bag" stays in view on a 1280x800 screen: the size across with
+  the locking clasp, and the ground shipping line. Sizes live in `products.json` (a product fact, not a price); the
+  shipping words are read from the shipping choices, so they follow any change there.
+- **Our own photo first.** The first photo the owner uploaded for the pin (their order on `/admin`) leads the card,
+  with the drawing a tap away in the corner. The board keeps its drawings: it's the pack at a glance.
+- **Reviews of other pins on a pin with none**, always saying which pin they're about, and never counted in that
+  pin's stars or its Google product card (which would be misleading, and against Google's review rules). They come
+  from the same list as the home page's "kind words", so the owner already controls which ones show.
+- **No review form on pins that aren't out yet** (coming soon or pre-order): nobody can have worn one.
+- **Shipping and returns page held back** by the owner, to be done on its own.
+
+## Pup club stickers (2026-12-16)
+The owner set up 17 sticker 3-packs in Square ($5 each): one per pup club pin and a mix & match pack.
+- **Shipping: like pins.** Stickers pay the same shipping choices and count toward free ground at $35 (the owner's
+  choice). A bag of only stickers pays shipping, unlike a bag of only boards.
+- **Mix & match: three "pick a pup" boxes**, any of the sixteen, repeats fine. They work like the board's add-ons in
+  the bag and at checkout, but cost nothing and have no Square modifier behind them: the picks go on the order line
+  as a note, which "orders to ship" shows. Considered: a Square modifier list of sixteen pups, three times over; it
+  would need setting up in Square by hand and kept in step with the pups, for no gain.
+- **Pictures: the pin drawings for now**, and the page says the pictures are drawings with photos to come. The mix
+  pack shows three pups together.
+- **Live when in stock**, like pins: linked on `/admin` and in stock means buyable. The page is in the sitemap.
+- **No code cards, reviews or giving** for stickers: code cards go with pins only (the Collector's Path counts pins),
+  reviews are per pin, and the december giving is for pup club pins.
+
+## Home button, cookie buttons and the phone header (2026-12-16)
+Part 3 of making a pin easier to find and buy (the owner's request).
+- **Home: one solid red button, "find your pup"**, straight to the pup club rather than the shop's front, and the line
+  under the title is now "enamel pins of the dogs you love".
+- **Cookie note: "okay" and "turn it off" look the same**, both quiet. A red "okay" beside a plain "turn it off"
+  nudged people towards yes; both choices stay.
+- **Phone header in one row**: logo, a "menu" button and the bag, about 67px instead of 188px, so the first row of
+  pups shows on the pup club page's first screen at 375x667. A word ("menu") beside the icon, not the icon alone,
+  so it's clear what it does. Built by the script: without it the page keeps the old stacked header, which works.
+
+## "ready to ship" and "only 3 left" (2026-12-16)
+The owner asked for "ready to ship." when more than 5 of a pin are left and "only 3 left." at 5 or fewer, in place of
+the plain "N in stock." the site used before (2026-10: same words at any number, to avoid urgency). The owner chose
+these words knowing "only" leans towards urgency; it stays a plain fact, with no timer, colour or "selling fast".
+Stickers use the same words. The board keeps "N in stock." for now: it's made to order, and the owner will decide its
+words separately.
+
+## "how did you hear about us?": new choices, just before payment (2026-12-16)
+The owner's new list and order: social media, google or ai search, etsy, craft fair or market, peninsula humane
+society & spca, word of mouth, i've bought from you before, and somewhere else (with a required "tell us where" box).
+- **Asked just before payment**, after shipping and the tip, rather than beside the email at the top: the start of
+  checkout asks only for what's needed to send the order.
+- **Ids kept where the meaning holds**, so the report adds up old and new orders together: google (now "google or ai
+  search"), craft-fairs ("craft fair or market"), word-of-mouth, spca, etsy. New ids for new meanings: social-media,
+  bought-before, somewhere-else.
+- **Older answers stay readable**: friends & family, instagram and facebook aren't offered or accepted any more, but
+  orders that have them still show those names in "where buyers come from", marked as an older choice. Instagram and
+  facebook were not folded into "social media", so the numbers before and after the change aren't mixed up.
+- **"somewhere else" keeps their words** on the Square order (metadata, at most 100 letters, cleaned) and in the payment
+  note, the report's rows and its spreadsheet.
+
+## Sold-out sizes and "tell me when it's back" (2026-12-16)
+The owner asked for sold-out sizes to be grayed out and labelled before anyone taps them, with an email signup used
+only for that notice.
+- **A list of its own** (`restock_<mode>`), per size, not the "email me when it's here" list: that one is per product
+  and for products not in the shop yet; mixing them would email the wrong people. The same scrambled id (`who`) as
+  the other list, so one stop link clears both.
+- **Sent by the owner, not automatically.** Sending the moment stock appears would need a scheduled check or a
+  Square inventory webhook, more to go wrong for little gain. The owner presses send once the size is restocked,
+  like "it's here"; the server refuses while it's still sold out or the shop is closed.
+- **Only while sold out**: the server refuses a sign-up for a size on the shelf (it can just be bought).
+- **Privacy page**: a paragraph on what's kept and that it's used for that one email only.
+
+## Previews of each branch, on Square's sandbox (2026-12-16)
+The owner wanted to see a pull request before it goes live. Cloudflare Worker Previews give each branch its own
+address, built on every push and linked on the pull request; `main` stays the only thing that deploys live.
+- **Square is always the sandbox on a preview** (`SQUARE_ENV` in the `previews` block, not left to a secret), so a
+  preview can't take real money or move real stock, even if the wrong token were pasted (it would just fail).
+- **No email, Meta or Instagram keys for previews**: nothing real is sent from a test copy.
+- **Firebase, the reels drawer and the photo bucket are the live ones.** A separate Firebase project would make
+  previews fully safe to click around in `/admin`, but it means a second project to keep in step (sign-in, rules,
+  service account). For now the owner is told to browse and test-buy on previews, not to change things there. Worth
+  revisiting if previews get used for more than looking.
+- Considered: merging and checking the live site (real customers see it at once), and local runs with Wrangler (needs
+  Node and the keys on the owner's computer).

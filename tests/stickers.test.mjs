@@ -1,0 +1,84 @@
+// Pup club stickers: 3-packs of one pup, and a mix & match pack where the buyer picks three pups.
+// Stickers ship with the pins and count toward free ground shipping like pins (the owner's choice, 2026-12-16); the
+// mix & match pack's three pups ride on the Square order line as a note, so the owner knows what to pack.
+// Run: node --test tests/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import worker from '../site/_worker.js';
+import { _resetCaches } from '../server/firebase.js';
+import { _resetShopCache } from '../server/shop.js';
+import { _resetCatalogCache, shippingCharge } from '../server/catalog.js';
+import { fakeWorld, env as baseEnv } from './helpers.mjs';
+
+const products = JSON.parse(fs.readFileSync(new URL('../site/products.json', import.meta.url)));
+const str = (s) => ({ stringValue: s });
+// the fake Square has a $12 item (V_AUS): the sticker packs point at it here, only to have a price to test with
+function setup(links = { 'corgi-stickers': 'V_AUS', 'mix-stickers': 'V_AUS', aussie: 'V_AUS' }) {
+  _resetCaches();
+  _resetShopCache();
+  _resetCatalogCache();
+  const w = fakeWorld();
+  w.g.docs['settings/shop'] = { open: { booleanValue: true } };
+  w.g.docs['settings/square_sandbox'] = Object.fromEntries(Object.entries(links).map(([k, v]) => [k, str(v)]));
+  globalThis.fetch = w.fetchFn;
+  return { ...w, env: { ...baseEnv, ASSETS: { fetch: async () => Response.json(products) } } };
+}
+const HOME = { name: 'pup person', email: 'buyer@example.com', line1: '1 main st', line2: '', city: 'oakland', state: 'CA', zip: '94607' };
+const checkout = (env, items, extra = {}) => worker.fetch(new Request('https://x.test/api/checkout', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ items, ship_to: HOME, heard_from: 'google', ...extra })
+}), env);
+const catalog = async (env) => (await worker.fetch(new Request('https://x.test/api/catalog'), env)).json();
+const PICKS = { p1: 'aussie', p2: 'corgi', p3: 'golden' };
+
+test('every pup club pin has a sticker pack, plus one mix & match pack, none with a code card', () => {
+  const pups = products.items.filter((p) => p.kind === 'pin' && p.series === 'pup-club').map((p) => p.slug);
+  const packs = products.items.filter((p) => p.kind === 'sticker');
+  assert.deepEqual(packs.filter((p) => p.pup).map((p) => p.pup).sort(), pups.slice().sort());
+  assert.deepEqual(packs.filter((p) => p.picks).map((p) => [p.slug, p.picks]), [['mix-stickers', 3]]);
+  for (const p of packs) {
+    assert.equal(p.series, 'pup-club-stickers', p.slug);
+    assert.equal(p.code, undefined, p.slug + ': code cards go only with pins');
+    assert.equal(p.name, p.name.toLowerCase(), p.slug + ': lowercase');
+  }
+});
+
+test('the mix & match pack offers three "pick a pup" choices of every pup club pin, at no extra cost', async () => {
+  const { env } = setup();
+  const c = await catalog(env);
+  const mix = c.items.find((p) => p.slug === 'mix-stickers');
+  const groups = mix.sizes[0].addons;
+  assert.deepEqual(groups.map((g) => [g.id, g.name]), [['p1', 'first pup'], ['p2', 'second pup'], ['p3', 'third pup']]);
+  assert.equal(groups[0].choices.length, 16);
+  assert.ok(groups[0].choices.find((x) => x.id === 'golden' && x.name === 'goldie'));
+  assert.ok(groups.every((g) => g.choices.every((x) => x.price_cents === 0 && x.pick && !x.modifier_id)));
+  assert.equal(c.items.find((p) => p.slug === 'corgi-stickers').sizes[0].addons, undefined);
+  // the page needs to know which pup a pack is, and that the mix & match pack is filled by the buyer
+  assert.equal(c.items.find((p) => p.slug === 'corgi-stickers').pup, 'corgi');
+  assert.equal(mix.picks, 3);
+});
+
+test('checkout needs all three pups for a mix & match pack, and writes them on the order line', async () => {
+  const { env, sq } = setup();
+  const short = await checkout(env, [{ key: 'mix-stickers', qty: 1, addons: { p1: 'aussie', p2: 'corgi' } }]);
+  assert.equal(short.status, 400);
+  assert.equal((await short.json()).reason, 'picks');
+  assert.equal((await checkout(env, [{ key: 'mix-stickers', qty: 1, addons: { ...PICKS, p3: 'not-a-pup' } }])).status, 409);
+  assert.equal((await checkout(env, [{ key: 'mix-stickers', qty: 2, addons: PICKS }])).status, 200);
+  const line = sq.links.at(-1).order.line_items[0];
+  assert.equal(line.note, 'picks: aussie, corgi, goldie');
+  assert.equal(line.modifiers, undefined, 'no Square modifiers behind the picks');
+  assert.equal(line.quantity, '2');
+});
+
+test('stickers count toward free ground shipping like pins, and a bag of only stickers pays shipping', async () => {
+  assert.deepEqual(shippingCharge({ cents: 600, free_over_cents: 3500 }, [{ kind: 'sticker', price_cents: 500, qty: 1 }]), { cents: 600, free: false });
+  assert.deepEqual(shippingCharge({ cents: 600, free_over_cents: 3500 }, [{ kind: 'sticker', price_cents: 500, qty: 3 }, { kind: 'pin', price_cents: 1200, qty: 2 }]), { cents: 0, free: true });
+  const { env, sq } = setup();
+  assert.equal((await checkout(env, [{ key: 'corgi-stickers', qty: 1 }])).status, 200);
+  assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 600);
+  // $12 of pin and $24 of stickers: $36, free ground
+  assert.equal((await checkout(env, [{ key: 'aussie', qty: 1 }, { key: 'corgi-stickers', qty: 2 }])).status, 200);
+  assert.equal(sq.links.at(-1).order.service_charges, undefined);
+});

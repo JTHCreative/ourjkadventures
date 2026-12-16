@@ -16,5 +16,23 @@
   // the J+K Adventures Facebook Page's ID (not secret): the website reaches @ourjkadventures through this Page
   "vars": { "INSTAGRAM_PAGE_ID": "1209633565574678" },
   "observability": { "enabled": true },
-  "keep_vars": true
+  "keep_vars": true,
+  // Previews: a test copy of the site for every branch that isn't main, at its own address, so a pull request can be
+  // seen before it goes live (docs/setup/cloudflare.md, "previews"). They don't use any of the live site's settings:
+  // only what's here, plus the secrets set for previews in Cloudflare. Square is always the sandbox here (test cards,
+  // no real money, sandbox stock). No email, Meta or Instagram keys are given to previews, so a preview never sends
+  // a real email or ad event. The reels drawer and the photo bucket are the live ones (a preview only reads them in
+  // normal use), and Firebase is the live project: so on a preview, browse and test-buy, but don't flip switches on
+  // /admin or post reviews, which would change the real site
+  "previews": {
+    "vars": {
+      "SQUARE_ENV": "sandbox",
+      "INSTAGRAM_PAGE_ID": "1209633565574678",
+      "FIREBASE_PROJECT_ID": "jk-adventures-website",
+      "ADMIN_EMAILS": "ourjkadventures@gmail.com",
+      "SUPPORT_EMAIL": "support@ourjkadventures.com"
+    },
+    "kv_namespaces": [{ "binding": "REEL_STORE", "id": "09a672c7570c4bea8b4584e92c287bbb" }],
+    "r2_buckets": [{ "binding": "REVIEW_PHOTOS", "bucket_name": "review-photos" }]
+  }
 }

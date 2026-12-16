@@ -24,6 +24,9 @@
 //   GET  /api/admin/notify   who is waiting for an "it's here" email (and who's had it), per product, and today's email count
 //   POST /api/admin/notify   { slug }  send "it's here" to everyone waiting for it (up to today's allowance)
 //   DELETE /api/admin/interest  { slug }  clear a product's "i'm interested" count: 0, votes forgotten, not kept as "asked"
+//   GET  /api/admin/restock  who is waiting for a sold-out size to come back, per size, and whether it's back now
+//   POST /api/admin/restock  { key }  send "it's back" to everyone waiting for that size (only once it's in stock)
+//   DELETE /api/admin/restock/person  { key, email }  take one address off a size's list
 //   DELETE /api/admin/notify/person  { slug, email }  take one address off a product's list -> { removed: { slug, email, at } }
 //   PUT  /api/admin/notify/person    { slug, email, at, sent? }  put it back (undo), keeping the day they signed up (and were emailed)
 //   GET  /api/admin/media    the owner's own photos for the photos section under the pup board (server/media.js)
@@ -74,6 +77,7 @@ import { instagramStatus } from './instagram.js';
 import { readAvailability, setAvailable, readPreorder, setPreorder, readEarly, setEarly, readNew, setNew, readInterest, readAsked, closeRound, readPreorderDates, setPreorderDate, cleanDate } from './interest.js';
 import { shopToday } from './preorder-words.js';
 import { notifySummary, sendItsHere, removeWaiting, restoreWaiting } from './notify.js';
+import { restockSummary, sendItsBack, removeRestock } from './restock.js';
 import { adminMedia, addMedia, removeMedia, editMedia, orderMedia } from './media.js';
 import { giftList, giftDone } from './ship-to.js';
 import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHistory, square as squareCall } from './shipped.js';
@@ -275,6 +279,23 @@ export async function admin(request, env, fetchFn = fetch) {
       else return json({ error: 'method' }, 405);
       if (result.error) return json(result, result.status || 400);
       return json({ ...result, ...(await notifySummary(env, origin, fetchFn)) });
+    }
+
+    if (route === 'restock' || route === 'restock/person') {
+      // "tell me when it's back" (server/restock.js)
+      const origin = url.origin;
+      if (route === 'restock/person') {
+        if (request.method !== 'DELETE') return json({ error: 'method' }, 405);
+        const body = await readJson(request);
+        const result = await removeRestock(env, body.key, body.email, fetchFn);
+        if (result.error) return json(result, result.status || 400);
+        return json({ ...result, ...(await restockSummary(env, origin, fetchFn)) });
+      }
+      if (request.method === 'GET') return json(await restockSummary(env, origin, fetchFn));
+      if (request.method !== 'POST') return json({ error: 'method' }, 405);
+      const result = await sendItsBack(env, origin, (await readJson(request)).key, fetchFn);
+      if (result.error) return json(result, result.status || 400);
+      return json({ ...result, ...(await restockSummary(env, origin, fetchFn)) });
     }
 
     if (route === 'notify') {

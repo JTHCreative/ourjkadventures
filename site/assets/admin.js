@@ -365,9 +365,12 @@ function paintProducts(data) {
   const other = pins.filter((p) => !known.includes(p.series));
   if (other.length) pinGroup.body.appendChild(group('series-other', 'link-series', 'other pins', other, '').box);
   list.appendChild(pinGroup.box);
+  // the pup club sticker packs: one per pup and the mix & match pack (they link to Square like the pins)
+  const stickers = data.products.filter((p) => p.kind === 'sticker');
+  if (stickers.length) list.appendChild(group('stickers', 'link-group', 'stickers', stickers, '').box);
   list.appendChild(group('boards', 'link-group', 'pin boards', data.products.filter((p) => p.kind === 'board'), 'no pin boards yet.').box);
   // anything that is neither a pin nor a board still gets a row, so nothing goes missing
-  const rest = data.products.filter((p) => p.kind !== 'pin' && p.kind !== 'board');
+  const rest = data.products.filter((p) => p.kind !== 'pin' && p.kind !== 'board' && p.kind !== 'sticker');
   if (rest.length) list.appendChild(group('rest', 'link-group', 'everything else', rest, '').box);
   form.hidden = false;
 }
@@ -1243,6 +1246,7 @@ function paintFeatured(data) {
   // every product, grouped the same way as the square links above
   SERIES.forEach((s) => section(s.title, data.products.filter((p) => p.kind === 'pin' && p.series === s.id)));
   section('other pins', data.products.filter((p) => p.kind === 'pin' && !SERIES.some((s) => s.id === p.series)));
+  section('stickers', data.products.filter((p) => p.kind === 'sticker'));
   section('pin boards', data.products.filter((p) => p.kind === 'board'));
   section('everything else', data.products.filter((p) => p.kind !== 'pin' && p.kind !== 'board'));
 
@@ -1424,6 +1428,59 @@ async function loadHomeReviews() {
   try { paintHomeReviews(await api('GET', '/api/admin/reviews/shown')); } catch (e) {
     $('[data-home-reviews]').textContent = RESTING;
   }
+}
+
+/* ---------- back in stock emails: "tell me when it's back" for sold-out sizes (server/restock.js) ---------- */
+function paintRestock(data, note) {
+  const state = $('[data-restock-state]');
+  const box = $('[data-restock-list]');
+  box.textContent = '';
+  const sizes = data.sizes || [];
+  const waiting = sizes.reduce((n, x) => n + x.waiting, 0);
+  state.textContent = note || (!data.configured ? 'email isn\'t set up yet, so nothing can be sent (see docs/setup/email.md).'
+    : !sizes.length ? 'no one is waiting for a size to come back.'
+    : waiting === 1 ? 'one person is waiting.' : waiting + ' people are waiting.');
+  sizes.forEach((x) => {
+    const fold = el('details', 'admin-restock-size');
+    const sum = el('summary');
+    sum.appendChild(el('strong', null, x.name));
+    sum.appendChild(el('span', 'caption', ' · ' + x.waiting + ' waiting' + (x.emailed ? ', ' + x.emailed + ' emailed' : '') + ' · ' + (x.stock > 0 ? x.stock + ' in stock now' : 'still sold out')));
+    fold.appendChild(sum);
+    const list = el('ul', 'admin-restock-people');
+    x.people.forEach((pp) => {
+      const li = el('li');
+      li.appendChild(el('span', null, pp.email + (pp.sent ? ' (emailed ' + requestDay(pp.sent) + ')' : ' (since ' + requestDay(pp.at) + ')')));
+      const rm = el('button', 'link-btn', 'remove');
+      rm.type = 'button';
+      rm.setAttribute('aria-label', 'take ' + pp.email + ' off the ' + x.name + ' list');
+      rm.addEventListener('click', async () => {
+        if (!confirm('take ' + pp.email + ' off this list?')) return;
+        rm.disabled = true;
+        try { paintRestock(await api('DELETE', '/api/admin/restock/person', { key: x.key, email: pp.email })); } catch (e) { rm.disabled = false; state.textContent = "that didn't come off. try again in a moment."; }
+      });
+      li.appendChild(rm);
+      list.appendChild(li);
+    });
+    fold.appendChild(list);
+    if (x.preview) fold.appendChild(el('p', 'caption', 'the email: "' + x.preview.subject + '" ' + x.preview.text.split('\n\n')[1]));
+    const send = el('button', 'jka-btn jka-btn--sm', 'send "it\'s back" to ' + x.waiting);
+    send.type = 'button';
+    const why = !data.configured ? 'email isn\'t set up yet.' : !x.waiting ? 'everyone has had theirs.' : !(x.stock > 0) ? 'still sold out in square: send once it\'s restocked.' : !data.open ? 'the shop is closed: open it first.' : '';
+    send.disabled = !!why;
+    fold.appendChild(send);
+    if (why) fold.appendChild(el('p', 'caption', why));
+    send.addEventListener('click', async () => {
+      send.disabled = true;
+      try {
+        const r = await api('POST', '/api/admin/restock', { key: x.key });
+        paintRestock(r, 'sent ' + r.sent + (r.left ? '. ' + r.left + ' still waiting (today\'s email allowance ran out): send again tomorrow.' : '.'));
+      } catch (e) { send.disabled = false; state.textContent = "that didn't send. try again in a moment."; }
+    });
+    box.appendChild(fold);
+  });
+}
+async function loadRestock() {
+  try { paintRestock(await api('GET', '/api/admin/restock')); } catch (e) { $('[data-restock-state]').textContent = RESTING; }
 }
 
 /* ---------- pin requests: pins people asked us to make (server/pin-requests.js) ---------- */
@@ -2588,6 +2645,7 @@ async function open() {
   loadFeatured();
   loadNotify();
   loadRequests();
+  loadRestock();
   wireCodes();
   loadCodes();
   loadCollectors();
