@@ -1251,6 +1251,7 @@
     }
     groups.forEach(function (g) {
       var fs = el('fieldset', 'size-pick addon-pick');
+      fs.setAttribute('data-group', g.id);
       fs.appendChild(el('legend', 'addon-legend', g.name));
       [{ id: '', name: g.none }].concat(g.choices).forEach(function (c) {
         var id = 'addon-' + p.slug + '-' + g.id + '-' + (c.id || 'none');
@@ -1275,14 +1276,12 @@
       });
       box.appendChild(fs);
     });
-    // beside the personalization, before "add to bag": what can come back (shipping-returns.html)
-    if (groups.some(function (g) { return g.choices.some(function (c) { return c.names; }); })) {
-      var back = el('p', 'caption addon-returns', 'personalized boards can only be returned if they arrive damaged or we got the personalization wrong. ');
-      var more = el('a', null, 'shipping and returns');
-      more.href = '/shipping-returns#boards';
-      back.appendChild(more);
-      box.appendChild(back);
-    }
+    // beside the personalization, before "add to bag": what can come back (shipping-returns.html), as a small warning
+    // icon by "make it yours" that shows the words on hover, focus or a tap (the owner's choice), like a little sign
+    // you flip over to read
+    var custom = groups.filter(function (g) { return g.choices.some(function (c) { return c.names; }); })[0];
+    var legend = custom && box.querySelector('[data-group="' + custom.id + '"] legend');
+    if (legend) legend.appendChild(returnsTip(p));
     box.appendChild(namesWrap);
     box.appendChild(photoBox);
     paintNames();
@@ -1309,6 +1308,30 @@
       // the board went in the bag with its photos: the next one starts fresh
       added: function () { if (photo) photo.clear(); }
     };
+  }
+
+  // the warning icon by a board's personalization: a button that shows "personalized boards can only be returned..."
+  // in a bubble while hovered or focused, and on a tap (phones can't hover). escape or a tap elsewhere puts it away.
+  // screen readers hear the words as the button's description
+  var RETURNS_WORDS = 'personalized boards can only be returned if they arrive damaged or we got the personalization wrong.';
+  function returnsTip(p) {
+    var wrap = el('span', 'returns-tip');
+    var btn = el('button', 'returns-tip-btn');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'about returns for personalized boards');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.appendChild(svg(['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01']));
+    var bubble = el('span', 'returns-tip-bubble', RETURNS_WORDS);
+    bubble.id = 'returns-tip-' + p.slug;
+    bubble.setAttribute('role', 'tooltip');
+    btn.setAttribute('aria-describedby', bubble.id);
+    function show(on) { wrap.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+    btn.addEventListener('click', function () { show(!wrap.classList.contains('is-open')); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && wrap.classList.contains('is-open')) show(false); });
+    document.addEventListener('click', function (e) { if (!wrap.contains(e.target)) show(false); });
+    wrap.appendChild(btn);
+    wrap.appendChild(bubble);
+    return wrap;
   }
 
   // a pack the buyer fills (mix & match stickers): a "pick a pup" box for each of the three. like the add-on picker it
