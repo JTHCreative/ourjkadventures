@@ -447,34 +447,36 @@
   }
   // the shipping choice, into `into` (the summary under the items). changing it updates the total at the bottom
   function paintShipping(sum, into) {
-    var box = el('fieldset', 'ship');
-    box.appendChild(el('legend', null, 'shipping'));
     // only boards: nothing to choose, their shipping is in their price
     if (!bagKinds().pin) {
-      box.appendChild(el('p', 'caption', boardShipWords()));
-      into.appendChild(box);
+      var only = el('div', 'ship');
+      only.appendChild(el('p', 'caption', boardShipWords()));
+      into.appendChild(only);
       return;
     }
     function paintGrand() {
       var amount = footEl.querySelector('.total-amount');
       if (amount) amount.textContent = money((sum + shipCents(shipChoice())) / 100, catalog.currency);
     }
+    // one row: "shipping" and a drop-down, so the bag's fixed strip stays snug ("ground, 2 to 5 days, free")
+    var box = el('div', 'ship');
+    var row = el('div', 'ship-row');
+    var label = el('label', 'ship-label', 'shipping');
+    label.htmlFor = 'jka-ship';
+    var pick = el('select');
+    pick.id = 'jka-ship';
     catalog.shipping.forEach(function (o) {
-      var row = el('label', 'ship-opt');
-      var radio = el('input');
-      radio.type = 'radio';
-      radio.name = 'jka-ship';
-      radio.value = o.id;
-      radio.checked = o.id === shipChoice().id;
-      radio.addEventListener('change', function () { if (radio.checked) { save('jka_ship', o.id); paintGrand(); cartChanged(); } });
-      var words = el('span', 'ship-name', o.name);
-      if (o.days) words.appendChild(el('span', 'ship-days', o.days));
-      row.appendChild(radio);
-      row.appendChild(words);
       var cents = shipCents(o);
-      row.appendChild(el('span', 'ship-price', cents === 0 ? 'free' : money(cents / 100, catalog.currency)));
-      box.appendChild(row);
+      var opt = el('option', null, [o.name, o.days, cents === 0 ? 'free' : money(cents / 100, catalog.currency).replace(/\.00$/, '')]
+        .filter(Boolean).join(', '));
+      opt.value = o.id;
+      opt.selected = o.id === shipChoice().id;
+      pick.appendChild(opt);
     });
+    pick.addEventListener('change', function () { save('jka_ship', pick.value); paintGrand(); cartChanged(); });
+    row.appendChild(label);
+    row.appendChild(pick);
+    box.appendChild(row);
     if (boardShipWords()) box.appendChild(el('p', 'caption', boardShipWords()));
     into.appendChild(box);
   }
