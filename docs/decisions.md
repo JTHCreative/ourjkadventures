@@ -1521,3 +1521,16 @@ only for that notice.
   like "it's here"; the server refuses while it's still sold out or the shop is closed.
 - **Only while sold out**: the server refuses a sign-up for a size on the shelf (it can just be bought).
 - **Privacy page**: a paragraph on what's kept and that it's used for that one email only.
+
+## Previews of each branch, on Square's sandbox (2026-12-16)
+The owner wanted to see a pull request before it goes live. Cloudflare Worker Previews give each branch its own
+address, built on every push and linked on the pull request; `main` stays the only thing that deploys live.
+- **Square is always the sandbox on a preview** (`SQUARE_ENV` in the `previews` block, not left to a secret), so a
+  preview can't take real money or move real stock, even if the wrong token were pasted (it would just fail).
+- **No email, Meta or Instagram keys for previews**: nothing real is sent from a test copy.
+- **Firebase, the reels drawer and the photo bucket are the live ones.** A separate Firebase project would make
+  previews fully safe to click around in `/admin`, but it means a second project to keep in step (sign-in, rules,
+  service account). For now the owner is told to browse and test-buy on previews, not to change things there. Worth
+  revisiting if previews get used for more than looking.
+- Considered: merging and checking the live site (real customers see it at once), and local runs with Wrangler (needs
+  Node and the keys on the owner's computer).
