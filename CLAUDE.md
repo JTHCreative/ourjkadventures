@@ -58,7 +58,7 @@ an everyday analogy when a concept is technical.
 - Casual, homey and conversational, like justin and kitty talking to you at a craft fair. Not cold or poetic. The about page is the reference.
 - Exclamation marks are fine in friendly text (story paragraphs, notes, thank-yous, small details), never in big headings or page titles, never stacked, never to push a sale.
 - Use the tokens in `styles.css` (`--surface`, `--ink`, `--accent`, `--space-*`, `--radius-*`). Do not hardcode new colors.
-- Font is EB Garamond. Accessible by default: labels on icon buttons, visible focus, `prefers-reduced-motion` respected, works at 360px wide, links never smaller than 18px, no reading text under 16px.
+- Font is EB Garamond. The one exception is `/admin` (owner only, since 2026-12-16): its reading text and inputs are Inter (our own copy in `site/assets/fonts/`, OFL licence, `--font-sans`), while headings, fold titles, buttons, drop-downs and the menu stay Garamond (the `[data-account-page="admin"]` rules at the end of `styles.css`). Customer pages stay all Garamond. Accessible by default: labels on icon buttons, visible focus, `prefers-reduced-motion` respected, works at 360px wide, links never smaller than 18px, no reading text under 16px.
 
 ## Product facts
 - Slugs (bag keys add `:large` for the large size): aussie, beagle, cavalier, corgi, dachshund, doodle, french-bulldog, german-shepherd, golden, husky, pit-bull, pomeranian, pug, rottweiler, shiba, yorkie, bay-area-pin-board.
