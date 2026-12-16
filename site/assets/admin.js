@@ -2607,7 +2607,22 @@ async function loadVisitors(period) {
   $('[data-visit-state]').textContent = 'one moment, asking cloudflare.';
   try { paintVisitors(await api('GET', '/api/admin/visitors?period=' + period)); } catch (e) { $('[data-visit-state]').textContent = RESTING; }
 }
+// the analytics folds: which are open is kept in this browser, like the order folds ("visits each day" starts open)
+const VISIT_GROUPS_KEY = 'jka_admin_visit_groups';
+function wireVisitGroups() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(VISIT_GROUPS_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  document.querySelectorAll('[data-visit-group]').forEach((d) => {
+    const name = d.dataset.visitGroup;
+    if (typeof saved[name] === 'boolean') d.open = saved[name];
+    d.addEventListener('toggle', () => {
+      saved[name] = d.open;
+      try { localStorage.setItem(VISIT_GROUPS_KEY, JSON.stringify(saved)); } catch (e) {}
+    });
+  });
+}
 function wireVisitors() {
+  wireVisitGroups();
   let period = '7d';
   try { const saved = localStorage.getItem(VISIT_KEY); if (VISIT_WORDS[saved]) period = saved; } catch (e) {}
   document.querySelectorAll('[data-visit-periods] [data-period]').forEach((b) => {
