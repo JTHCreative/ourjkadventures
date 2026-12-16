@@ -1079,11 +1079,8 @@
     var extra = current && current.addons && current.addons.length && buyable(catalog.byKey[current.key])
       ? (current.addons.every(function (g) { return g.pick; }) ? pupPicker(p, current.addons) : addonPicker(p, current.addons, function () { show(current); }))
       : null;
-    // a pin's facts, under its button: how big it is (with the clasp), and what shipping costs
-    var sizeLine = p.kind === 'pin' ? el('p', 'caption buy-fact') : null;
     function show(sz) {
       current = sz;
-      if (sizeLine) { sizeLine.textContent = sizeWords(sz); sizeLine.hidden = !sizeLine.textContent; }
       price.textContent = sz ? money((sz.price_cents + (extra ? extra.cents() : 0)) / 100, catalog.currency).replace(/\.00$/, '') : '';
       stock.textContent = stockText(sz);
       stock.hidden = !stock.textContent;
@@ -1106,26 +1103,18 @@
     area.appendChild(btn);
     var asks = backArea(p);
     if (asks) area.appendChild(asks);
-    if (sizeLine) {
-      var facts = el('div', 'buy-facts');
-      facts.appendChild(sizeLine);
-      if (shipWords()) facts.appendChild(el('p', 'caption buy-fact', shipWords()));
-      area.appendChild(facts);
-    }
+    // a pin's shipping line. the pin card moves it to the bottom, under its story and the giving line
+    if (p.kind === 'pin' && shipWords()) area.appendChild(el('p', 'caption buy-fact', shipWords()));
     show(current);
     return area;
   }
 
-  // "1.25 inches across, with a locking clasp." from the size's inches in /api/catalog (products.json)
-  function sizeWords(sz) {
-    return sz && sz.inches ? sz.inches + (sz.inches === 1 ? ' inch' : ' inches') + ' across, with a locking clasp.' : '';
-  }
-  // "$6 ground shipping, free when your pins come to $35." read from the shipping choices, so it follows them.
+  // "$6 ground shipping, or free shipping at $35." read from the shipping choices, so it follows them.
   // only while the shop is open
   function shipWords() {
     var o = catalog.shipping.filter(function (x) { return x.free_over_cents; })[0];
     if (!o || !catalog.open) return '';
-    return shortMoney(o.cents) + ' ' + o.name + ' shipping, free when your pins come to ' + shortMoney(o.free_over_cents) + '.';
+    return shortMoney(o.cents) + ' ' + o.name + ' shipping, or free shipping at ' + shortMoney(o.free_over_cents) + '.';
   }
 
   // a size that's in the shop but not on the shelf right now (not a pre-order, which isn't held back by stock)
@@ -1726,13 +1715,26 @@
     thumbs.setAttribute('data-pup-thumbs', '');
     thumbs.hidden = true;
     // name, price, photos, stars, then size, stock and the button (in view without scrolling on a laptop), the
-    // december giving line beside it, and the pup's story after
+    // pup's story under it, then the december giving line with the shelter's logo, and the shipping line last
     sheet.appendChild(buy.querySelector('.price'));
     sheet.appendChild(thumbs);
     sheet.appendChild(starLine);
+    var ship = buy.querySelector('.buy-fact');
     sheet.appendChild(buy);
-    if (givingOn() && p.series === 'pup-club') sheet.appendChild(el('p', 'giving-pin', GIVING_PIN_WORDS));
     sheet.appendChild(about);
+    if (givingOn() && p.series === 'pup-club') {
+      var giving = el('div', 'giving-pin');
+      var logo = el('img', 'giving-pin-logo');
+      logo.src = '/assets/img/giving/peninsula-humane-society-spca.webp';
+      logo.width = 300;
+      logo.height = 105;
+      logo.decoding = 'async';
+      logo.alt = 'peninsula humane society & spca';
+      giving.appendChild(logo);
+      giving.appendChild(el('p', null, GIVING_PIN_WORDS));
+      sheet.appendChild(giving);
+    }
+    if (ship) sheet.appendChild(ship);
     panel.appendChild(sheet);
     panel.appendChild(reviewBlock(p, starLine));
     panel.hidden = false;

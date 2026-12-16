@@ -413,7 +413,9 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 /* the pup club page's one line, under the intro, and the pin card's line under its button */
 .giving-line { max-width: 640px; margin: var(--space-4) auto 0; font-size: 17px; line-height: 25px; color: var(--ink-soft); }
 .giving-line[hidden], .giving-pin[hidden] { display: none; }
-.giving-pin { margin: 0; font-size: 16px; line-height: 23px; color: var(--ink-muted); }
+.giving-pin { display: flex; align-items: center; gap: var(--space-3); max-width: 420px; margin: 0; text-align: left; }
+.giving-pin p { margin: 0; font-size: 16px; line-height: 23px; color: var(--ink-muted); }
+.giving-pin-logo { flex: none; width: 110px; height: auto; border-radius: var(--radius-sm); }
 .giving-note { margin-top: var(--space-3); font-size: 16px; line-height: 23px; color: var(--ink-muted); text-align: center; }
 .bag-giving { font-size: 16px; line-height: 22px; color: var(--ink-muted); }
 @media (max-width: 640px) {
@@ -2266,7 +2268,6 @@ html.reel-door-locked { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .shop-tab { transition: none; } }
 
 /* ---------- the pin card: its facts under the button, and the real photo first (app.js, phase 2) ---------- */
-.buy-facts { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: var(--space-1); }
 .buy-fact { margin: 0; color: var(--ink-soft); }
 .buy-fact[hidden] { display: none; }
 .pup-sheet .art { position: relative; }
