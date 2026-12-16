@@ -49,6 +49,17 @@
     <p class="body-lg muted" style="margin-top:var(--space-4)">small enamel pins for the things you love, and a board to hang them on. pick a set.</p>
   </div>
 </section>
+<!-- every pup club pin, in the board's order, with its price and a way to put it straight in the bag. built by
+     assets/app.js (buildPinGrid) from /api/catalog; hidden while the shop is closed -->
+<section class="section pin-grid-band" data-pin-grid aria-labelledby="pin-grid-title" hidden>
+  <div class="wrap">
+    <div class="pin-grid-head">
+      <h2 class="title" id="pin-grid-title">pup club pins</h2>
+      <p class="muted">tap a pup to meet them, or pop one straight in your bag.</p>
+    </div>
+    <div class="pin-grid" data-pin-grid-list></div>
+  </div>
+</section>
 <!-- featured: the owner's picks (chosen on /admin), turning on a ring. built by assets/featured.js from /api/catalog,
      and left hidden when nothing picked is in stock -->
 <section class="featured-band" data-featured aria-labelledby="featured-title" hidden>

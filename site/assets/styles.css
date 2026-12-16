@@ -2206,3 +2206,33 @@ html.reel-door-locked { overflow: hidden; }
   .sun-slide { transition: none; }
   .sun-layer { transform: none; will-change: auto; }
 }
+
+/* ---------- the shop page's pin grid: every pup club pin, ready to go in the bag (buildPinGrid in app.js) ---------- */
+.pin-grid-band { padding-bottom: var(--space-5); }
+.pin-grid-band[hidden] { display: none; }
+.pin-grid-head { text-align: center; margin-bottom: var(--space-5); }
+.pin-grid-head .muted { margin-top: var(--space-2); }
+.pin-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+.shop-pin { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); padding: var(--space-4); }
+.shop-pin-art { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1 / 1; border-radius: var(--radius-md); background: var(--surface-raised); }
+.shop-pin-art img { width: 72%; height: 72%; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(58,53,50,.25)) drop-shadow(0 4px 8px rgba(58,53,50,.2)); transition: transform 0.28s ease; }
+@media (hover: hover) { .shop-pin-art:hover img { transform: scale(1.05); } }
+.shop-pin-name { font-size: 22px; line-height: 28px; font-weight: 500; }
+.shop-pin-name a { color: var(--ink); text-decoration: none; }
+.shop-pin-name a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.shop-pin-price { margin: 0; font-size: 18px; line-height: 24px; color: var(--ink-soft); }
+.shop-pin-sizes { margin: 0; }
+.shop-pin-sizes label { min-height: 40px; padding: 0 var(--space-3); font-size: 16px; }
+.size-pick input:disabled + label { border-style: dashed; color: var(--ink-muted); background: var(--surface-sunken); cursor: not-allowed; }
+.shop-pin-btn { margin-top: auto; }
+.shop-pin-msg { margin: 0; color: var(--accent-text); min-height: 0; }
+.shop-pin-msg:empty { display: none; }
+@media (max-width: 900px) { .pin-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .pin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .shop-pin { padding: var(--space-3); }
+  .shop-pin-btn { width: 100%; }
+  .shop-pin-sizes { flex-direction: column; align-items: stretch; width: 100%; }
+  .shop-pin-sizes label { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .shop-pin-art img { transition: none; } .shop-pin-art:hover img { transform: none; } }
