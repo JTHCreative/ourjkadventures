@@ -798,6 +798,10 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .pup-star-line[hidden] { display: none; }
 .pup-reviews { text-align: left; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); animation: pup-in 0.28s ease 0.06s both; }
 .pup-reviews[hidden] { display: none; }
+/* under the pin's card: the december giving line and the shipping line, in a little card of their own */
+.pup-facts { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); text-align: center; animation: pup-in 0.28s ease 0.03s both; }
+.pup-facts .giving-pin { width: 100%; justify-content: center; }
+.pup-facts .giving-pin + .buy-fact { width: 100%; padding-top: var(--space-3); border-top: 1px solid var(--line); }
 .pup-reviews-title { font-size: 22px; line-height: 28px; }
 .review-list { display: flex; flex-direction: column; gap: var(--space-4); }
 .review { display: flex; flex-direction: column; gap: var(--space-1); text-align: left; }
@@ -1024,14 +1028,14 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
   .pup-label { font-size: 16px; line-height: 19px; padding: 0 0 var(--space-1); margin-top: -6px; }
   /* phone: the "new" bubble tucks into the corner of the pin's square, so it covers less of the dog */
   .pup-new { top: -6px; right: -2px; padding: 0 7px 1px; }
-  .pup-sheet, .pup-reviews { animation-name: pup-in-down; }
+  .pup-sheet, .pup-facts, .pup-reviews { animation-name: pup-in-down; }
   @keyframes pup-in-down { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
 }
 @media (prefers-reduced-motion: reduce) {
   .reel-video { transition: none; }
   .pup-pin img, .pup-pin::before, .pup-pin::after { transition: none; }
   .pup-pin:hover img, .pup-pin:focus-visible img, .pup-pin.is-held img { animation: none; }
-  .pup-sheet, .pup-reviews { animation: none; }
+  .pup-sheet, .pup-facts, .pup-reviews { animation: none; }
   .pup-leaving, [data-pup-heading].pup-arriving, .pup-media.pup-arriving > * { animation: none; }
   .float-shop, .float-shop.show { transition: none; transform: none; }
 }

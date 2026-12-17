@@ -1728,14 +1728,17 @@
     var thumbs = el('div', 'pup-thumbs');
     thumbs.setAttribute('data-pup-thumbs', '');
     thumbs.hidden = true;
-    // name, price, photos, stars, then size, stock and the button (in view without scrolling on a laptop), the
-    // pup's story under it, then the december giving line with the shelter's logo, and the shipping line last
+    // name, price, photos, stars, then size, stock and the button (in view without scrolling on a laptop), and the
+    // pup's story under it. the december giving line and the shipping line go in a little card of their own below,
+    // like a note tucked behind the price tag, so the pin's card stays uncluttered
     sheet.appendChild(buy.querySelector('.price'));
     sheet.appendChild(thumbs);
     sheet.appendChild(starLine);
     var ship = buy.querySelector('.buy-fact');
     sheet.appendChild(buy);
     sheet.appendChild(about);
+    var facts = el('section', 'card clean pup-facts');
+    facts.setAttribute('aria-label', 'good to know');
     if (givingOn() && p.series === 'pup-club') {
       var giving = el('div', 'giving-pin');
       var logo = el('img', 'giving-pin-logo');
@@ -1746,10 +1749,11 @@
       logo.alt = 'peninsula humane society & spca';
       giving.appendChild(logo);
       giving.appendChild(el('p', null, GIVING_PIN_WORDS));
-      sheet.appendChild(giving);
+      facts.appendChild(giving);
     }
-    if (ship) sheet.appendChild(ship);
+    if (ship) facts.appendChild(ship);
     panel.appendChild(sheet);
+    if (facts.children.length) panel.appendChild(facts);
     panel.appendChild(reviewBlock(p, starLine));
     panel.hidden = false;
     loadMedia(p);
