@@ -415,9 +415,8 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 .giving-title { font-size: 24px; line-height: 32px; font-weight: 500; color: var(--ink); }
 .giving-text p { margin-top: var(--space-2); font-size: 18px; line-height: 27px; color: var(--ink); }
 /* the shop's pup club card, and the bag above the total */
-/* the pup club page's one line, under the intro, and the pin card's line under its button */
-.giving-line { max-width: 640px; margin: var(--space-4) auto 0; font-size: 17px; line-height: 25px; color: var(--ink-soft); }
-.giving-line[hidden], .giving-pin[hidden] { display: none; }
+/* the giving line with the shelter's logo, in the little card under a pin's card and on the pins and stickers pages */
+.giving-pin[hidden] { display: none; }
 .giving-pin { display: flex; align-items: center; gap: var(--space-3); max-width: 420px; margin: 0; text-align: left; }
 .giving-pin p { margin: 0; font-size: 16px; line-height: 23px; color: var(--ink-muted); }
 .giving-pin-logo { flex: none; width: 110px; height: auto; border-radius: var(--radius-sm); }
@@ -804,7 +803,11 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 /* under the pin's card: the december giving line and the shipping line, in a little card of their own */
 .pup-facts { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); text-align: center; animation: pup-in 0.28s ease 0.03s both; }
 .pup-facts .giving-pin { width: 100%; justify-content: center; }
-.pup-facts .giving-pin + .buy-fact { width: 100%; padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.pup-facts .giving-pin:not([hidden]) + .buy-fact { width: 100%; padding-top: var(--space-3); border-top: 1px solid var(--line); }
+/* the same card for the whole pack, under the intro on the pup club pins and stickers pages */
+.pack-facts { max-width: 480px; margin: var(--space-5) auto 0; animation: none; }
+.pack-facts[hidden] { display: none; }
+.pack-facts p { text-wrap: balance; }
 .pup-reviews-title { font-size: 22px; line-height: 28px; }
 .review-list { display: flex; flex-direction: column; gap: var(--space-4); }
 .review { display: flex; flex-direction: column; gap: var(--space-1); text-align: left; }
