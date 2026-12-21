@@ -75,7 +75,7 @@ test('checkout needs all three pups for a mix & match pack, and writes them on t
 test('stickers count toward free ground shipping like pins, and a bag of only stickers has its own ground price', async () => {
   assert.deepEqual(shippingCharge({ cents: 600, free_over_cents: 3500 }, [{ kind: 'sticker', price_cents: 500, qty: 1 }]), { cents: 600, free: false });
   assert.deepEqual(shippingCharge({ cents: 600, free_over_cents: 3500 }, [{ kind: 'sticker', price_cents: 500, qty: 3 }, { kind: 'pin', price_cents: 1200, qty: 2 }]), { cents: 0, free: true });
-  const ground = { cents: 499, sticker_cents: 100, free_over_cents: 3400 };
+  const ground = { cents: 499, sticker_cents: 100, free_over_cents: 3300 };
   const sticker = { kind: 'sticker', price_cents: 499, qty: 1 };
   const pin = { kind: 'pin', price_cents: 1199, qty: 1 };
   const board = { kind: 'board', price_cents: 7000, qty: 1 };
@@ -86,9 +86,9 @@ test('stickers count toward free ground shipping like pins, and a bag of only st
   assert.deepEqual(shippingCharge(ground, [pin]), { cents: 499, free: false });
   assert.deepEqual(shippingCharge(ground, [sticker, board]), { cents: 100, free: false });
   assert.deepEqual(shippingCharge(ground, [{ ...sticker, qty: 8 }]), { cents: 0, free: true });
-  // the line itself: $34.00 is free, a cent under isn't
-  assert.equal(shippingCharge(ground, [{ ...pin, price_cents: 3400 }]).cents, 0);
-  assert.equal(shippingCharge(ground, [{ ...pin, price_cents: 3399 }]).cents, 499);
+  // the line itself: $33.00 is free, a cent under isn't
+  assert.equal(shippingCharge(ground, [{ ...pin, price_cents: 3300 }]).cents, 0);
+  assert.equal(shippingCharge(ground, [{ ...pin, price_cents: 3299 }]).cents, 499);
   // priority has no sticker price, so it stays the same for everyone
   assert.deepEqual(shippingCharge({ cents: 1300 }, [sticker]), { cents: 1300, free: false });
   const { env, sq } = setup();
