@@ -26,7 +26,7 @@ import { configured, firestoreGet, firestoreSet } from './firebase.js';
 import { squareConfigured, squareMode } from './square.js';
 import { emailConfigured, emailsLeftToday, sendBatch, escapeHtml as e } from './email.js';
 import { emailPage, para, section, itemTable, TEXT_SIGNOFF } from './email-look.js';
-import { square, shipmentOf, isPaid, namer, view, hello, whereLines, itemLines, orderFooter } from './shipped.js';
+import { square, shipmentOf, isPaid, namer, view, hello, whereLines, itemLines, orderFooter, STAMPED } from './shipped.js';
 import { alertGift } from './owner-alerts.js';
 import { refundStarted } from './refunds.js';
 import { shopToday, whenWords } from './preorder-words.js';
@@ -70,6 +70,8 @@ export function thanksEmail(order, origin) {
   const when = order.preorder && order.expected
     ? 'your order has a pre-order in it, so everything ships together ' + whenWords(order.expected.slice(0, 10), today) +
       ". we'll email you again the day it's on its way."
+    : order.shipping === STAMPED
+      ? "we'll pack it up by hand and send it by stamped mail. that doesn't come with a tracking number, but we'll email you the day it's on its way."
     : "we'll pack it up by hand and send it by " + how + ", and we'll email you the tracking number the day it ships.";
   const lead = order.gift
     ? 'thank you so much for your order! we got it, and your gift is in good hands.'

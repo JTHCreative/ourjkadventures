@@ -255,7 +255,7 @@
         paintSummary();
         askQuote();
       });
-      var words = el('span', 'ship-name', o.name);
+      var words = el('span', 'ship-name', J.shipName(o, !!freeKey));
       if (o.days) words.appendChild(el('span', 'ship-days', o.days));
       row.appendChild(radio);
       row.appendChild(words);
@@ -268,9 +268,12 @@
     var words = [];
     if (freeOne) {
       var line = cents(freeOne.free_over_cents).replace(/\.00$/, '');
+      var phrase = J.shipPhrase(freeOne, !!freeKey);
+      var what = J.shipStamped(freeOne, !!freeKey) ? 'stickers' : 'pins';
+      if (what === 'stickers') words.push(J.stampedWords);
       words.push(J.shipCents(freeOne) === 0
-        ? freeOne.name + ' shipping is on us, since your pins come to ' + line + ' or more.'
-        : freeOne.name + ' shipping is free when your pins come to ' + line + ' or more.');
+        ? phrase + ' is on us, since your ' + what + ' come to ' + line + ' or more.'
+        : phrase + ' is free when your ' + what + ' come to ' + line + ' or more.');
     }
     if (J.boardShipWords()) words.push(J.boardShipWords());
     free.textContent = words.join(' ');

@@ -28,7 +28,7 @@ function order(id, extra = {}) {
 function setup({ resend = true, orders = {} } = {}) {
   _resetCaches();
   const w = fakeWorld();
-  w.g.docs['settings/square_sandbox'] = { aussie: str('V_AUS'), 'aussie:large': str('V_AUS_L') };
+  w.g.docs['settings/square_sandbox'] = { aussie: str('V_AUS'), 'aussie:large': str('V_AUS_L'), 'corgi-stickers': str('V_COR_S') };
   const sq = { orders: { ...orders }, searches: [], puts: [] };
   const resendCalls = [];
   const fetchFn = async (url, opts = {}) => {
@@ -305,4 +305,55 @@ test("the collector's path: an order from someone owed their 6-pin extra says so
   // their other order no longer asks for it
   assert.deepEqual(await flags(), { ALSO: false, OTHER: false, GUEST: false });
   assert.equal((await (await s.call('POST', { id: 'GUEST', tracking: '9400100000000000000001' })).json()).pathGift, false);
+});
+
+const packs = { name: 'Corgi Sticker 3-Pack', quantity: '2', catalog_object_id: 'V_COR_S' };
+const shipBy = (shipping_type) => [{ ...order('x').fulfillments[0], shipment_details: { ...order('x').fulfillments[0].shipment_details, shipping_type } }];
+
+test('just stickers: sent by stamped mail, with an email that never promises tracking', async () => {
+  const s = setup({ orders: { ST: order('ST', { line_items: [packs], fulfillments: shipBy('stamped mail') }) } });
+  const o = (await (await s.call('GET')).json()).orders[0];
+  assert.match(o.stampedPreview.html, /stamped mail/);
+  assert.match(o.preview.html, /track your package/);
+  const r = await s.call('POST', { id: 'ST', stamped: true });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).emailed, true);
+  const mail = s.resendCalls[0].body[0];
+  assert.equal(mail.subject, 'your order is on its way');
+  assert.match(mail.text, /by stamped mail\./);
+  assert.match(mail.text, /doesn't come with a tracking number/);
+  for (const words of [mail.text, mail.html]) assert.doesNotMatch(words, /tools\.usps\.com|track your package|TRACKING-NUMBER|null|undefined/);
+  assert.equal(s.resendCalls[0].headers['Idempotency-Key'], 'shipped-ST-stamped');
+  const f = s.sq.orders.ST.fulfillments[0];
+  assert.equal(f.state, 'COMPLETED');
+  assert.equal(f.shipment_details.shipping_type, 'stamped mail');
+  assert.ok(f.shipment_details.shipped_at);
+  assert.equal(f.shipment_details.tracking_number, undefined);
+  assert.equal(f.shipment_details.tracking_url, undefined);
+  // pressing again sends nothing more
+  assert.equal((await s.call('POST', { id: 'ST', stamped: true })).status, 409);
+  assert.equal(s.resendCalls.length, 1);
+});
+
+test('just stickers can still go with a tracking number, and older sticker orders (ground) can be stamped', async () => {
+  const s = setup({ orders: { ST: order('ST', { line_items: [packs], fulfillments: shipBy('stamped mail') }), OLD: order('OLD', { line_items: [packs] }) } });
+  assert.equal((await s.call('POST', { id: 'ST', tracking: 'EA123456789US' })).status, 200);
+  assert.match(s.resendCalls[0].body[0].text, /EA123456789US/);
+  assert.doesNotMatch(s.resendCalls[0].body[0].text, /stamped mail/);
+  assert.equal((await s.call('POST', { id: 'OLD', stamped: true })).status, 200);
+});
+
+test('stamped mail is refused for a pin, a mix, or a buyer who paid for priority', async () => {
+  const s = setup({ orders: {
+    PIN: order('PIN'), MIX: order('MIX', { line_items: [packs, order('x').line_items[0]] }),
+    FAST: order('FAST', { line_items: [packs], fulfillments: shipBy('priority') })
+  } });
+  for (const id of ['PIN', 'MIX', 'FAST']) {
+    const r = await s.call('POST', { id, stamped: true });
+    assert.equal(r.status, 409, id);
+    assert.equal((await r.json()).error, 'needs tracking');
+  }
+  for (const o of (await (await s.call('GET')).json()).orders) assert.equal(o.stampedPreview, undefined);
+  assert.equal(s.resendCalls.length, 0);
+  assert.equal(s.sq.puts.length, 0);
 });

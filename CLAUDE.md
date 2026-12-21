@@ -82,7 +82,7 @@ an everyday analogy when a concept is technical.
   the choice's id; the server sets the price on Square's shipping line. No choice sent means ground. Not live
   carrier rates (see `docs/decisions.md`). Ground is free when the pins in the order come to $33 or more at
   Square prices (`free_over_cents` on ground; `shippingCharge` in `server/catalog.js`). Shipping is for the pins
-  (and stickers, which count like pins) only; a bag with stickers and no pin pays $1 for ground (`sticker_cents`, since 2026-12-21; a collector's path pin on us counts as a pin): a board's shipping is in its price (its $70 includes the $10 Printful charges to send it, and Printful
+  (and stickers, which count like pins) only; a bag with stickers and no pin pays $1 for ground (`sticker_cents`, since 2026-12-21; nothing but stickers, no board either, goes by "stamped mail", `sticker_name`: the bag, checkout and the order say so, with no tracking number; a collector's path pin on us counts as a pin): a board's shipping is in its price (its $70 includes the $10 Printful charges to send it, and Printful
   ships it straight to the buyer, on its own). A bag of only boards ships free with no speed to choose (shipping
   type `board` on the Square order); a board with pins charges the pins' shipping as if the board weren't there.
   The payment note tells the owner the board ships from Printful. Free ground sends no
@@ -100,7 +100,8 @@ an everyday analogy when a concept is technical.
 - Order emails: Square sends the receipt when someone pays (branded in Square's settings, `docs/setup/square.md`).
   We send "your order is on its way" from `/admin` ("orders to ship", `server/shipped.js`): the owner types the
   USPS tracking number and presses "mark shipped"; the buyer gets a branded email (logo, pin pictures, a "track
-  your package" button, the address) through Resend, then the order is marked shipped in Square. The list is read
+  your package" button, the address) through Resend, then the order is marked shipped in Square. An order of nothing but stickers on ground also has a "sent by stamped mail" button
+  (`{ id, stamped: true }`, `canStamp` in `server/shipped.js`): no tracking number, and an email that says so. The list is read
   from Square each time. "thank you for your order" goes out when Square's webhook (`/api/square-webhook`, `server/square-webhook.js`)
   says an order is paid, once per order, and "your refund is on its way" (`server/refunds.js`) when the owner refunds a website order
   in Square (refund.created; amount read from Square, once per refund, partial refunds say "of $X"). A paid pre-order whose date moved shows "new date to email" in "orders to ship"; the

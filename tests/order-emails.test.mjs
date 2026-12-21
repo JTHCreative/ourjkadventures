@@ -412,3 +412,11 @@ test('every email: the same letterhead, lowercase words, a plain-text twin, noth
     assert.equal(words, words.toLowerCase(), name + ' lowercase');
   }
 });
+
+test('the thank-you for just stickers says stamped mail, and promises no tracking number', () => {
+  const o = { name: 'pup person', address: { line1: '1 main st', line2: '', city: 'oakland', state: 'CA', zip: '94607' }, number: 'ST1', total: 599,
+    shipping: 'stamped mail', items: [{ name: 'corgi sticker 3-pack', qty: 1, slug: 'corgi-stickers', path: '/pup-club-stickers' }] };
+  const m = thanksEmail(o, 'https://x.test');
+  assert.match(m.text, /by stamped mail\. that doesn't come with a tracking number/);
+  assert.doesNotMatch(m.text, /email you the tracking number/);
+});
