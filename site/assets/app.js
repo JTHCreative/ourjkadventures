@@ -1148,19 +1148,27 @@
     btn.type = 'button';
     var current = startSize(p);
     // a board's add-ons (frame, names): only offered while it can be bought. the price shows what's picked
-    var extra = current && current.addons && current.addons.length && buyable(catalog.byKey[current.key])
-      ? (current.addons.every(function (g) { return g.pick; }) ? pupPicker(p, current.addons) : addonPicker(p, current.addons, function () { show(current); }))
+    var choices = current && current.addons && current.addons.length && buyable(catalog.byKey[current.key]) ? current.addons : null;
+    // a pack the buyer fills: the button says "customize" and opens the pop-up, which has "add to bag" in it
+    var picker = choices && choices.every(function (g) { return g.pick; })
+      ? pupPicker(p, choices, function () { return price.textContent; }, function (addons) { return addToBag(current.key, btn, 'customize', addons, '', []); })
       : null;
+    var extra = choices && !picker ? addonPicker(p, choices, function () { show(current); }) : null;
     function show(sz) {
       current = sz;
       price.textContent = sz ? money((sz.price_cents + (extra ? extra.cents() : 0)) / 100, catalog.currency).replace(/\.00$/, '') : '';
       stock.textContent = stockText(sz);
       stock.hidden = !stock.textContent;
-      btn.textContent = buttonLabel(sz);
+      btn.textContent = picker ? 'customize' : buttonLabel(sz);
       btn.disabled = !(sz && buyable(catalog.byKey[sz.key]));
+    }
+    if (picker) {
+      btn.setAttribute('aria-haspopup', 'dialog');
+      btn.setAttribute('aria-label', 'customize your ' + p.name);
     }
     btn.addEventListener('click', function () {
       if (!current) return;
+      if (picker) { picker.open(); return; }
       if (!extra) { addToBag(current.key, btn, 'add to bag'); return; }
       var v = extra.value();
       // the photos go with this board: the next board starts with none
@@ -1339,51 +1347,132 @@
     };
   }
 
-  // a pack the buyer fills (mix & match stickers): a "pick a pup" box for each of the three. like the add-on picker it
-  // gives value() (null, and says which box needs a pup, until all are picked), so "add to bag" works the same way
-  function pupPicker(p, groups) {
-    var box = el('fieldset', 'pup-picks');
-    box.appendChild(el('legend', 'addon-legend', 'pick three pups'));
-    var msg = el('p', 'caption addon-msg', '');
-    msg.id = 'picks-' + p.slug + '-msg';
-    msg.setAttribute('role', 'status');
-    var selects = groups.map(function (g) {
-      var wrap = el('div', 'field pup-pick');
-      var id = 'pick-' + p.slug + '-' + g.id;
-      var lab = el('label', null, g.name);
-      lab.htmlFor = id;
-      var sel = el('select');
-      sel.id = id;
-      sel.setAttribute('aria-describedby', msg.id);
-      var none = el('option', null, g.none || 'pick a pup');
-      none.value = '';
-      sel.appendChild(none);
-      g.choices.forEach(function (c) { var o = el('option', null, c.name); o.value = c.id; sel.appendChild(o); });
-      sel.addEventListener('change', function () { sel.removeAttribute('aria-invalid'); msg.textContent = ''; });
-      wrap.appendChild(lab);
-      wrap.appendChild(sel);
-      box.appendChild(wrap);
-      return { g: g, sel: sel };
-    });
-    box.appendChild(msg);
-    return {
-      box: box,
-      cents: function () { return 0; },
-      value: function () {
-        var addons = {};
-        for (var i = 0; i < selects.length; i++) {
-          var s = selects[i];
-          if (!s.sel.value) {
-            s.sel.setAttribute('aria-invalid', 'true');
-            msg.textContent = 'pick a pup for each of the three.';
-            s.sel.focus();
-            return null;
-          }
-          addons[s.g.id] = s.sel.value;
+  // a pack the buyer fills (mix & match stickers): its card has a "customize" button, which opens this pop-up. three
+  // spots on top, like the squares of an egg carton, and every pup under them with its drawing beside its name. a tap
+  // on a pup fills the next empty spot (the same pup can go in twice), a tap on a filled spot empties it. a native
+  // <dialog>: it keeps the keyboard inside, closes on escape, and hands the keyboard back to the button.
+  // the picks stay if it's closed half way, until the pack goes in the bag. add(addons): puts it there
+  function pupPicker(p, groups, price, add) {
+    var chosen = groups.map(function () { return ''; });
+    var pups = groups[0].choices;
+    var nameOf = {};
+    pups.forEach(function (c) { nameOf[c.id] = c.name; });
+    var d = null, slots, list, status, go;
+
+    function drawing(slug) {
+      var img = el('img');
+      img.src = PIN_IMG[slug] || '';
+      img.alt = '';
+      img.width = 56;
+      img.height = 56;
+      return img;
+    }
+    function paint(say) {
+      var n = chosen.filter(Boolean).length;
+      slots.textContent = '';
+      chosen.forEach(function (slug, i) {
+        var li = el('li');
+        var spot = el(slug ? 'button' : 'div', 'pick-spot' + (slug ? ' is-full' : ''));
+        if (slug) {
+          spot.type = 'button';
+          spot.setAttribute('aria-label', 'take out the ' + nameOf[slug] + ', ' + groups[i].name);
+          spot.appendChild(drawing(slug));
+          var x = el('span', 'pick-spot-x');
+          x.setAttribute('aria-hidden', 'true');
+          x.appendChild(svg(['M6 6l12 12', 'M18 6L6 18']));
+          spot.appendChild(x);
+          spot.addEventListener('click', function () {
+            chosen[i] = '';
+            paint(nameOf[slug] + ' taken out.');
+            list.querySelector('[data-pup="' + slug + '"]').focus({ preventScroll: true });
+          });
+        } else {
+          spot.appendChild(el('span', null, String(i + 1)));
+          spot.setAttribute('aria-hidden', 'true');
         }
-        return { addons: addons, names: '', photos: [] };
-      },
-      added: function () {}
+        li.appendChild(spot);
+        slots.appendChild(li);
+      });
+      Array.prototype.forEach.call(list.querySelectorAll('.pick-pup'), function (b) {
+        var times = chosen.filter(function (c) { return c === b.getAttribute('data-pup'); }).length;
+        b.classList.toggle('is-picked', times > 0);
+        b.querySelector('.pick-count').textContent = times ? '\u00d7' + times : '';
+        b.setAttribute('aria-label', nameOf[b.getAttribute('data-pup')] + (times ? ', ' + times + ' in your pack' : ''));
+        // all three picked: the pups rest until a spot is emptied
+        b.setAttribute('aria-disabled', n === chosen.length ? 'true' : 'false');
+      });
+      go.setAttribute('aria-disabled', n === chosen.length ? 'false' : 'true');
+      status.textContent = (say ? say + ' ' : '') + (n === chosen.length ? 'that\'s your three! tap one to swap it.' : n + ' of ' + chosen.length + ' picked.');
+    }
+    function build() {
+      d = el('dialog', 'card clean pick-dialog');
+      var id = 'pick-' + p.slug;
+      d.setAttribute('aria-labelledby', id);
+      var head = el('div', 'pick-head');
+      var title = el('h2', 'pick-title', 'pick your three pups');
+      title.id = id;
+      var close = el('button', 'icon-btn');
+      close.type = 'button';
+      close.setAttribute('aria-label', 'close');
+      close.appendChild(svg(['M6 6l12 12', 'M18 6L6 18']));
+      close.addEventListener('click', function () { d.close(); });
+      head.appendChild(title);
+      head.appendChild(close);
+      d.appendChild(head);
+      d.appendChild(el('p', 'caption pick-hint', 'any three you like. two of the same is fine too.'));
+      slots = el('ul', 'pick-spots');
+      slots.setAttribute('aria-label', 'your pack');
+      d.appendChild(slots);
+      status = el('p', 'caption pick-status');
+      status.setAttribute('role', 'status');
+      d.appendChild(status);
+      list = el('ul', 'pick-pups');
+      list.setAttribute('aria-label', 'the pups');
+      pups.forEach(function (c) {
+        var li = el('li');
+        var b = el('button', 'pick-pup');
+        b.type = 'button';
+        b.setAttribute('data-pup', c.id);
+        b.appendChild(drawing(c.id));
+        b.appendChild(el('span', 'pick-name', c.name));
+        b.appendChild(el('span', 'pick-count'));
+        b.addEventListener('click', function () {
+          var spot = chosen.indexOf('');
+          if (spot < 0) { paint(); return; }
+          chosen[spot] = c.id;
+          paint(c.name + ' added.');
+        });
+        li.appendChild(b);
+        list.appendChild(li);
+      });
+      d.appendChild(list);
+      var foot = el('div', 'pick-foot');
+      foot.appendChild(el('span', 'price', price()));
+      go = el('button', 'jka-btn', 'add to bag');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        if (chosen.indexOf('') >= 0) { paint('pick a pup for each of the three.'); return; }
+        var addons = {};
+        groups.forEach(function (g, i) { addons[g.id] = chosen[i]; });
+        // close first: the bag slides open underneath a pop-up otherwise
+        d.close();
+        if (add(addons)) chosen = groups.map(function () { return ''; });
+      });
+      foot.appendChild(go);
+      d.appendChild(foot);
+      // a tap on the dimmed page around it closes it
+      d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    }
+    return {
+      open: function () {
+        if (!d) build();
+        // the page can redraw its cards, so the pop-up lives on the page itself only while it's open
+        document.body.appendChild(d);
+        d.onclose = function () { d.remove(); };
+        paint();
+        d.showModal();
+        list.scrollTop = 0;
+      }
     };
   }
 

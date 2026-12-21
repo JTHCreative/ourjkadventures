@@ -1574,6 +1574,11 @@ The owner's call: a bag of only stickers goes by stamped mail, which has no trac
   tracking box stays, for a pack sent as a parcel.
 - **Stickers with a board aren't included.** The email covers the whole order, and the board does have tracking.
 
+## Mix & match is picked in a pop-up (2026-12-21)
+The owner asked for a "customize" button on the mix & match pack that opens a pop-up with each pup's drawing beside its
+name. It replaces the three drop-downs on the card (2026-12-16), which can't show pictures. The picks still reach the
+bag, checkout and the order the same way.
+
 ## Free ground from $33 (2026-12-21)
 The owner asked for the free ground line at $33 (was $35, and $34 for a few minutes the same day): `free_over_cents` on ground in `products.json`, which the bag,
 checkout, pin cards and server all read. Still a standing policy, not a discount. Etsy's own line stays $35 (Etsy sets it).
