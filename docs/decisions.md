@@ -1604,3 +1604,5 @@ pup club pins and stickers pages, in place of the plain giving line.
 - **The stickers page says "every pup club pin sold".** Stickers aren't part of the december giving, so the card doesn't
   promise it.
 - **After december** the giving part comes down by itself and the shipping line stays.
+- **One slim row, as wide as the board** (same day, the owner's ask): it sits right above the board or the packs. On a phone
+  the two parts stack.
