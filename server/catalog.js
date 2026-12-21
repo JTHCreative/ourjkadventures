@@ -243,7 +243,7 @@ export function shippingOptions(products) {
     .filter((o) => o && typeof o.id === 'string' && Number.isInteger(o.cents) && o.cents >= 0)
     .map((o) => ({
       id: o.id, name: String(o.name || o.id), cents: o.cents, days: String(o.days || ''),
-      // free when the pins in the order come to this much or more (ground: $34). boards don't count toward it
+      // free when the pins in the order come to this much or more (ground: $33). boards don't count toward it
       ...(Number.isInteger(o.free_over_cents) && o.free_over_cents > 0 ? { free_over_cents: o.free_over_cents } : {}),
       // the price when stickers are all we're sending: no pin in the parcel (ground: $1)
       ...(Number.isInteger(o.sticker_cents) && o.sticker_cents >= 0 ? { sticker_cents: o.sticker_cents } : {})

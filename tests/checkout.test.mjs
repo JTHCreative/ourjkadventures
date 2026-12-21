@@ -116,10 +116,10 @@ test('the catalog lists the shipping choices, and checkout charges the one picke
   }
 });
 
-test('ground is free when the pins come to $34, counted at Square prices; the others still cost', async () => {
+test('ground is free when the pins come to $33, counted at Square prices; the others still cost', async () => {
   const { env, sq } = setup(true);
   const c = await catalog(env);
-  assert.equal(c.shipping.find((o) => o.id === 'ground').free_over_cents, 3400);
+  assert.equal(c.shipping.find((o) => o.id === 'ground').free_over_cents, 3300);
   // $15 + $15 = $30: under, ground costs
   assert.equal((await checkout(env, [{ key: 'aussie:large', qty: 2 }])).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 499);

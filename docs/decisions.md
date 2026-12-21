@@ -1564,6 +1564,7 @@ replaces "stickers pay the same shipping choices" (2026-12-16).
 - **Stickers still count toward free ground at $35.**
 - **$1 covers a stamped envelope, not a tracked parcel.** "mark shipped" still asks for a tracking number: to decide.
 
-## Free ground from $34 (2026-12-21)
-The owner asked for the free ground line at $34 (was $35): `free_over_cents` on ground in `products.json`, which the bag,
+## Free ground from $33 (2026-12-21)
+The owner asked for the free ground line at $33 (was $35, and $34 for a few minutes the same day): `free_over_cents` on ground in `products.json`, which the bag,
 checkout, pin cards and server all read. Still a standing policy, not a discount. Etsy's own line stays $35 (Etsy sets it).
+Two standard pins and two sticker packs ($33.96) reach it.
