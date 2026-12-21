@@ -206,6 +206,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "aussie",
+      "about": "inspired by la luna, our very own happiness specialist.",
       "sizes": ["standard"]
     },
     {
@@ -214,6 +215,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "beagle",
+      "about": "hears a snack bag from three rooms away and sings about it.",
       "sizes": ["standard"]
     },
     {
@@ -222,6 +224,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "cavalier",
+      "about": "built for laps, and never more than one cushion away.",
       "sizes": ["standard"]
     },
     {
@@ -230,6 +233,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "corgi",
+      "about": "a loaf on short legs who's certain the whole yard is theirs.",
       "sizes": ["standard"]
     },
     {
@@ -238,6 +242,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "dachshund",
+      "about": "barks at dogs ten times their size, from behind the couch.",
       "sizes": ["standard"]
     },
     {
@@ -246,6 +251,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "doodle",
+      "about": "part teddy bear, part best friend, all curly mop.",
       "sizes": ["standard"]
     },
     {
@@ -254,6 +260,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "french-bulldog",
+      "about": "sighs dramatically, then snores on your feet.",
       "sizes": ["standard"]
     },
     {
@@ -262,6 +269,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "german-shepherd",
+      "about": "guards the whole house and still wants a belly rub.",
       "sizes": ["standard"]
     },
     {
@@ -270,6 +278,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "golden",
+      "about": "greets you with a stick, a shoe or a very large branch.",
       "sizes": ["standard"]
     },
     {
@@ -278,6 +287,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "husky",
+      "about": "will tell you all about their day, usually right around dinner.",
       "sizes": ["standard"]
     },
     {
@@ -286,6 +296,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "pit-bull",
+      "about": "all grin and wiggles, and fully convinced they're a lap dog.",
       "sizes": ["standard"]
     },
     {
@@ -294,6 +305,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "pomeranian",
+      "about": "a small cloud with a big opinion, expecting you to agree.",
       "sizes": ["standard"]
     },
     {
@@ -302,6 +314,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "pug",
+      "about": "snorts, snuffles and follows you to the kitchen on principle.",
       "sizes": ["standard"]
     },
     {
@@ -310,6 +323,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "rottweiler",
+      "about": "very serious, right up until someone says the word walk.",
       "sizes": ["standard"]
     },
     {
@@ -318,6 +332,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "shiba",
+      "about": "politely declines, then does it exactly when they please.",
       "sizes": ["standard"]
     },
     {
@@ -326,6 +341,7 @@
       "kind": "sticker",
       "series": "pup-club-stickers",
       "pup": "yorkie",
+      "about": "a tiny boss who runs the house with a bark and a wink.",
       "sizes": ["standard"]
     },
     {

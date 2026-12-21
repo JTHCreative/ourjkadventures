@@ -41,6 +41,8 @@ test('every pup club pin has a sticker pack, plus one mix & match pack, none wit
     assert.equal(p.series, 'pup-club-stickers', p.slug);
     assert.equal(p.code, undefined, p.slug + ': code cards go only with pins');
     assert.equal(p.name, p.name.toLowerCase(), p.slug + ': lowercase');
+    // each pup's pack has its own line, cut down from its pin's story: one short sentence
+    if (p.pup) assert.match(p.about || '', /^[^A-Z.!?]{20,65}\.$/, p.slug + ': one line');
   }
 });
 
