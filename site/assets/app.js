@@ -3271,7 +3271,7 @@
     var ship = box.querySelector('[data-pack-ship]');
     ship.textContent = words;
     ship.hidden = !words;
-    box.hidden = !!document.querySelector('[data-pup-heading].sr-only') || (!words && !givingOn());
+    box.hidden = !!document.querySelector('[data-pup-heading].sr-only') || (!words && !givingOn() && !box.querySelector('.pack-note'));
   }
 
   /* ---------- the fade between the shop's pages (the category tabs) ---------- */
