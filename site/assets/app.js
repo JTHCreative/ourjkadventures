@@ -291,7 +291,7 @@
   }
 
   // the small picture beside each thing in the bag: our own first photo of it (the one its page leads with), or its
-  // drawing when we have no photo yet. the photos are asked for once a page, the first time the bag opens; the drawing holds the spot until they come
+  // drawing when we have no photo yet. the photos are asked for once a page, the first time the bag opens or on /checkout, whose order summary shows the same pictures; the drawing holds the spot until they come
   var bagPhotos = null; // slug -> address of its photo, once we know
   var bagPhotosAsked = false;
   function loadBagPhotos() {
@@ -304,7 +304,7 @@
         (data.photos || []).forEach(function (ph) {
           if (ph.from === 'shop' && !bagPhotos[ph.slug]) bagPhotos[ph.slug] = ph.src;
         });
-        Array.prototype.forEach.call(bodyEl.querySelectorAll('.lpic'), paintBagPic);
+        Array.prototype.forEach.call(document.querySelectorAll('.lpic'), paintBagPic);
       })
       .catch(function () { bagPhotosAsked = false; }); // the drawings stay; the next time the bag opens asks again
   }
@@ -3387,7 +3387,7 @@
     shrinkPhoto: shrinkPhoto,
     catalog: catalog, loadCatalog: loadCatalog, cart: function () { return cart; }, buyable: buyable,
     lineName: lineName, lineKey: lineKey, lineChoice: lineChoice, lineCents: lineCents, lineExtras: lineExtras,
-    lineBuyable: lineBuyable, pinImage: function (slug) { return PIN_IMG[slug] || BOARD_IMG[slug] || ''; },
+    lineBuyable: lineBuyable, itemPic: function (slug) { loadBagPhotos(); return bagPic(slug); },
     money: money, el: el, svg: svg, save: save, read: read, suggestEmail: suggestEmail, signInTicket: signInTicket,
     shipChoice: shipChoice, shipCents: shipCents, shipName: shipName, shipPhrase: shipPhrase, shipStamped: shipStamped, stampedWords: STAMPED_WORDS, bagKinds: bagKinds, boardShipWords: boardShipWords, hasPreorder: hasPreorder, preorderTogether: preorderTogether,
     prettyDate: prettyDate, openBag: openBag, pixel: pixel, contactEmail: CONTACT_EMAIL

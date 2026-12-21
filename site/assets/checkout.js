@@ -348,16 +348,7 @@
       var en = catalog.byKey[it.key];
       var li = el('li', 'co-line');
       var pic = el('span', 'co-pic');
-      var src = J.pinImage(en.product.slug);
-      if (src) {
-        var img = el('img');
-        img.src = src;
-        img.alt = '';
-        img.width = 56;
-        img.height = 56;
-        img.loading = 'lazy';
-        pic.appendChild(img);
-      }
+      pic.appendChild(J.itemPic(en.product.slug)); // the same picture as in the bag: our photo, or the drawing
       var qty = el('span', 'co-qty', String(it.qty));
       qty.setAttribute('aria-hidden', 'true');
       pic.appendChild(qty);
@@ -374,15 +365,7 @@
     if (freeKey && catalog.byKey[freeKey]) {
       var fli = el('li', 'co-line');
       var fpic = el('span', 'co-pic');
-      var fsrc = J.pinImage(catalog.byKey[freeKey].product.slug);
-      if (fsrc) {
-        var fimg = el('img');
-        fimg.src = fsrc;
-        fimg.alt = '';
-        fimg.width = 56;
-        fimg.height = 56;
-        fpic.appendChild(fimg);
-      }
+      fpic.appendChild(J.itemPic(catalog.byKey[freeKey].product.slug));
       fli.appendChild(fpic);
       var fwords = el('span', 'co-line-name', J.lineName(freeKey));
       fwords.appendChild(el('span', 'co-line-note', 'for ten pins on your collector\'s path'));
