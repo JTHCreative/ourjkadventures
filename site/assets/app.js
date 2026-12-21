@@ -239,6 +239,7 @@
     drawer.setAttribute('aria-hidden', 'false');
     var c = drawer.querySelector('.icon-btn');
     if (c && !justAdded) c.focus();
+    loadBagPhotos();
     refreshCart().then(function () {
       var note = justAdded && bodyEl.querySelector('.bag-added');
       if (note) note.focus(); else if (c && document.activeElement !== c) c.focus();
@@ -289,6 +290,46 @@
     return area;
   }
 
+  // the small picture beside each thing in the bag: our own first photo of it (the one its page leads with), or its
+  // drawing when we have no photo yet. the photos are asked for once a page, the first time the bag opens; the drawing holds the spot until they come
+  var bagPhotos = null; // slug -> address of its photo, once we know
+  var bagPhotosAsked = false;
+  function loadBagPhotos() {
+    if (bagPhotosAsked) return;
+    bagPhotosAsked = true;
+    fetch('/api/media')
+      .then(function (r) { if (!r.ok) throw new Error('media'); return r.json(); })
+      .then(function (data) {
+        bagPhotos = {};
+        (data.photos || []).forEach(function (ph) {
+          if (ph.from === 'shop' && !bagPhotos[ph.slug]) bagPhotos[ph.slug] = ph.src;
+        });
+        Array.prototype.forEach.call(bodyEl.querySelectorAll('.lpic'), paintBagPic);
+      })
+      .catch(function () { bagPhotosAsked = false; }); // the drawings stay; the next time the bag opens asks again
+  }
+  function paintBagPic(pic) {
+    var slug = pic.getAttribute('data-slug');
+    var img = pic.firstChild;
+    var drawing = PIN_IMG[slug] || BOARD_IMG[slug] || '';
+    var photo = bagPhotos && bagPhotos[slug];
+    img.onerror = photo && drawing ? function () { img.onerror = null; img.className = ''; img.src = drawing; } : null;
+    img.className = photo ? 'is-photo' : '';
+    if (photo || drawing) img.src = photo || drawing;
+    pic.hidden = !(photo || drawing);
+  }
+  function bagPic(slug) {
+    var pic = el('span', 'lpic');
+    pic.setAttribute('data-slug', slug);
+    var img = el('img');
+    img.alt = ''; // the name is right beside it
+    img.width = 64;
+    img.height = 64;
+    pic.appendChild(img);
+    paintBagPic(pic);
+    return pic;
+  }
+
   function paintDrawer() {
     bodyEl.textContent = '';
     footEl.textContent = '';
@@ -311,6 +352,7 @@
       var name = lineName(k);
       var extras = lineExtras(k);
       var row = el('div', 'line');
+      row.appendChild(bagPic(lineKey(k).split(':')[0]));
       row.appendChild(el('div', 'lname', name));
       var ctl = el('div', 'lctl');
       var rm = el('button', 'linklike', 'remove');
