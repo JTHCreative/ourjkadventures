@@ -45,7 +45,7 @@ browser ──► Cloudflare Worker ──► static files in site/ (HTML, CSS, 
     shipping choice (an untaxed `order.service_charges` entry, since Square refuses `shipping_fee` while its
     address form is off) the customer picked in the bag (the browser sends only its id, `ground`, `priority` or
     `express`; the price comes from `shipping` in `products.json`; none sent means the first; ground is free, with no shipping line and a
-    `payment_note` instead, when the pins come to $35 or more and there's no board in the order),
+    `payment_note` instead, when the pins come to $34 or more and there's no board in the order),
     the address on the order as a shipment with `ask_for_shipping_address` off, `redirect_url` = `/thank-you.html`,
     and Apple Pay on (`accepted_payment_methods.apple_pay`)
   - uses `connect.squareupsandbox.com` when `SQUARE_ENV=sandbox`
