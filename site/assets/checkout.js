@@ -259,7 +259,7 @@
       if (o.days) words.appendChild(el('span', 'ship-days', o.days));
       row.appendChild(radio);
       row.appendChild(words);
-      var c = J.shipCents(o);
+      var c = J.shipCents(o, !!freeKey);
       row.appendChild(el('span', 'ship-price', c === 0 ? 'free' : cents(c)));
       box.appendChild(row);
     });
@@ -391,7 +391,7 @@
   // the server's quote when it matches what's on screen; otherwise our own sums, with tax still to come
   function paintSummary() {
     var sum = itemsCents();
-    var ship = J.shipCents(J.shipChoice());
+    var ship = J.shipCents(J.shipChoice(), !!freeKey);
     var tip = tipGuess();
     var q = currentQuote();
     $('[data-co-items]').textContent = cents(q ? q.items_cents : sum);
@@ -493,6 +493,7 @@
     freeKey = this.value || null;
     $('[data-co-free-msg]').hidden = true;
     paintLines();
+    paintShipping();
     paintSummary();
     askQuote();
   });

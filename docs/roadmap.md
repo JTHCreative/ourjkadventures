@@ -34,7 +34,8 @@ Work top to bottom. Each phase ships on its own. Tick boxes as you go and add no
 - [x] Shipping choice in the bag (2026-11-08): ground $7, priority $13, express $36, priced on the server from `products.json`, sent to Square as the shipping line. Fixed prices, not live carrier rates (see decisions)
 - [x] Free ground shipping when the pins come to $40 or more (2026-11-08); boards don't count (see decisions)
 - [x] Ground down to $6 and free ground from $35 of pins (2026-12-13), the owner's call; `products.json` only (see decisions)
-- [x] Ground down to $4.99 (2026-12-21), the owner's call (see decisions)
+- [x] Ground down to $4.99, and $1 for stickers with no pin (2026-12-21), the owner's call (see decisions)
+- [ ] A $1 sticker envelope has no tracking, but "mark shipped" on `/admin` needs a tracking number: ask the owner how those should go out
 - [x] U.S. states and D.C. only (2026-11-09): the bag asks for the address, the server checks the state and that the zip belongs to it, and the order carries it to Square with Square's own address form off (see decisions)
 - [x] Gift option (2026-11-09): a tick and a note of up to 100 letters (200 at first), written by hand on a card. On the Square order and payment, and listed on `/admin` once paid
 - [ ] Owner: one sandbox checkout with an address and a gift note, to confirm Square takes the address on the order (`setup/square.md`)

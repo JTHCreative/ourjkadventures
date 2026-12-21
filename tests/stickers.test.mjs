@@ -72,11 +72,27 @@ test('checkout needs all three pups for a mix & match pack, and writes them on t
   assert.equal(line.quantity, '2');
 });
 
-test('stickers count toward free ground shipping like pins, and a bag of only stickers pays shipping', async () => {
+test('stickers count toward free ground shipping like pins, and a bag of only stickers has its own ground price', async () => {
   assert.deepEqual(shippingCharge({ cents: 600, free_over_cents: 3500 }, [{ kind: 'sticker', price_cents: 500, qty: 1 }]), { cents: 600, free: false });
   assert.deepEqual(shippingCharge({ cents: 600, free_over_cents: 3500 }, [{ kind: 'sticker', price_cents: 500, qty: 3 }, { kind: 'pin', price_cents: 1200, qty: 2 }]), { cents: 0, free: true });
+  const ground = { cents: 499, sticker_cents: 100, free_over_cents: 3500 };
+  const sticker = { kind: 'sticker', price_cents: 499, qty: 1 };
+  const pin = { kind: 'pin', price_cents: 1199, qty: 1 };
+  const board = { kind: 'board', price_cents: 7000, qty: 1 };
+  // only stickers: $1. a pin, bought or on us, makes it the pins' price. a board ships on its own, so it changes nothing
+  assert.deepEqual(shippingCharge(ground, [sticker]), { cents: 100, free: false });
+  assert.deepEqual(shippingCharge(ground, [sticker, pin]), { cents: 499, free: false });
+  assert.deepEqual(shippingCharge(ground, [sticker], true), { cents: 499, free: false });
+  assert.deepEqual(shippingCharge(ground, [pin]), { cents: 499, free: false });
+  assert.deepEqual(shippingCharge(ground, [sticker, board]), { cents: 100, free: false });
+  assert.deepEqual(shippingCharge(ground, [{ ...sticker, qty: 8 }]), { cents: 0, free: true });
+  // priority has no sticker price, so it stays the same for everyone
+  assert.deepEqual(shippingCharge({ cents: 1300 }, [sticker]), { cents: 1300, free: false });
   const { env, sq } = setup();
   assert.equal((await checkout(env, [{ key: 'corgi-stickers', qty: 1 }])).status, 200);
+  assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 100);
+  // $12 of pin and $12 of stickers: the pins' price
+  assert.equal((await checkout(env, [{ key: 'aussie', qty: 1 }, { key: 'corgi-stickers', qty: 1 }])).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 499);
   // $12 of pin and $24 of stickers: $36, free ground
   assert.equal((await checkout(env, [{ key: 'aussie', qty: 1 }, { key: 'corgi-stickers', qty: 2 }])).status, 200);

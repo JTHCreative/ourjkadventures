@@ -244,7 +244,9 @@ export function shippingOptions(products) {
     .map((o) => ({
       id: o.id, name: String(o.name || o.id), cents: o.cents, days: String(o.days || ''),
       // free when the pins in the order come to this much or more (ground: $35). boards don't count toward it
-      ...(Number.isInteger(o.free_over_cents) && o.free_over_cents > 0 ? { free_over_cents: o.free_over_cents } : {})
+      ...(Number.isInteger(o.free_over_cents) && o.free_over_cents > 0 ? { free_over_cents: o.free_over_cents } : {}),
+      // the price when stickers are all we're sending: no pin in the parcel (ground: $1)
+      ...(Number.isInteger(o.sticker_cents) && o.sticker_cents >= 0 ? { sticker_cents: o.sticker_cents } : {})
     }));
 }
 
@@ -252,13 +254,17 @@ export function shippingOptions(products) {
 // lines: [{ kind, price_cents, qty }] from our own catalog (Square prices), never from the browser.
 // shipping is for the pins: a board's shipping is in its price (the printer sends it straight to the buyer), so an
 // order of only boards ships free (boardsOnly), and a board never counts toward, or against, the pins' free line
-// stickers ship with the pins and count toward the free line like pins (the owner's choice, 2026-12-16)
-export function shippingCharge(option, lines) {
+// stickers ship with the pins and count toward the free line like pins (the owner's choice, 2026-12-16). stickers with
+// no pin pay the choice's sticker_cents when it has one (ground: $1, the owner's choice, 2026-12-21). pinOnUs: a
+// collector's path pin is going in the parcel too, so it isn't only stickers
+export function shippingCharge(option, lines, pinOnUs = false) {
   const pinLines = lines.filter((l) => l.kind !== 'board');
   if (!pinLines.length) return { cents: 0, free: true, boardsOnly: true };
   const pins = pinLines.reduce((n, l) => n + l.price_cents * l.qty, 0);
   const free = Boolean(option.free_over_cents) && pins >= option.free_over_cents;
-  return { cents: free ? 0 : option.cents, free };
+  const onlyStickers = !pinOnUs && pinLines.every((l) => l.kind === 'sticker');
+  const cents = onlyStickers && Number.isInteger(option.sticker_cents) ? option.sticker_cents : option.cents;
+  return { cents: free ? 0 : cents, free };
 }
 
 // a fresh look, skipping the one-minute memory, for the owner's page. ok is false if Square or Firestore didn't answer

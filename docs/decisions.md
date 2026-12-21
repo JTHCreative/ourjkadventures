@@ -1554,3 +1554,12 @@ The owner asked for ground shipping at $4.99 (was $6), the same as on Etsy. It's
   site reads them from Square, so nothing changed here but "pins from $11.99", typed on the home, shop and pup club pages.
 - **Three standard pins still reach free ground** ($35.97).
 - Plain new prices, not a sale: no "was" price anywhere.
+
+## Stickers on their own ship for $1 (2026-12-21)
+The owner asked for $1 shipping when the bag has only stickers, and the pins' price ($4.99) once a pin is in it. This
+replaces "stickers pay the same shipping choices" (2026-12-16).
+- **`sticker_cents` on ground in `products.json`**, applied by `shippingCharge` on the server and shown by `shipCents` in
+  the bag. Priority and express have no sticker price, so they cost the same as before.
+- **A collector's path pin on us counts as a pin**, since it goes in the parcel. A board doesn't: it ships on its own.
+- **Stickers still count toward free ground at $35.**
+- **$1 covers a stamped envelope, not a tracked parcel.** "mark shipped" still asks for a tracking number: to decide.
