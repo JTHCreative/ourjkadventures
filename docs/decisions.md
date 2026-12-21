@@ -1603,8 +1603,8 @@ The owner liked the little card under each pin (the shelter's logo, the giving l
 pup club pins and stickers pages, in place of the plain giving line.
 - **One card, two shipping lines.** Pins say "$4.99 ground shipping, or free shipping at $33." Stickers say "$1 shipping when
   it's just stickers, or free shipping at $33.", because a pin in the bag makes it $4.99. Both read `products.json`.
-- **The stickers page says "every pup club pin sold".** Stickers aren't part of the december giving, so the card doesn't
-  promise it.
+- **No giving line on the stickers page** (same day, the owner's ask): stickers aren't part of the december giving. The
+  note that the pictures are drawings and photos of the packs are on their way moved into its spot, from under the heading.
 - **After december** the giving part comes down by itself and the shipping line stays.
 - **One slim row, as wide as the board** (same day, the owner's ask): it sits right above the board or the packs. On a phone
   the two parts stack.
