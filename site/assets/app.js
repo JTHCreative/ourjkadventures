@@ -3261,7 +3261,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-giving]'), function (n) { n.hidden = !on; });
     paintPackFacts();
   }
-  // the little card under the intro on the pup club pins and stickers pages: the giving line with the shelter's logo,
+  // the slim card above the board and the sticker packs: the giving line with the shelter's logo,
   // then the shipping line (the stickers page has its own price). after december the shipping line stays on its own.
   // while a pup is open, or on its own page (/pup-club/corgi, whose heading is tucked away), the whole card steps aside
   function paintPackFacts() {
