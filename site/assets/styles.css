@@ -814,7 +814,7 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .pack-facts .giving-pin { width: auto; max-width: none; }
 .pack-facts .giving-pin:not(:has(+ [hidden])) p { max-width: 330px; }
 .pack-facts :is(.giving-pin, .pack-note):not([hidden]) + .buy-fact { flex: none; width: auto; max-width: 240px; padding: var(--space-1) 0 var(--space-1) var(--space-5); border-top: 0; border-left: 1px solid var(--line); }
-.pack-facts .pack-note + .buy-fact { flex: 0 1 auto; max-width: none; }
+.pack-facts .pack-note:not([hidden]) + .buy-fact { flex: 0 1 auto; max-width: none; }
 .section:has(> .wrap > .pack-facts:not([hidden])) { padding-top: var(--space-5); }
 @media (max-width: 760px) {
   .card.pack-facts { flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); }
