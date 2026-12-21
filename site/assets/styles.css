@@ -2434,3 +2434,7 @@ html.reel-door-locked { overflow: hidden; }
 [data-checkout-page] :is(main, .site-footer) :is(input, select, textarea, .link-btn, .linklike, .jka-btn) { font-family: var(--font-checkout); font-size-adjust: 0.48; }
 [data-checkout-page] main :is(h1, h2, .co-summary-title, .co-summary-total, .co-line-name, .co-line-price, .co-qty, .co-sums, .ship-price, .co-tip, .co-pay-btn, #co-tip-amount) { font-family: var(--font-serif); font-size-adjust: none; }
 [data-checkout-page] main .co-line-note { font-family: var(--font-checkout); font-size-adjust: 0.48; }
+/* links here are the size of the small print around them (16px), not the 18px the rest of the shop uses for garamond:
+   inter reads larger, so 18px stood out. the owner's request */
+[data-checkout-page] main :is(.caption a, .caption .link-btn, .linklike), [data-checkout-page] .co-summary-head::after { font-size: 16px; line-height: inherit; }
+[data-checkout-page] main .co-wallet-ready .linklike { font-size: inherit; }

@@ -1593,6 +1593,7 @@ the headings, item names and money.
   beside the payment title.
 - **Inter, kept in our own site** (`site/assets/fonts/inter-latin.woff2`, SIL Open Font Licence beside it), fetched only on
   `/checkout`. Sized with `font-size-adjust` to sit level with Garamond, as on `/admin`.
+  Links there are 16px like the text around them (not the usual 18px, which suits small Garamond), at the owner's request.
 - **Money stays Garamond**: prices, the sums and their labels, tips and the pay button (it says the total). The header and
   the bag are the shop's own on every page, so they stay too.
 - **Square's card boxes** are Square's own frame and can't load our font, so they use Square's.
