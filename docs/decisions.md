@@ -1608,3 +1608,9 @@ pup club pins and stickers pages, in place of the plain giving line.
 - **After december** the giving part comes down by itself and the shipping line stays.
 - **One slim row, as wide as the board** (same day, the owner's ask): it sits right above the board or the packs. On a phone
   the two parts stack.
+
+## The board's name and a "click on the board" card on the pin boards wall (2026-12-21)
+The owner asked for the board's name under it on the living room wall, and a little floating card to its right that points
+at the board and says to click it. The name used to show only in a bubble on hover, so the bubble came off, and so did "tap
+for a closer look." under the photo, which said the same as the card. The card is part of the board's link, says "tap" on
+touch screens, and holds still under reduced motion. It sits over the wall's next empty spot: move it when a second board hangs there.

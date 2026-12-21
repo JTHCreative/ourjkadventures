@@ -73,11 +73,15 @@
             sizes="(max-width: 760px) 170vw, 1100px" width="1672" height="941"
             alt="a warm living room in afternoon light, with a linen sofa, an olive tree and a lamp.">
           <!-- a gallery wall with room for six boards: three across, two rows, left to right from the top.
-               to hang a new board, put its link (like the bay area one) inside the next empty spot. -->
+               to hang a new board, put its link (like the bay area one, with its name) inside the next empty spot. the
+               little card (.room-hint) floats over the empty spot to the right: once a board hangs there, move
+               the card to the last board in the row. -->
           <div class="room-wall">
             <div class="room-slot">
-              <a class="room-board" href="/bay-area-pin-board" data-name="bay area pin board" aria-label="the bay area pin board, hanging over the sofa. open it for a closer look.">
+              <a class="room-board" href="/bay-area-pin-board" aria-label="the bay area pin board, hanging over the sofa. open it for a closer look.">
                 <img src="assets/img/bay-area-board-brown-280.webp" width="280" height="344" alt="">
+                <span class="room-name">bay area pin board</span>
+                <span class="room-hint"><span class="room-hint-click">click</span><span class="room-hint-tap">tap</span> on the board to see it up close.</span>
               </a>
             </div>
             <div class="room-slot" aria-hidden="true"></div>
@@ -88,7 +92,6 @@
           </div>
         </div>
       </div>
-      <figcaption class="caption center">tap for a closer look.</figcaption>
     </figure>
   </div>
 </section>
