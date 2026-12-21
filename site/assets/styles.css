@@ -846,7 +846,7 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .stock-line { margin: 0; font-size: 17px; line-height: 24px; color: var(--ink-soft); }
 .early-how { margin: 0; }
 .early-how a { font-size: 18px; color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; }
-.line .lnote { grid-column: 1 / -1; margin: 0; }
+.line .lnote { grid-column: 2 / -1; margin: 0; }
 .star-input { border: 0; padding: 0; margin: 0; }
 .star-input legend { padding: 0; font-size: 16px; line-height: 22px; font-weight: 500; margin-bottom: var(--space-1); }
 .star-input label { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; font-size: 30px; line-height: 1; color: var(--line-strong); cursor: pointer; border-radius: var(--radius-sm); }
@@ -1131,10 +1131,15 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .icon-btn { background: none; border: 0; padding: var(--space-2); cursor: pointer; color: var(--ink); line-height: 0; border-radius: var(--radius-md); }
 .icon-btn svg { width: 24px; height: 24px; }
 .drawer-body { flex: 1; overflow-y: auto; padding: var(--space-4) var(--space-5); }
-.line { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); padding: var(--space-4) 0; border-bottom: 1.5px solid var(--line); }
-.line .lname { font-size: 20px; line-height: 26px; font-weight: 500; }
+.line { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); padding: var(--space-4) 0; border-bottom: 1.5px solid var(--line); }
+/* the little picture beside each thing: a photo fills its square, a drawing sits inside it with some air */
+.line .lpic { grid-column: 1; grid-row: 1 / span 2; align-self: start; width: 64px; height: 64px; display: grid; place-items: center; overflow: hidden; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius-md); }
+.line .lpic[hidden] { display: none; }
+.line .lpic img { width: 52px; height: 52px; object-fit: contain; }
+.line .lpic img.is-photo { width: 100%; height: 100%; object-fit: cover; }
+.line .lname { grid-column: 2; font-size: 20px; line-height: 26px; font-weight: 500; }
 .line .lprice { font-size: 18px; color: var(--ink-soft); text-align: right; }
-.line .lctl { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-3); }
+.line .lctl { grid-column: 2 / -1; display: flex; align-items: center; gap: var(--space-3); }
 .qty { display: inline-flex; align-items: center; gap: var(--space-2); }
 .qty button { width: 32px; height: 32px; border-radius: var(--radius-pill); border: 1.5px solid var(--line-strong); background: transparent; color: var(--ink); font-family: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
 .qty span { min-width: 20px; text-align: center; }
