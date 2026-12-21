@@ -190,7 +190,7 @@ browser ──► Cloudflare Worker ──► static files in site/ (HTML, CSS, 
 - **Fonts:** Google Fonts (EB Garamond).
 
 ### Known gaps
-- Shipping is three fixed choices (ground $6, priority $13, express $36), not live carrier rates. See
+- Shipping is three fixed choices (ground $4.99, priority $13, express $36), not live carrier rates. See
   `docs/decisions.md`.
 - No Square webhook yet, so order history reads Square on demand.
 - The contact email can wrap mid-word at narrow widths.

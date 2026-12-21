@@ -34,6 +34,7 @@ Work top to bottom. Each phase ships on its own. Tick boxes as you go and add no
 - [x] Shipping choice in the bag (2026-11-08): ground $7, priority $13, express $36, priced on the server from `products.json`, sent to Square as the shipping line. Fixed prices, not live carrier rates (see decisions)
 - [x] Free ground shipping when the pins come to $40 or more (2026-11-08); boards don't count (see decisions)
 - [x] Ground down to $6 and free ground from $35 of pins (2026-12-13), the owner's call; `products.json` only (see decisions)
+- [x] Ground down to $4.99 (2026-12-21), the owner's call (see decisions)
 - [x] U.S. states and D.C. only (2026-11-09): the bag asks for the address, the server checks the state and that the zip belongs to it, and the order carries it to Square with Square's own address form off (see decisions)
 - [x] Gift option (2026-11-09): a tick and a note of up to 100 letters (200 at first), written by hand on a card. On the Square order and payment, and listed on `/admin` once paid
 - [ ] Owner: one sandbox checkout with an address and a gift note, to confirm Square takes the address on the order (`setup/square.md`)
@@ -176,7 +177,7 @@ Dropped 2026-11-28 (the card is the only way to earn): the `/admin/pack` packing
 - [x] Meta Pixel and Conversions API (2026-11-20): a cookie note asks first; PageView, ViewContent, AddToCart, InitiateCheckout and Purchase, each with an event id shared by the browser and the server (`site/assets/pixel.js`, `server/meta.js`). The privacy page says so
 - [ ] Owner: make the Conversions API token and add `META_CAPI_TOKEN` in Cloudflare, then run the checks (`setup/meta-pixel.md`)
 - [ ] Later, if ads should show the exact pin someone looked at: a Meta product catalog whose ids match our keys (`aussie`, `aussie:large`)
-- [ ] The pup club intro says "pins from $12", a price typed into the page. Prices should come from Square only: reword it or fill it from the catalog
+- [ ] The pup club intro says "pins from $11.99", a price typed into the page (also on home and shop). Prices should come from Square only: reword it or fill it from the catalog
 
 ## Phase 6. Easier to find, choose and buy a pin (owner's request, 2026-12-16)
 Worked in four parts on its own branch, each previewed by the owner before the next.

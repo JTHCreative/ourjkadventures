@@ -77,7 +77,7 @@ test('stickers count toward free ground shipping like pins, and a bag of only st
   assert.deepEqual(shippingCharge({ cents: 600, free_over_cents: 3500 }, [{ kind: 'sticker', price_cents: 500, qty: 3 }, { kind: 'pin', price_cents: 1200, qty: 2 }]), { cents: 0, free: true });
   const { env, sq } = setup();
   assert.equal((await checkout(env, [{ key: 'corgi-stickers', qty: 1 }])).status, 200);
-  assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 600);
+  assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 499);
   // $12 of pin and $24 of stickers: $36, free ground
   assert.equal((await checkout(env, [{ key: 'aussie', qty: 1 }, { key: 'corgi-stickers', qty: 2 }])).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges, undefined);

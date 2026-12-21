@@ -1546,3 +1546,11 @@ buttons and menus allowed to stay serif.
 - **Garamond stays** on headings, fold titles, table headings, buttons, drop-downs and the menu.
 - **Sized to sit level**: Manrope looks bigger than Garamond at the same size, so its text is scaled down a little
   with `font-size-adjust`, rather than changing every font size in the admin styles.
+
+## Ground $4.99, and prices that end in .99 (2026-12-21)
+The owner asked for ground shipping at $4.99 (was $6), the same as on Etsy. It's one number in `products.json`
+(`cents` on ground), so the bag, checkout and the server all follow. Free ground at $35, priority and express stay.
+- **Product prices moved in Square the same day**: standard pins $11.99, large pins $14.99, sticker 3-packs $4.99. The
+  site reads them from Square, so nothing changed here but "pins from $11.99", typed on the home, shop and pup club pages.
+- **Three standard pins still reach free ground** ($35.97).
+- Plain new prices, not a sale: no "was" price anywhere.
