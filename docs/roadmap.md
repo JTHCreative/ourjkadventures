@@ -38,6 +38,7 @@ Work top to bottom. Each phase ships on its own. Tick boxes as you go and add no
 - [x] Free ground from $33 of pins and stickers (2026-12-21), was $35, the owner's call (see decisions)
 - [x] A small picture beside each item in the bag (2026-12-21): our own first photo, or the drawing until there is one
 - [x] Just stickers go by stamped mail (2026-12-21): said in the bag, and a "sent by stamped mail" button on `/admin` with an email that doesn't promise tracking
+- [x] Mix & match pack: a "customize" button and a pop-up to pick three pups by their drawings (2026-12-21)
 - [ ] A $1 sticker envelope has no tracking, but "mark shipped" on `/admin` needs a tracking number: ask the owner how those should go out
 - [x] U.S. states and D.C. only (2026-11-09): the bag asks for the address, the server checks the state and that the zip belongs to it, and the order carries it to Square with Square's own address form off (see decisions)
 - [x] Gift option (2026-11-09): a tick and a note of up to 100 letters (200 at first), written by hand on a card. On the Square order and payment, and listed on `/admin` once paid
