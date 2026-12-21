@@ -44,6 +44,9 @@
   /* the owner's page only: a plain modern face for reading, kept in our own site (assets/fonts, OFL licence) */
   --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
+  /* the checkout page only, the same way */
+  --font-checkout: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -1178,6 +1181,10 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 /* the checkout page (/checkout): the form on the left, the order summary on the right; summary on top on a phone */
 .checkout-wrap { max-width: 1120px; padding-bottom: var(--space-7); }
 .checkout-title { font-size: 40px; line-height: 44px; font-weight: 500; color: var(--ink-soft); margin: var(--space-4) 0 var(--space-5); }
+/* square asks for at least 40px of clear space around its logo, and no changes to it */
+.checkout-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: 40px; }
+.checkout-head .checkout-title { margin: 0; }
+.square-logo { display: block; width: auto; height: 44px; margin: 40px 0; }
 .checkout-loading { padding: var(--space-6) 0; }
 .checkout-loading[hidden], .checkout-empty[hidden], .checkout[hidden] { display: none; }
 .checkout-empty { max-width: 560px; display: flex; flex-direction: column; gap: var(--space-4); align-items: flex-start; }
@@ -1272,6 +1279,7 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
   .co-tip:nth-child(4) { border-left: 0; }
   .co-tip:nth-child(n + 4) { border-top: 1.5px solid var(--line); }
   .checkout-title { font-size: 32px; line-height: 38px; }
+  .checkout-head { padding-top: var(--space-4); }
   .co-summary { padding: var(--space-3) var(--space-4); }
 }
 .gift { display: flex; flex-direction: column; gap: var(--space-3); border-top: 1.5px solid var(--line); padding-top: var(--space-4); }
@@ -2392,3 +2400,18 @@ html.reel-door-locked { overflow: hidden; }
 [data-account-page="admin"] main :is(p, li, label, td, dd, dt, span, input, textarea) { font-size-adjust: 0.5; }
 [data-account-page="admin"] main :is(h1, h2, h3, h4, h5, h6, th, summary, legend, button, select, .jka-btn, .eyebrow),
 [data-account-page="admin"] main :is(h1, h2, h3, h4, h5, h6, th, summary, legend, button, select, .jka-btn, .eyebrow) * { font-size-adjust: none; }
+
+/* ---------- the checkout page (/checkout): reading text in inter, at the owner's request ----------
+   headings, item names and anything with money in it (prices, the sums, tips, the pay button) keep garamond. the header
+   and the bag that slides over the page are the shop's own, so they keep it too. our own copy of inter, loaded only here */
+@font-face {
+  font-family: "Inter";
+  src: url("/assets/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+[data-checkout-page] :is(main, .site-footer) { font-family: var(--font-checkout); font-size-adjust: 0.48; }
+[data-checkout-page] :is(main, .site-footer) :is(input, select, textarea, .link-btn, .linklike, .jka-btn) { font-family: var(--font-checkout); font-size-adjust: 0.48; }
+[data-checkout-page] main :is(h1, h2, .co-summary-title, .co-summary-total, .co-line-name, .co-line-price, .co-qty, .co-sums, .ship-price, .co-tip, .co-pay-btn, #co-tip-amount) { font-family: var(--font-serif); font-size-adjust: none; }
+[data-checkout-page] main .co-line-note { font-family: var(--font-checkout); font-size-adjust: 0.48; }
