@@ -1583,3 +1583,15 @@ bag, checkout and the order the same way.
 The owner asked for the free ground line at $33 (was $35, and $34 for a few minutes the same day): `free_over_cents` on ground in `products.json`, which the bag,
 checkout, pin cards and server all read. Still a standing policy, not a discount. Etsy's own line stays $35 (Etsy sets it).
 Two standard pins and two sticker packs ($33.96) reach it.
+
+## "checkout with square", its logo, and Inter on /checkout (2026-12-21)
+The owner asked for the checkout page to say "checkout with square" with Square's logo, and for its text in Inter except
+the headings, item names and money.
+- **Square's own logo file**, the "built with square" badge (the one they give out for websites), from their brand guidelines (developer.squareup.com/docs/brand-guidelines): made smaller for
+  the web (theirs is 1.4 MB) but not altered or recoloured, at least 40px of clear space around it. Their trademark terms allow it only where the site deals with
+  Square's payments, so it's on `/checkout` and nowhere else.
+- **Inter, kept in our own site** (`site/assets/fonts/inter-latin.woff2`, SIL Open Font Licence beside it), fetched only on
+  `/checkout`. Sized with `font-size-adjust` to sit level with Garamond, as on `/admin`.
+- **Money stays Garamond**: prices, the sums and their labels, tips and the pay button (it says the total). The header and
+  the bag are the shop's own on every page, so they stay too.
+- **Square's card boxes** are Square's own frame and can't load our font, so they use Square's.

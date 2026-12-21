@@ -9,9 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/styles.css">
 </head>
-<body>
+<body data-checkout-page>
 <header class="site-header">
   <div class="wrap">
     <a class="logo-link" href="/" aria-label="j+k adventures, home"><img class="logo" src="assets/img/logo.svg" width="400" height="220" alt="j+k adventures"></a>
@@ -27,7 +28,11 @@
 <main data-checkout>
 
 <div class="wrap checkout-wrap">
-  <h1 class="checkout-title">checkout.</h1>
+  <!-- Square's own "built with square" logo (only made smaller), as they ask: never recoloured or redrawn, with at least 40px of clear space around it -->
+  <div class="checkout-head">
+    <h1 class="checkout-title">checkout with square.</h1>
+    <img class="square-logo" src="assets/img/square-logo.png" width="450" height="128" alt="built with square">
+  </div>
 
   <!-- shown instead of the form when there's nothing to pay for (an empty bag, or the shop is closed) -->
   <div class="checkout-empty card" data-co-empty hidden>
