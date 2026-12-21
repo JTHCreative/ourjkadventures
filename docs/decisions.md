@@ -1589,7 +1589,8 @@ The owner asked for the checkout page to say "checkout with square" with Square'
 the headings, item names and money.
 - **Square's own logo file**, the "built with square" badge (the one they give out for websites), from their brand guidelines (developer.squareup.com/docs/brand-guidelines): made smaller for
   the web (theirs is 1.4 MB) but not altered or recoloured, at least 40px of clear space around it. Their trademark terms allow it only where the site deals with
-  Square's payments, so it's on `/checkout` and nowhere else.
+  Square's payments, so it's on `/checkout` and nowhere else: beside the page's heading and, since the owner asked the same day,
+  beside the payment title.
 - **Inter, kept in our own site** (`site/assets/fonts/inter-latin.woff2`, SIL Open Font Licence beside it), fetched only on
   `/checkout`. Sized with `font-size-adjust` to sit level with Garamond, as on `/admin`.
 - **Money stays Garamond**: prices, the sums and their labels, tips and the pay button (it says the total). The header and
