@@ -62,7 +62,7 @@ test('a paid order from someone who turned the pixel off: the page gets its tick
   const j = await r.json();
   assert.equal(j.purchase.event_id, 'purchase-' + sq.orders[0].order.id);
   // items, shipping and tax, as Square worked it out
-  assert.equal(j.purchase.value, 32.25);
+  assert.equal(j.purchase.value, 31.24);
   assert.equal(j.purchase.currency, 'USD');
   assert.deepEqual(j.purchase.content_ids, ['aussie']);
   assert.equal(j.purchase.num_items, 2);
@@ -84,7 +84,7 @@ test('a paid order with the pixel on: one Purchase to meta, same ticket, email s
   assert.equal(e.event_id, j.purchase.event_id);
   assert.equal(e.action_source, 'website');
   // the tip isn't part of the order's value
-  assert.equal(e.custom_data.value, 32.25);
+  assert.equal(e.custom_data.value, 31.24);
   assert.equal(e.custom_data.currency, 'USD');
   assert.equal(e.custom_data.order_id, sq.orders[0].order.id);
   assert.deepEqual(e.custom_data.contents, [{ id: 'aussie', quantity: 2, item_price: 12 }]);

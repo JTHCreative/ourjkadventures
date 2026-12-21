@@ -2,7 +2,7 @@
   "currency": "USD",
   "pin_inches": { "standard": 1.25 },
   "shipping": [
-    { "id": "ground", "name": "ground", "cents": 600, "days": "2 to 5 days", "free_over_cents": 3500 },
+    { "id": "ground", "name": "ground", "cents": 499, "sticker_cents": 100, "days": "2 to 5 days", "free_over_cents": 3500 },
     { "id": "priority", "name": "priority", "cents": 1300, "days": "1 to 3 days" },
     { "id": "express", "name": "express", "cents": 3600, "days": "1 to 2 days" }
   ],

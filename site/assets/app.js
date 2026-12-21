@@ -429,14 +429,16 @@
       if (!buyable(en)) return;
       // stickers ship with the pins and count toward free shipping like them (server/catalog.js shippingCharge)
       if (en.product.kind === 'board') out.board = true;
-      else { out.pin = true; out.pins += en.size.price_cents * cart[k]; if (en.product.kind === 'sticker') out.sticker = true; }
+      else { out.pin = true; out.pins += en.size.price_cents * cart[k]; if (en.product.kind === 'sticker') out.sticker = true; else out.realPin = true; }
     });
     return out;
   }
-  function shipCents(o) {
+  // stickers with no pin have their own price (sticker_cents). pinOnUs: checkout is adding a collector's path pin
+  function shipCents(o, pinOnUs) {
     var b = bagKinds();
     if (!b.pin) return 0;
-    return o.free_over_cents && b.pins >= o.free_over_cents ? 0 : o.cents;
+    if (o.free_over_cents && b.pins >= o.free_over_cents) return 0;
+    return !b.realPin && !pinOnUs && typeof o.sticker_cents === 'number' ? o.sticker_cents : o.cents;
   }
   // a board in the bag: what to say about its shipping. '' when there's no board
   function boardShipWords() {
@@ -1123,7 +1125,7 @@
     return area;
   }
 
-  // "$6 ground shipping, or free shipping at $35." read from the shipping choices, so it follows them.
+  // "$4.99 ground shipping, or free shipping at $35." read from the shipping choices, so it follows them.
   // only while the shop is open
   function shipWords() {
     var o = catalog.shipping.filter(function (x) { return x.free_over_cents; })[0];

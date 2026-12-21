@@ -333,7 +333,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   }
 
   // a board's shipping is in its price: worked out here, before the shipment is written
-  const charge = shippingCharge(ship, keys.map((k) => ({ kind: catalog.byKey[k].kind, price_cents: catalog.byKey[k].price_cents, qty: qtyByKey[k] })));
+  const charge = shippingCharge(ship, keys.map((k) => ({ kind: catalog.byKey[k].kind, price_cents: catalog.byKey[k].price_cents, qty: qtyByKey[k] })), Boolean(freePin));
   const hasBoard = keys.some((k) => catalog.byKey[k].kind === 'board');
   const shipWords = charge.boardsOnly ? 'board shipping, in its price' : ship.name + ' shipping' + (ship.days ? ' (' + ship.days + ')' : '');
   const giftWords = gift ? (gift.message ? 'gift. write on the card: "' + gift.message + '"' : 'gift. blank card, no note') : '';
