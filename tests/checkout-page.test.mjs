@@ -153,7 +153,7 @@ test('a signed-in buyer\'s order is tagged and goes on their order history; a gi
   assert.match(sq.payments[0].body.note, /write on the card: "happy birthday!"/);
 });
 
-test('free ground at $35 or more sends no shipping line on the paid order either', async () => {
+test('free ground at $34 or more sends no shipping line on the paid order either', async () => {
   const { env, sq } = setup();
   const r = await pay(env, { items: [{ key: 'aussie:large', qty: 3 }] });
   assert.equal(r.status, 200);

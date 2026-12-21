@@ -1125,7 +1125,7 @@
     return area;
   }
 
-  // "$4.99 ground shipping, or free shipping at $35." read from the shipping choices, so it follows them.
+  // "$4.99 ground shipping, or free shipping at $34." read from the shipping choices, so it follows them.
   // only while the shop is open
   function shipWords() {
     var o = catalog.shipping.filter(function (x) { return x.free_over_cents; })[0];

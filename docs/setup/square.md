@@ -336,7 +336,7 @@ Good to know:
 - Mix & match: the buyer picks three pups (any of the sixteen, the same one twice is fine). The picks are on the
   order line's note in Square ("picks: aussie, corgi, goldie") and in "orders to ship" on `/admin`. Nothing to set
   up in Square for this: no modifiers.
-- Stickers on their own ship for $1 (ground). With a pin in the bag it's the pins' price ($4.99). They count toward free ground at $35.
+- Stickers on their own ship for $1 (ground). With a pin in the bag it's the pins' price ($4.99). They count toward free ground at $34.
 - Stickers don't get a code card (those go with pins only).
 - The pictures are the pin drawings until you have photos of the packs. To use photos, send them over and they'll go
   in their place.
