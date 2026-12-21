@@ -823,6 +823,7 @@ function orderRow(o, data) {
   // a board comes from printful on its own, its shipping in its price: only pins go out from here
   const board = o.items.some((it) => /pin board/.test(it.name));
   if (o.shipping === 'board') how.push('just a board: printful ships it, with its shipping in its price.');
+  else if (o.shipping === 'stamped mail') how.push('just stickers: stamped mail, no tracking number needed.');
   else if (o.shipping) how.push('usps ' + o.shipping + ' shipping' + (board ? ' for the pins. the board ships on its own from printful.' : '.'));
   if (o.preorder) how.push('has a pre-order: the whole order ships together' + (o.expected ? ' around ' + orderDay(o.expected) : '') + '.');
   body.appendChild(orderPart('what\'s in it', what, how.length ? el('p', 'caption', how.join(' ')) : null));
@@ -877,15 +878,26 @@ function orderRow(o, data) {
   const note = el('span', 'caption');
   note.setAttribute('role', 'status');
   form.append(lab, input, go, note);
-  form.addEventListener('submit', async (e) => {
+  // nothing but stickers: it can go in a stamped envelope, with no tracking number to type
+  const stamp = o.stampedPreview ? el('button', 'jka-btn jka-btn--sm', 'sent by stamped mail') : null;
+  if (stamp) {
+    stamp.type = 'button';
+    go.classList.add('jka-btn--quiet');
+    stamp.addEventListener('click', () => ship({ stamped: true }, 'stamped mail, no tracking number'));
+  }
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
     const t = input.value.replace(/[\s-]/g, '');
     if (!/^[A-Za-z0-9]{8,40}$/.test(t)) { note.textContent = 'that tracking number doesn\'t look right.'; input.focus(); return; }
-    if (!confirm('mark order ' + o.number + ' shipped' + (data.email ? ' and email ' + o.email : '') + '?\ntracking: ' + t)) return;
+    ship({ tracking: t }, 'tracking: ' + t);
+  });
+  async function ship(how, words) {
+    if (!confirm('mark order ' + o.number + ' shipped' + (data.email ? ' and email ' + o.email : '') + '?\n' + words)) return;
     go.disabled = true;
+    if (stamp) stamp.disabled = true;
     note.textContent = 'sending.';
     try {
-      const res = await api('POST', '/api/admin/orders', { id: o.id, tracking: t });
+      const res = await api('POST', '/api/admin/orders', { id: o.id, ...how });
       openOrders.delete(o.id);
       paintOrders(res, 'order ' + o.number + ' is marked shipped' + (res.emailed ? ' and ' + o.email + ' has the email.' : '.'));
       // a gift's card went in the box: the server ticked it off, so fetch the cards again
@@ -895,21 +907,36 @@ function orderRow(o, data) {
       note.textContent = why === 'already shipped' ? 'this one is already marked shipped.'
         : why === 'email limit' ? 'today\'s emails are used up. try again tomorrow.'
         : why === 'tracking' ? 'that tracking number doesn\'t look right.'
+        : why === 'needs tracking' ? 'this one needs a tracking number.'
         : 'that didn\'t go through. press it again: the email won\'t go out twice.';
       go.disabled = false;
+      if (stamp) stamp.disabled = false;
     }
-  });
+  }
   // what the buyer will get, word for word (with a stand-in tracking number)
-  const peek = el('details', 'notify-preview');
-  peek.appendChild(el('summary', 'link-btn', 'see the email'));
-  peek.appendChild(el('p', 'caption', 'subject: ' + o.preview.subject));
-  const frame = el('iframe', 'notify-preview-frame');
-  frame.setAttribute('sandbox', '');
-  frame.title = 'the "on its way" email for order ' + o.number;
-  frame.srcdoc = o.preview.html;
-  peek.appendChild(frame);
-  body.appendChild(orderPart('ship it', el('p', 'caption', 'type the usps tracking number. the buyer gets the "on its way" email' +
-    (o.gift ? ', and the gift card counts as written' : '') + '.'), form, peek));
+  const peekAt = (words, mail) => {
+    const peek = el('details', 'notify-preview');
+    peek.appendChild(el('summary', 'link-btn', words));
+    peek.appendChild(el('p', 'caption', 'subject: ' + mail.subject));
+    const frame = el('iframe', 'notify-preview-frame');
+    frame.setAttribute('sandbox', '');
+    frame.title = 'the "on its way" email for order ' + o.number + (stamp ? ' (' + words + ')' : '');
+    frame.srcdoc = mail.html;
+    peek.appendChild(frame);
+    return peek;
+  };
+  const gets = 'the buyer gets the "on its way" email' + (o.gift ? ', and the gift card counts as written' : '') + '.';
+  if (stamp) {
+    const row = el('div', 'admin-actions');
+    row.append(stamp, note);
+    body.appendChild(orderPart('ship it',
+      el('p', 'caption', 'just stickers, so a stamped envelope is fine. ' + gets + ' it says there\'s no tracking number.'), row,
+      peekAt('see the stamped mail email', o.stampedPreview),
+      el('p', 'caption', 'sent it with tracking instead? type the usps tracking number.'), form,
+      peekAt('see the tracking email', o.preview)));
+  } else {
+    body.appendChild(orderPart('ship it', el('p', 'caption', 'type the usps tracking number. ' + gets), form, peekAt('see the email', o.preview)));
+  }
 
   fold.appendChild(body);
   return fold;
@@ -1093,7 +1120,7 @@ function historyRow(o, removed) {
     el('p', 'caption', 'square order id: ' + o.id)));
   const what = el('ul', 'order-items');
   o.items.forEach((it) => what.appendChild(el('li', null, (it.qty > 1 ? it.qty + ' × ' : '') + it.name + (it.names ? ', names to paint: "' + it.names + '"' : ''))));
-  body.appendChild(orderPart('what was in it', what, o.shipping ? el('p', 'caption', o.shipping === 'board' ? 'just a board, sent by printful.' : 'usps ' + o.shipping + ' shipping.') : null));
+  body.appendChild(orderPart('what was in it', what, o.shipping ? el('p', 'caption', o.shipping === 'board' ? 'just a board, sent by printful.' : o.shipping === 'stamped mail' ? 'stamped mail.' : 'usps ' + o.shipping + ' shipping.') : null));
   body.appendChild(orderPart('buyer',
     el('p', 'body-sm', (o.gift ? 'went to: ' : 'name: ') + (o.name || '')),
     el('p', 'body-sm notify-email', 'email: ' + o.email)));
@@ -1111,7 +1138,8 @@ function historyRow(o, removed) {
     p.appendChild(a);
     body.appendChild(orderPart('tracking', p));
   } else {
-    body.appendChild(orderPart('tracking', el('p', 'caption', 'no tracking number on this one (marked shipped in square, say).')));
+    body.appendChild(orderPart('tracking', el('p', 'caption', !o.shipped ? 'not shipped, so no tracking number.'
+      : o.shipping === 'stamped mail' ? 'sent by stamped mail, so no tracking number.' : 'no tracking number on this one (marked shipped in square, say).')));
   }
   body.appendChild(hideButton(o, fold, removed));
   fold.appendChild(body);

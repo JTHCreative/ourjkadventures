@@ -5,6 +5,8 @@
 //   1. the email goes to the buyer through Resend, with a tracking button. Its idempotency key includes the order
 //      and the tracking number, so pressing again after a hiccup doesn't send it twice (Resend remembers for a day)
 //   2. the order is marked shipped in Square, with the tracking number on the shipment
+// An order of nothing but stickers can go by stamped mail instead, which has no tracking number: the owner presses
+// "sent by stamped mail", and the email says it's on its way without promising tracking (canStamp, shippedEmail).
 // Like writing the address on the parcel before handing it over the counter: if the counter hiccups, you hand
 // the same parcel over again, you don't write a second one.
 //
@@ -21,6 +23,8 @@ import { shopToday, whenWords, prettyDate } from './preorder-words.js';
 import { giftMessage } from './ship-to.js';
 import { emojiPhotoIds } from './emoji-photos.js';
 
+// what checkout calls the shipping when a bag is only stickers (`sticker_name` on ground in products.json)
+export const STAMPED = 'stamped mail';
 const OPEN_STEPS = ['PROPOSED', 'RESERVED', 'PREPARED'];
 // Square moves a fulfillment along one step at a time: proposed, reserved, prepared, completed (= shipped)
 const NEXT = { PROPOSED: 'RESERVED', RESERVED: 'PREPARED', PREPARED: 'COMPLETED' };
@@ -86,9 +90,16 @@ export async function namer(env, origin, fetchFn) {
     if (chosen) mods.push('picks: ' + chosen[1].trim());
     return {
       name: (hit.size === 'large' ? 'large ' : '') + productNoun(hit.product) + (mods.length ? ', ' + mods.join(', ') : ''),
-      qty, slug: hit.product.slug, path: productPath(hit.product), ...(said ? { names: said[1] } : {})
+      qty, slug: hit.product.slug, path: productPath(hit.product), ...(said ? { names: said[1] } : {}),
+      ...(hit.product.kind === 'sticker' ? { sticker: true } : {})
     };
   };
+}
+
+// can this order go by stamped mail, with no tracking number? only one that's nothing but stickers, and not one whose
+// buyer paid for priority or express. "ground" is what sticker orders were called before 2026-12-21
+export function canStamp(order) {
+  return [STAMPED, 'ground'].includes(order.shipping) && order.items.length > 0 && order.items.every((it) => it.sticker);
 }
 
 // one order as /admin shows it, with the email it would get
@@ -121,6 +132,7 @@ export function view(o, nameLine, origin, states) {
     items
   };
   order.preview = shippedEmail(order, 'TRACKING-NUMBER', origin);
+  if (canStamp(order)) order.stampedPreview = shippedEmail(order, null, origin);
   // a pre-order whose date moved since it was paid for: the new date and the email that tells them
   const moved = states && order.preorder ? newShipDate(o, nameLine, states) : null;
   if (moved) order.moved = { ...moved, preview: movedEmail(order, moved, origin) };
@@ -280,21 +292,23 @@ export function itemLines(order) { return order.items.map((it) => (it.qty > 1 ? 
 // the footer every order email shares
 export function orderFooter(order) { return 'order ' + order.number + ". anything look off? just reply to this email and we'll sort it out."; }
 
+// tracking: the usps number, or null when it went by stamped mail (no number, so no button and no promise of one)
 export function shippedEmail(order, tracking, origin) {
-  const link = trackingLink(tracking);
+  const link = tracking ? trackingLink(tracking) : '';
   const where = whereLines(order);
-  const how = order.shipping ? 'usps ' + order.shipping : 'usps';
+  const how = !tracking ? STAMPED : order.shipping && order.shipping !== STAMPED ? 'usps ' + order.shipping : 'usps';
+  const noTracking = "stamped mail doesn't come with a tracking number, so just keep an eye on the mailbox. if it's taking a while, reply to this email and we'll look into it.";
   // "your pins are packed" only when it's all pins; a board makes it "your order"
   const allPins = order.items.length > 0 && order.items.every((it) => / pin$/.test(it.name));
   const subject = order.gift ? 'your gift is on its way' : 'your order is on its way';
   const hi = hello(order);
   const lead = order.gift
-    ? 'your gift is packed and on its way to ' + (order.name || 'them') + ' by ' + how + '. we tucked your note in on a card, written by hand, and left the receipt out of the box.'
+    ? 'your gift is packed and on its way to ' + (order.name || 'them') + ' by ' + how + '. we tucked your note in on a card, written by hand, and left the receipt out of the ' + (tracking ? 'box' : 'envelope') + '.'
     : allPins
       ? 'your pins are packed and on their way to you by ' + how + '. we hope they make you smile when you open the box!'
-      : 'your order is packed and on its way to you by ' + how + '. we hope it makes you smile when you open the box!';
+      : 'your order is packed and on its way to you by ' + how + '. we hope it makes you smile when you open the ' + (tracking ? 'box' : 'envelope') + '!';
   const text = subject + '\n\n' + hi + '\n\n' + lead + '\n\n' +
-    'track it here: ' + link + '\n(usps tracking number ' + tracking + ')\n\n' +
+    (tracking ? 'track it here: ' + link + '\n(usps tracking number ' + tracking + ')' : noTracking) + '\n\n' +
     "what's inside:\n" + itemLines(order).map((l) => '- ' + l).join('\n') + '\n\n' +
     'going to:\n' + where.join('\n') + '\n\n' +
     orderFooter(order) + '\n\n' +
@@ -302,9 +316,8 @@ export function shippedEmail(order, tracking, origin) {
   const e = escapeHtml;
   const html = emailPage({
     origin, title: subject + '.', preheader: lead,
-    body: [para(e(hi)), para(e(lead))],
-    button: { href: link, label: 'track your package' },
-    small: 'usps tracking number ' + e(tracking),
+    body: [para(e(hi)), para(e(lead))].concat(tracking ? [] : [para(e(noTracking))]),
+    ...(tracking ? { button: { href: link, label: 'track your package' }, small: 'usps tracking number ' + e(tracking) } : {}),
     sections: [section("what's inside", itemTable(order.items, origin)), section('going to', where.map(e).join('<br>'))],
     signoff: para('thank you for supporting our little shop.') + para('justin and kitty<br>j+k adventures', 'margin-top:16px'),
     footer: e(orderFooter(order))
@@ -395,26 +408,30 @@ export async function sendMoved(env, origin, orderId, fetchFn = fetch) {
 }
 
 /* ---------- mark shipped ---------- */
+// stamped: true when it went by stamped mail, so there's no tracking number (sticker-only orders: canStamp).
 // { ok, emailed } or { error, status }
-export async function markShipped(env, origin, orderId, rawTracking, fetchFn = fetch) {
+export async function markShipped(env, origin, orderId, rawTracking, fetchFn = fetch, stamped = false) {
   if (!squareConfigured(env)) return { error: 'square not set up', status: 503 };
   if (typeof orderId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(orderId)) return { error: 'bad order', status: 400 };
-  const tracking = cleanTracking(rawTracking);
-  if (!tracking) return { error: 'tracking', status: 400 };
+  const tracking = stamped ? null : cleanTracking(rawTracking);
+  if (!stamped && !tracking) return { error: 'tracking', status: 400 };
 
   let o = (await square(env, 'GET', '/v2/orders/' + orderId, null, fetchFn)).order;
   const f = o && shipmentOf(o);
   if (!o || o.location_id !== env.SQUARE_LOCATION_ID || !f || !isPaid(o)) return { error: 'not a paid website order', status: 404 };
   if (!OPEN_STEPS.includes(f.state)) return { error: 'already shipped', status: 409 };
 
-  // 1. the email, sent once per order and tracking number however many times this is pressed
-  let emailed = false;
   const nameLine = await namer(env, origin, fetchFn);
   const order = view(o, nameLine, origin);
+  if (stamped && !canStamp(order)) return { error: 'needs tracking', status: 409 };
+  const sentAs = tracking || 'stamped';
+
+  // 1. the email, sent once per order and tracking number however many times this is pressed
+  let emailed = false;
   if (emailConfigured(env) && order.email) {
     if ((await emailsLeftToday(env, fetchFn)) < 1) return { error: 'email limit', status: 429 };
     const m = shippedEmail(order, tracking, origin);
-    await sendBatch(env, [{ to: order.email, subject: m.subject, text: m.text, html: m.html }], 'shipped-' + orderId + '-' + tracking, fetchFn);
+    await sendBatch(env, [{ to: order.email, subject: m.subject, text: m.text, html: m.html }], 'shipped-' + orderId + '-' + sentAs, fetchFn);
     emailed = true;
   }
 
@@ -424,14 +441,17 @@ export async function markShipped(env, origin, orderId, rawTracking, fetchFn = f
     const next = NEXT[state];
     const done = next === 'COMPLETED';
     const res = await square(env, 'PUT', '/v2/orders/' + orderId, {
-      idempotency_key: 'ship-' + orderId + '-' + next + '-' + tracking,
+      idempotency_key: 'ship-' + orderId + '-' + next + '-' + sentAs,
       order: {
         location_id: o.location_id,
         version: o.version,
         fulfillments: [{
           uid: f.uid,
           state: next,
-          ...(done ? { shipment_details: { carrier: 'USPS', tracking_number: tracking, tracking_url: trackingLink(tracking), shipped_at: new Date().toISOString() } } : {})
+          ...(done ? { shipment_details: {
+            carrier: 'USPS', shipped_at: new Date().toISOString(),
+            ...(tracking ? { tracking_number: tracking, tracking_url: trackingLink(tracking) } : { shipping_type: STAMPED })
+          } } : {})
         }]
       }
     }, fetchFn);

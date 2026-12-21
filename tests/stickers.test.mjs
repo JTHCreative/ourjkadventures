@@ -94,9 +94,12 @@ test('stickers count toward free ground shipping like pins, and a bag of only st
   const { env, sq } = setup();
   assert.equal((await checkout(env, [{ key: 'corgi-stickers', qty: 1 }])).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 100);
+  // and it's called what it is: stamped mail
+  assert.equal(sq.links.at(-1).order.service_charges[0].name, 'stamped mail (2 to 5 days)');
   // $12 of pin and $12 of stickers: the pins' price
   assert.equal((await checkout(env, [{ key: 'aussie', qty: 1 }, { key: 'corgi-stickers', qty: 1 }])).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges[0].amount_money.amount, 499);
+  assert.equal(sq.links.at(-1).order.service_charges[0].name, 'ground shipping (2 to 5 days)');
   // $12 of pin and $24 of stickers: $36, free ground
   assert.equal((await checkout(env, [{ key: 'aussie', qty: 1 }, { key: 'corgi-stickers', qty: 2 }])).status, 200);
   assert.equal(sq.links.at(-1).order.service_charges, undefined);

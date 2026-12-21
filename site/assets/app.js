@@ -482,6 +482,15 @@
     if (o.free_over_cents && b.pins >= o.free_over_cents) return 0;
     return !b.realPin && !pinOnUs && typeof o.sticker_cents === 'number' ? o.sticker_cents : o.cents;
   }
+  // nothing but stickers in the bag: on ground they go by stamped mail (sticker_name), which has no tracking number
+  function shipStamped(o, pinOnUs) {
+    var b = bagKinds();
+    return !!o.sticker_name && b.pin && !b.realPin && !b.board && !pinOnUs;
+  }
+  function shipName(o, pinOnUs) { return shipStamped(o, pinOnUs) ? o.sticker_name : o.name; }
+  // "ground shipping", or just "stamped mail"
+  function shipPhrase(o, pinOnUs) { return shipStamped(o, pinOnUs) ? o.sticker_name : o.name + ' shipping'; }
+  var STAMPED_WORDS = 'stickers on their own go by stamped mail, without a tracking number.';
   // a board in the bag: what to say about its shipping. '' when there's no board
   function boardShipWords() {
     var b = bagKinds();
@@ -498,9 +507,12 @@
       into.appendChild(only);
       return;
     }
+    var stamped = el('p', 'caption', STAMPED_WORDS);
+    stamped.hidden = !shipStamped(shipChoice());
     function paintGrand() {
       var amount = footEl.querySelector('.total-amount');
       if (amount) amount.textContent = money((sum + shipCents(shipChoice())) / 100, catalog.currency);
+      stamped.hidden = !shipStamped(shipChoice());
     }
     // one row: "shipping" and a drop-down, so the bag's fixed strip stays snug ("ground, 2 to 5 days, free")
     var box = el('div', 'ship');
@@ -511,7 +523,8 @@
     pick.id = 'jka-ship';
     catalog.shipping.forEach(function (o) {
       var cents = shipCents(o);
-      var opt = el('option', null, [o.name, o.days, cents === 0 ? 'free' : money(cents / 100, catalog.currency).replace(/\.00$/, '')]
+      // "stamped mail" leaves its days to the checkout page, so its price isn't cut off on a phone
+      var opt = el('option', null, [shipName(o), shipStamped(o) ? '' : o.days, cents === 0 ? 'free' : money(cents / 100, catalog.currency).replace(/\.00$/, '')]
         .filter(Boolean).join(', '));
       opt.value = o.id;
       opt.selected = o.id === shipChoice().id;
@@ -521,6 +534,7 @@
     row.appendChild(label);
     row.appendChild(pick);
     box.appendChild(row);
+    box.appendChild(stamped);
     if (boardShipWords()) box.appendChild(el('p', 'caption', boardShipWords()));
     into.appendChild(box);
   }
@@ -539,8 +553,8 @@
     var left = freeOne.free_over_cents - b.pins;
     var box = el('div', 'free-ship');
     box.appendChild(el('p', 'free-ship-words', left <= 0
-      ? freeOne.name + ' shipping is on us, since your ' + (b.sticker ? 'pins and stickers come' : 'pins come') + ' to ' + line + ' or more.'
-      : money(left / 100, catalog.currency).replace(/\.00$/, '') + (b.sticker ? ' more in pins or stickers, and ' : ' more in pins and ') + freeOne.name + ' shipping is free.'));
+      ? shipPhrase(freeOne) + ' is on us, since your ' + (!b.realPin ? 'stickers come' : b.sticker ? 'pins and stickers come' : 'pins come') + ' to ' + line + ' or more.'
+      : money(left / 100, catalog.currency).replace(/\.00$/, '') + (b.sticker ? ' more in pins or stickers, and ' : ' more in pins and ') + shipPhrase(freeOne) + ' is free.'));
     var bar = el('div', 'free-ship-bar');
     bar.setAttribute('aria-hidden', 'true');
     var fill = el('span');
@@ -3270,7 +3284,7 @@
     lineName: lineName, lineKey: lineKey, lineChoice: lineChoice, lineCents: lineCents, lineExtras: lineExtras,
     lineBuyable: lineBuyable, pinImage: function (slug) { return PIN_IMG[slug] || BOARD_IMG[slug] || ''; },
     money: money, el: el, svg: svg, save: save, read: read, suggestEmail: suggestEmail, signInTicket: signInTicket,
-    shipChoice: shipChoice, shipCents: shipCents, bagKinds: bagKinds, boardShipWords: boardShipWords, hasPreorder: hasPreorder, preorderTogether: preorderTogether,
+    shipChoice: shipChoice, shipCents: shipCents, shipName: shipName, shipPhrase: shipPhrase, shipStamped: shipStamped, stampedWords: STAMPED_WORDS, bagKinds: bagKinds, boardShipWords: boardShipWords, hasPreorder: hasPreorder, preorderTogether: preorderTogether,
     prettyDate: prettyDate, openBag: openBag, pixel: pixel, contactEmail: CONTACT_EMAIL
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

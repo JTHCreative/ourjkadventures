@@ -38,6 +38,7 @@
 //   GET  /api/admin/orders/history[?cursor=]   paid website orders already shipped, newest first, 20 a page
 //   GET  /api/admin/orders/history?removed=1   the ones taken out of the history (hidden on /admin, still in Square)
 //   POST /api/admin/orders/history  { id, removed: true|false }  take one out of the history, or put it back
+//   POST /api/admin/orders   { id, stamped: true }  the same for a sticker-only order sent by stamped mail (no tracking)
 //   POST /api/admin/orders   { id, tracking }  email the buyer "on its way" with tracking, then mark it shipped in Square
 //                            (a gift's card then counts as written)
 //   POST /api/admin/orders   { id, moved: true }  a pre-order whose date moved since it was paid: email the buyer the
@@ -411,7 +412,7 @@ export async function admin(request, env, fetchFn = fetch) {
         if (moved.error) return json(moved, moved.status || 400);
         return list({ moved: body.id, emailed: moved.emailed, date: moved.date });
       }
-      const result = await markShipped(env, origin, body.id, body.tracking, fetchFn);
+      const result = await markShipped(env, origin, body.id, body.tracking, fetchFn, body.stamped === true);
       if (result.error) return json(result, result.status || 400);
       // a gift's card went in the box with it: off the "cards to write" list (never blocks: the order is shipped)
       try { await giftDone(env, body.id, fetchFn); } catch (e) { console.log('gift card clear failed', e.message); }

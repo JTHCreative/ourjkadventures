@@ -246,7 +246,9 @@ export function shippingOptions(products) {
       // free when the pins in the order come to this much or more (ground: $33). boards don't count toward it
       ...(Number.isInteger(o.free_over_cents) && o.free_over_cents > 0 ? { free_over_cents: o.free_over_cents } : {}),
       // the price when stickers are all we're sending: no pin in the parcel (ground: $1)
-      ...(Number.isInteger(o.sticker_cents) && o.sticker_cents >= 0 ? { sticker_cents: o.sticker_cents } : {})
+      ...(Number.isInteger(o.sticker_cents) && o.sticker_cents >= 0 ? { sticker_cents: o.sticker_cents } : {}),
+      // and what it's called then: just stickers go in a stamped envelope, with no tracking number
+      ...(typeof o.sticker_name === 'string' && o.sticker_name ? { sticker_name: o.sticker_name } : {})
     }));
 }
 

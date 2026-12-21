@@ -1562,7 +1562,17 @@ replaces "stickers pay the same shipping choices" (2026-12-16).
   the bag. Priority and express have no sticker price, so they cost the same as before.
 - **A collector's path pin on us counts as a pin**, since it goes in the parcel. A board doesn't: it ships on its own.
 - **Stickers still count toward free ground at $35.**
-- **$1 covers a stamped envelope, not a tracked parcel.** "mark shipped" still asks for a tracking number: to decide.
+- **$1 covers a stamped envelope, not a tracked parcel.** See the next entry.
+
+## Just stickers go by stamped mail (2026-12-21)
+The owner's call: a bag of only stickers goes by stamped mail, which has no tracking number.
+- **We say so before anyone pays.** The bag and checkout call it "stamped mail" instead of "ground", with a line that there's
+  no tracking number (`sticker_name` on ground in `products.json`). The Square order says it too, and the thank-you email
+  no longer promises a number.
+- **"sent by stamped mail" on `/admin`** marks it shipped and sends an "on its way" email with no tracking button. The server
+  only allows it for orders of nothing but stickers on ground: anyone who paid for priority or express gets a number. The
+  tracking box stays, for a pack sent as a parcel.
+- **Stickers with a board aren't included.** The email covers the whole order, and the board does have tracking.
 
 ## Free ground from $33 (2026-12-21)
 The owner asked for the free ground line at $33 (was $35, and $34 for a few minutes the same day): `free_over_cents` on ground in `products.json`, which the bag,

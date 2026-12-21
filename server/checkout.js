@@ -335,7 +335,9 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   // a board's shipping is in its price: worked out here, before the shipment is written
   const charge = shippingCharge(ship, keys.map((k) => ({ kind: catalog.byKey[k].kind, price_cents: catalog.byKey[k].price_cents, qty: qtyByKey[k] })), Boolean(freePin));
   const hasBoard = keys.some((k) => catalog.byKey[k].kind === 'board');
-  const shipWords = charge.boardsOnly ? 'board shipping, in its price' : ship.name + ' shipping' + (ship.days ? ' (' + ship.days + ')' : '');
+  // nothing but stickers on ground: they go by stamped mail, so the order says that instead of "ground"
+  const stamped = Boolean(ship.sticker_name) && !freePin && keys.every((k) => catalog.byKey[k].kind === 'sticker');
+  const shipWords = charge.boardsOnly ? 'board shipping, in its price' : (stamped ? ship.sticker_name : ship.name + ' shipping') + (ship.days ? ' (' + ship.days + ')' : '');
   const giftWords = gift ? (gift.message ? 'gift. write on the card: "' + gift.message + '"' : 'gift. blank card, no note') : '';
   const order = { location_id: env.SQUARE_LOCATION_ID, line_items: lines };
   // the address rides on the order itself, so it shows in the Square dashboard with the order and its buyer
@@ -346,7 +348,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
       shipment_details: {
         recipient: { display_name: address.name, email_address: address.email, address: squareAddress(address) },
         carrier: 'USPS',
-        shipping_type: charge.boardsOnly ? 'board' : ship.name,
+        shipping_type: charge.boardsOnly ? 'board' : stamped ? ship.sticker_name : ship.name,
         ...(shipDate ? { expected_shipped_at: shipDate + 'T17:00:00Z' } : {}),
         ...(gift || preorderKeys.length ? { shipping_note: [preorderWords, giftWords].filter(Boolean).join(' / ') } : {})
       }
