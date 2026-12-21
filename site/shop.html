@@ -66,9 +66,16 @@
     <p class="eyebrow">pup club</p>
     <h1 class="display" style="margin-top:var(--space-2)" data-pup-heading>the pack.</h1>
     <p class="body-lg muted" style="margin-top:var(--space-4)" data-pup-words>sixteen dogs. pins from $11.99. pick a pup to meet them.</p>
-    <!-- december giving, one line: shown only between the giving dates (givingOn in app.js). while a pup is open it
-         steps aside, and the pup's card says it beside its button instead -->
-    <p class="giving-line" data-giving data-giving-pack hidden>all through december, 20% of every pup club pin sold goes to the peninsula humane society &amp; spca.</p>
+    <!-- good to know, in a little card like the one under a pin's own card: the december giving line with the shelter's
+         logo (only between the giving dates), then what shipping costs (filled in from the shop's own numbers, only while
+         the shop is open). paintPackFacts in app.js; hidden while there's nothing to say, or while a pup is open -->
+    <aside class="card clean pup-facts pack-facts" aria-label="good to know" data-pack-facts="pins" hidden>
+      <div class="giving-pin" data-giving hidden>
+        <img class="giving-pin-logo" src="/assets/img/giving/peninsula-humane-society-spca.webp" width="300" height="105" decoding="async" alt="peninsula humane society &amp; spca">
+        <p>all through december, 20% of every pup club pin sold goes to the peninsula humane society &amp; spca.</p>
+      </div>
+      <p class="caption buy-fact" data-pack-ship hidden></p>
+    </aside>
   </div>
 </section>
 <section class="section pup-board-section">

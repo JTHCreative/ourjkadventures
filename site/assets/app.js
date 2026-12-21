@@ -1196,6 +1196,13 @@
     if (!o || !catalog.open) return '';
     return shortMoney(o.cents) + ' ' + o.name + ' shipping, or free shipping at ' + shortMoney(o.free_over_cents) + '.';
   }
+  // the same for the stickers page: stickers with no pin in the bag have their own price (sticker_cents)
+  function stickerShipWords() {
+    var o = catalog.shipping.filter(function (x) { return x.free_over_cents; })[0];
+    if (!o || !catalog.open) return '';
+    if (typeof o.sticker_cents !== 'number') return shipWords();
+    return shortMoney(o.sticker_cents) + " shipping when it's just stickers, or free shipping at " + shortMoney(o.free_over_cents) + '.';
+  }
 
   // a size that's in the shop but not on the shelf right now (not a pre-order, which isn't held back by stock)
   function sizeGone(sz) { return catalog.open && !sz.preorder && !(sz.stock > 0); }
@@ -1748,9 +1755,8 @@
     heading.textContent = p ? 'the ' + pupName(p) + '.' : heading.getAttribute('data-pack');
     // the open pup's card shows its name, so the big heading is only for screen readers (and search engines) then
     heading.classList.toggle('sr-only', !!p);
-    // the pack's one-line giving note steps aside too: the pup's card says it beside its button
-    var giving = document.querySelector('[data-giving-pack]');
-    if (giving) giving.hidden = !!p || !givingOn();
+    // the pack's giving and shipping card steps aside too: the pup has one of its own, under its card
+    paintPackFacts();
     if (words) { words.textContent = p ? '' : words.getAttribute('data-pack'); words.hidden = !!p; }
     if (title) document.title = p ? pupTitle(p) : title.getAttribute('data-pack');
     // "don't see your pup in the pack?" is for the whole pack: it steps aside while a pup is open
@@ -2994,6 +3000,7 @@
       if (featured) buildFeatured(featured);
       if (wanted) buildWanted(wanted);
       draw();
+      paintPackFacts();
       if (boardBuy && catalog.items['bay-area-pin-board']) pixel('ViewContent', [{ key: 'bay-area-pin-board', qty: 1 }]);
     }).catch(function () {
       // the shop's live list (/api/catalog) didn't answer. still show the pups and the board from products.json,
@@ -3238,7 +3245,7 @@
   /* ---------- december giving: 20% of every pup club pin sold goes to the peninsula humane society & spca ---------- */
   // like a sign in the shop window that goes up on the first day and comes down after the last. the dates are in
   // pacific time; change these two to run it again. everything marked data-giving (the home page card, the pup club
-  // page's band, the shop's pup club card) and the line in the bag follow them
+  // and stickers pages' card) and the line in the bag follow them
   var GIVING_FROM = '2026-12-01';
   var GIVING_UNTIL = '2026-12-31';
   var GIVING_WORDS = 'all through december, 20% of every pup club pin sold goes to the peninsula humane society & spca.';
@@ -3251,11 +3258,20 @@
   }
   function showGiving() {
     var on = givingOn();
-    // a pup's own page (/pup-club/corgi) starts with its heading tucked away: the pack's giving line stays hidden there
-    var pupOpen = !!document.querySelector('[data-pup-heading].sr-only');
-    Array.prototype.forEach.call(document.querySelectorAll('[data-giving]'), function (n) {
-      n.hidden = !on || (pupOpen && n.hasAttribute('data-giving-pack'));
-    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-giving]'), function (n) { n.hidden = !on; });
+    paintPackFacts();
+  }
+  // the little card under the intro on the pup club pins and stickers pages: the giving line with the shelter's logo,
+  // then the shipping line (the stickers page has its own price). after december the shipping line stays on its own.
+  // while a pup is open, or on its own page (/pup-club/corgi, whose heading is tucked away), the whole card steps aside
+  function paintPackFacts() {
+    var box = document.querySelector('[data-pack-facts]');
+    if (!box) return;
+    var words = box.getAttribute('data-pack-facts') === 'stickers' ? stickerShipWords() : shipWords();
+    var ship = box.querySelector('[data-pack-ship]');
+    ship.textContent = words;
+    ship.hidden = !words;
+    box.hidden = !!document.querySelector('[data-pup-heading].sr-only') || (!words && !givingOn());
   }
 
   /* ---------- the fade between the shop's pages (the category tabs) ---------- */

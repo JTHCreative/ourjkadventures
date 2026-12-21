@@ -1595,3 +1595,12 @@ the headings, item names and money.
 - **Money stays Garamond**: prices, the sums and their labels, tips and the pay button (it says the total). The header and
   the bag are the shop's own on every page, so they stay too.
 - **Square's card boxes** are Square's own frame and can't load our font, so they use Square's.
+
+## The giving and shipping card on the pins and stickers pages (2026-12-21)
+The owner liked the little card under each pin (the shelter's logo, the giving line, then shipping) and asked for it on the
+pup club pins and stickers pages, in place of the plain giving line.
+- **One card, two shipping lines.** Pins say "$4.99 ground shipping, or free shipping at $33." Stickers say "$1 shipping when
+  it's just stickers, or free shipping at $33.", because a pin in the bag makes it $4.99. Both read `products.json`.
+- **The stickers page says "every pup club pin sold".** Stickers aren't part of the december giving, so the card doesn't
+  promise it.
+- **After december** the giving part comes down by itself and the shipping line stays.
