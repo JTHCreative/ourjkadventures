@@ -1188,6 +1188,10 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .checkout-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: 40px; }
 .checkout-head .checkout-title { margin: 0; }
 .square-logo { display: block; width: auto; height: 44px; margin: 40px 0; }
+/* beside the payment title: the gap between sections (32px) and the one under the title (16px) make up the rest of the 40px */
+.co-section .co-pay-head { flex-wrap: nowrap; padding-top: 0; }
+.co-pay-head .square-logo { margin: 8px 0 24px; }
+.co-pay-head .co-h { margin: 8px 0 24px; }
 .checkout-loading { padding: var(--space-6) 0; }
 .checkout-loading[hidden], .checkout-empty[hidden], .checkout[hidden] { display: none; }
 .checkout-empty { max-width: 560px; display: flex; flex-direction: column; gap: var(--space-4); align-items: flex-start; }
