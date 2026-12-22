@@ -45,6 +45,24 @@ export async function square(env, method, path, body, fetchFn) {
   return data;
 }
 
+// every order a search finds. Square hands them over a page at a time with a bookmark (cursor) for the next page, so
+// this keeps turning pages until there are none left. that matters for "orders to ship": orders nobody finished
+// paying for, and refunded ones, stay open in Square, and a single page could fill up with those and hide the paid
+// ones behind them. at most MAX_PAGES (10,000 orders); partial says there were more
+const PAGE = 500;
+const MAX_PAGES = 20;
+export async function searchOrders(env, body, fetchFn) {
+  const orders = [];
+  let cursor = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const data = await square(env, 'POST', '/v2/orders/search', { ...body, limit: PAGE, ...(cursor ? { cursor } : {}) }, fetchFn);
+    orders.push(...(data.orders || []));
+    cursor = data.cursor || null;
+    if (!cursor) break;
+  }
+  return { orders, partial: !!cursor };
+}
+
 // USPS tracking numbers: letters and digits, spaces dropped. "9400 1000 0000 0000 0000 00" -> "9400100000000000000000"
 export function cleanTracking(s) {
   if (typeof s !== 'string') return null;
@@ -144,7 +162,6 @@ export function view(o, nameLine, origin, states) {
 export async function ordersToShip(env, origin, fetchFn = fetch) {
   const body = {
     location_ids: [env.SQUARE_LOCATION_ID],
-    limit: 200,
     query: {
       filter: {
         state_filter: { states: ['OPEN'] },
@@ -153,9 +170,9 @@ export async function ordersToShip(env, origin, fetchFn = fetch) {
       sort: { sort_field: 'CREATED_AT', sort_order: 'ASC' }
     }
   };
-  const data = await square(env, 'POST', '/v2/orders/search', body, fetchFn);
-  const nameLine = await namer(env, origin, fetchFn);
-  const orders = (data.orders || []).filter((o) => isPaid(o) && shipmentOf(o) && OPEN_STEPS.includes(shipmentOf(o).state) && !refundedAll(o));
+  const [found, nameLine] = await Promise.all([searchOrders(env, body, fetchFn), namer(env, origin, fetchFn)]);
+  if (found.partial) console.log('orders to ship: more open orders in Square than one look can read');
+  const orders = found.orders.filter((o) => isPaid(o) && shipmentOf(o) && OPEN_STEPS.includes(shipmentOf(o).state) && !refundedAll(o));
   // the pre-order switches and dates, to spot a pre-order whose date moved. unreadable: no flags, the list still shows
   let states = null;
   if (orders.some((o) => (o.metadata || {}).preorder === 'yes')) {
