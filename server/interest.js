@@ -24,13 +24,13 @@
 //                                                                             first look can buy it
 //   settings/new_<mode>                { corgi: true, ... }                   marked new by hand: a "new" badge on the
 //                                                                             pup club board while it's in the shop
-//   settings/preorder_dates_<mode>     { corgi: "2026-12-15", ... }           when a pre-order pin is expected in
+//   settings/preorder_dates_<mode>     { corgi: "2026-12-15", ... }           when a pre-order pin is expected in stock
 //   interest_<mode>/{slug}             { slug, count }                        the public tally
 //   interest_votes_<mode>/{slug}_{h}   { slug, at, ipDoc }                    one per ticket per pin. ipDoc says which
 //                                                                             door count to give back if it's taken back
 //   interest_ips_<mode>/{slug}_{h}     { slug, day, count }                   votes from one connection on one day
 
-import { configured, firestoreGet, firestoreSet, firestoreList, firestoreQuery, firestoreCommit } from './firebase.js';
+import { configured, firestoreGet, firestoreSetField, firestoreList, firestoreQuery, firestoreCommit } from './firebase.js';
 import { squareMode } from './square.js';
 import { fromOurSite } from './same-site.js';
 
@@ -47,75 +47,38 @@ function tallies(env) { return 'interest_' + squareMode(env); }
 function votes(env) { return 'interest_votes_' + squareMode(env); }
 function ips(env) { return 'interest_ips_' + squareMode(env); }
 
-/* ---------- available or not (set by the owner) ---------- */
-// { corgi: false, ... }. Anything not saved as false counts as available, so new products behave as before.
-export async function readAvailability(env, fetchFn = fetch) {
-  const doc = (await firestoreGet(env, availableDoc(env), fetchFn)) || {};
-  const out = {};
-  for (const [k, v] of Object.entries(doc)) if (typeof v === 'boolean') out[k] = v;
-  return out;
+/* ---------- the owner's switches, one settings document each: { corgi: true, ... } ---------- */
+// each flip writes only that product's line, so two switches flipped at the same moment both stay flipped
+async function readSettings(env, doc, keep, fetchFn) {
+  return Object.fromEntries(Object.entries((await firestoreGet(env, doc, fetchFn)) || {}).filter(([, v]) => keep(v)));
 }
+const isOn = (v) => v === true;
+// off is simply not written down
+const setSwitch = (env, doc, slug, on, fetchFn) => firestoreSetField(env, doc, slug, on === true ? true : null, fetchFn);
+
+// available or not. { corgi: false, ... }. Anything not saved as false counts as available, so new products behave as before.
+export function readAvailability(env, fetchFn = fetch) { return readSettings(env, availableDoc(env), (v) => typeof v === 'boolean', fetchFn); }
 export function isAvailable(availability, slug) { return !availability || availability[slug] !== false; }
+export function setAvailable(env, slug, available, fetchFn = fetch) { return firestoreSetField(env, availableDoc(env), slug, available === true, fetchFn); }
 
-export async function setAvailable(env, slug, available, fetchFn = fetch) {
-  const doc = await readAvailability(env, fetchFn);
-  doc[slug] = available === true;
-  await firestoreSet(env, availableDoc(env), doc, fetchFn);
-}
-
-/* ---------- pre-order (set by the owner) ---------- */
-// Between "not in the shop yet" and "in the shop": the pin is being made. It can be bought now and ships when it
-// arrives (since 2026-11-09), nothing left to vote on. Pre-order wins over the available switch.
-// { corgi: true, ... }
-export async function readPreorder(env, fetchFn = fetch) {
-  const doc = (await firestoreGet(env, preorderDoc(env), fetchFn)) || {};
-  const out = {};
-  for (const [k, v] of Object.entries(doc)) if (v === true) out[k] = true;
-  return out;
-}
+// pre-order. Between "not in the shop yet" and "in the shop": the pin is being made. It can be bought now and ships
+// when it arrives (since 2026-11-09), nothing left to vote on. Pre-order wins over the available switch.
+export function readPreorder(env, fetchFn = fetch) { return readSettings(env, preorderDoc(env), isOn, fetchFn); }
 export function isPreorder(preorder, slug) { return !!preorder && preorder[slug] === true; }
+export function setPreorder(env, slug, on, fetchFn = fetch) { return setSwitch(env, preorderDoc(env), slug, on, fetchFn); }
 
-export async function setPreorder(env, slug, on, fetchFn = fetch) {
-  const doc = await readPreorder(env, fetchFn);
-  if (on === true) doc[slug] = true;
-  else delete doc[slug];
-  await firestoreSet(env, preorderDoc(env), doc, fetchFn);
-}
-
-/* ---------- collectors first (set by the owner) ---------- */
-// A pin that's for sale (available, or on pre-order with its date) but, for now, only to collectors with a first
-// look: the reward at three pins on the collector's path. Everyone else sees it and a line saying so. Like opening
-// the booth half an hour early for the regulars. { corgi: true, ... }
-export async function readEarly(env, fetchFn = fetch) {
-  const doc = (await firestoreGet(env, earlyDoc(env), fetchFn)) || {};
-  const out = {};
-  for (const [k, v] of Object.entries(doc)) if (v === true) out[k] = true;
-  return out;
-}
+// collectors first. A pin that's for sale (available, or on pre-order with its date) but, for now, only to collectors
+// with a first look: the reward at three pins on the collector's path. Everyone else sees it and a line saying so.
+// Like opening the booth half an hour early for the regulars.
+export function readEarly(env, fetchFn = fetch) { return readSettings(env, earlyDoc(env), isOn, fetchFn); }
 export function isEarly(early, slug) { return !!early && early[slug] === true; }
-export async function setEarly(env, slug, on, fetchFn = fetch) {
-  const doc = await readEarly(env, fetchFn);
-  if (on === true) doc[slug] = true;
-  else delete doc[slug];
-  await firestoreSet(env, earlyDoc(env), doc, fetchFn);
-}
+export function setEarly(env, slug, on, fetchFn = fetch) { return setSwitch(env, earlyDoc(env), slug, on, fetchFn); }
 
-/* ---------- new (set by the owner, by hand) ---------- */
-// a pin the owner has marked new: a small "new" badge on the pup club board while it's in the shop, like the
-// "new arrivals" card at the front of a craft fair table. it stays until the owner switches it off. { corgi: true, ... }
-export async function readNew(env, fetchFn = fetch) {
-  const doc = (await firestoreGet(env, newDoc(env), fetchFn)) || {};
-  const out = {};
-  for (const [k, v] of Object.entries(doc)) if (v === true) out[k] = true;
-  return out;
-}
+// new. A pin the owner has marked new by hand: a small "new" badge on the pup club board while it's in the shop, like
+// the "new arrivals" card at the front of a craft fair table. it stays until the owner switches it off.
+export function readNew(env, fetchFn = fetch) { return readSettings(env, newDoc(env), isOn, fetchFn); }
 export function isNew(fresh, slug) { return !!fresh && fresh[slug] === true; }
-export async function setNew(env, slug, on, fetchFn = fetch) {
-  const doc = await readNew(env, fetchFn);
-  if (on === true) doc[slug] = true;
-  else delete doc[slug];
-  await firestoreSet(env, newDoc(env), doc, fetchFn);
-}
+export function setNew(env, slug, on, fetchFn = fetch) { return setSwitch(env, newDoc(env), slug, on, fetchFn); }
 
 /* ---------- the pre-order date (set by the owner) ---------- */
 // when a pin on pre-order is expected in stock and ready to ship: "2026-12-15". { corgi: "2026-12-15", ... }
@@ -125,19 +88,9 @@ export function cleanDate(s) {
   const d = new Date(s + 'T00:00:00Z');
   return !isNaN(d) && d.toISOString().slice(0, 10) === s ? s : null;
 }
-export async function readPreorderDates(env, fetchFn = fetch) {
-  const doc = (await firestoreGet(env, preorderDatesDoc(env), fetchFn)) || {};
-  const out = {};
-  for (const [k, v] of Object.entries(doc)) if (cleanDate(v)) out[k] = v;
-  return out;
-}
+export function readPreorderDates(env, fetchFn = fetch) { return readSettings(env, preorderDatesDoc(env), cleanDate, fetchFn); }
 // date: "YYYY-MM-DD", or null to clear it
-export async function setPreorderDate(env, slug, date, fetchFn = fetch) {
-  const doc = await readPreorderDates(env, fetchFn);
-  if (date) doc[slug] = date;
-  else delete doc[slug];
-  await firestoreSet(env, preorderDatesDoc(env), doc, fetchFn);
-}
+export function setPreorderDate(env, slug, date, fetchFn = fetch) { return firestoreSetField(env, preorderDatesDoc(env), slug, date || null, fetchFn); }
 
 // what the shop goes by: both switches together, and the pre-order dates. available here means for sale outright,
 // so a pre-order pin counts as false. { available: { corgi: false, ... }, preorder: { corgi: true, ... }, dates: { corgi: "2026-12-15" } }
