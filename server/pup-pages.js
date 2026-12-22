@@ -161,6 +161,10 @@ export async function pupPageRoute(request, env, slug, fetchFn = fetch) {
   const p = (products.items || []).find((x) => x.slug === slug && x.kind === 'pin' && x.series === 'pup-club');
   if (!p) return staticOrNotFound(request, env);
 
+  const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' };
+  // "is this page there?" (a HEAD request): yes, and there's nothing to look up to say so
+  if (request.method === 'HEAD') return new Response(null, { headers });
+
   const page = await env.ASSETS.fetch(new Request(new URL('/pup-club', url)));
   if (!page.ok) return page;
   const html = await page.text();
@@ -172,7 +176,5 @@ export async function pupPageRoute(request, env, slug, fetchFn = fetch) {
     pinReviews(env, p.slug, fetchFn).catch((e) => { console.log('pup page reviews: ' + e.message); return null; })
   ]);
 
-  return new Response(request.method === 'HEAD' ? null : fillPupPage(html, p, catalog, rv), {
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }
-  });
+  return new Response(fillPupPage(html, p, catalog, rv), { headers });
 }

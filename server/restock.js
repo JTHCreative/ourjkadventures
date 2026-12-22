@@ -101,9 +101,9 @@ export function itsBackEmail(noun, name, link, stop, picture) {
 /* ---------- the owner's side (server/admin.js has already checked who is asking) ---------- */
 // who is waiting for which size, whether it's back on the shelf now, and a preview of its email
 export async function restockSummary(env, origin, fetchFn = fetch) {
-  const catalog = (await freshCatalog(env, origin, fetchFn)).value;
+  const [{ value: catalog }, slips] = await Promise.all([freshCatalog(env, origin, fetchFn), firestoreQuery(env, restockList(env), {}, 5000, fetchFn)]);
   const groups = {};
-  for (const d of await firestoreQuery(env, restockList(env), {}, 5000, fetchFn)) {
+  for (const d of slips) {
     const g = groups[d.key] = groups[d.key] || { key: d.key, waiting: 0, emailed: 0, people: [] };
     if (d.sentAt) g.emailed += 1; else g.waiting += 1;
     g.people.push({ email: d.email, at: d.createdAt || '', sent: d.sentAt || '' });

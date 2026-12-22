@@ -25,7 +25,7 @@
 
 import { configured, firestoreGet, firestoreSet, firestoreQuery, firestoreCommit } from './firebase.js';
 import { squareMode } from './square.js';
-import { readShopStates, isAvailable, isPreorder, scramble, closeRound } from './interest.js';
+import { readInShop, isAvailable, isPreorder, scramble, closeRound } from './interest.js';
 import { forgetCatalog } from './catalog.js';
 import { readShopSwitch } from './shop.js';
 import { emailConfigured, emailsLeftToday, sentToday, dailyLimit, sendBatch, escapeHtml } from './email.js';
@@ -164,7 +164,7 @@ async function signUp(env, request, body, fetchFn) {
   const p = typeof body.slug === 'string' && (await products(env, request.url)).find((x) => x.slug === body.slug);
   if (!p) return [{ error: 'slug' }, 400];
   // only for products that aren't here yet (not available, or on pre-order)
-  if (isAvailable((await readShopStates(env, fetchFn)).available, p.slug)) return [{ error: 'available' }, 409];
+  if (isAvailable((await readInShop(env, fetchFn)).available, p.slug)) return [{ error: 'available' }, 409];
 
   const who = await scramble(env, 'email|' + email);
   const path = list(env) + '/' + encodeURIComponent(p.slug + '_' + who);
@@ -230,30 +230,29 @@ export async function restoreWaiting(env, origin, slug, email, at, sent, fetchFn
 
 // who is waiting for what (and who's already had their email), today's email count, and a preview of each "it's here" email
 export async function notifySummary(env, origin, fetchFn = fetch) {
-  const items = await products(env, origin);
-  const { available: availability, preorder } = await readShopStates(env, fetchFn);
+  const [items, { available: availability, preorder }] = await Promise.all([products(env, origin), readInShop(env, fetchFn)]);
+  const [slips, sent] = await Promise.all([firestoreQuery(env, list(env), {}, 5000, fetchFn), sentToday(env, fetchFn)]);
   const rows = {};
   const emailed = {};
   // who's on each list, oldest sign-up first. only ever sent to the owner (server/admin.js checks first)
   const people = {};
-  for (const d of await firestoreQuery(env, list(env), {}, 5000, fetchFn)) {
+  for (const d of slips) {
     if (d.sentAt) emailed[d.slug] = (emailed[d.slug] || 0) + 1;
     else rows[d.slug] = (rows[d.slug] || 0) + 1;
     (people[d.slug] = people[d.slug] || []).push({ email: d.email, at: d.createdAt || '', sent: d.sentAt || '' });
   }
   for (const l of Object.values(people)) l.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const pics = emailImages(origin);
-  const out = [];
-  for (const p of items.filter((x) => people[x.slug])) {
+  const out = await Promise.all(items.filter((x) => people[x.slug]).map(async (p) => {
     const pictures = { logo: pics.logo, product: (await hasPicture(env, origin, p.slug)) ? pics.product(p.slug) : null };
     const preview = itsHereEmail(p, origin + productPath(p), origin + '/email.html?stop=...', pictures);
-    out.push({ slug: p.slug, name: productNoun(p), available: isAvailable(availability, p.slug), preorder: isPreorder(preorder, p.slug), waiting: rows[p.slug] || 0, emailed: emailed[p.slug] || 0, people: people[p.slug], preview });
-  }
+    return { slug: p.slug, name: productNoun(p), available: isAvailable(availability, p.slug), preorder: isPreorder(preorder, p.slug), waiting: rows[p.slug] || 0, emailed: emailed[p.slug] || 0, people: people[p.slug], preview };
+  }));
   out.sort((a, b) => b.waiting - a.waiting || b.emailed - a.emailed);
   return {
     configured: emailConfigured(env),
     limit: dailyLimit(env),
-    sentToday: await sentToday(env, fetchFn),
+    sentToday: sent,
     products: out
   };
 }
@@ -265,7 +264,7 @@ export async function sendItsHere(env, origin, slug, fetchFn = fetch) {
   if (!p) return { error: 'unknown product' };
   // "it's in the shop now" has to be true when it lands
   // (a pin on pre-order isn't here yet either)
-  if (!isAvailable((await readShopStates(env, fetchFn)).available, slug)) return { error: 'not available' };
+  if (!isAvailable((await readInShop(env, fetchFn)).available, slug)) return { error: 'not available' };
   if (!(await readShopSwitch(env, fetchFn)).open) return { error: 'shop closed' };
 
   const waiting = (await firestoreQuery(env, list(env), { slug }, 5000, fetchFn)).filter((d) => !d.sentAt);

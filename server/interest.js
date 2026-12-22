@@ -92,13 +92,19 @@ export function readPreorderDates(env, fetchFn = fetch) { return readSettings(en
 // date: "YYYY-MM-DD", or null to clear it
 export function setPreorderDate(env, slug, date, fetchFn = fetch) { return firestoreSetField(env, preorderDatesDoc(env), slug, date || null, fetchFn); }
 
+// just the two switches that say whether a product is in the shop: a pre-order pin isn't yet, so it counts as false.
+// { available: { corgi: false, ... }, preorder: { corgi: true, ... } }
+export async function readInShop(env, fetchFn = fetch) {
+  const [available, preorder] = await Promise.all([readAvailability(env, fetchFn), readPreorder(env, fetchFn)]);
+  for (const slug of Object.keys(preorder)) available[slug] = false;
+  return { available, preorder };
+}
+
 // what the shop goes by: both switches together, and the pre-order dates. available here means for sale outright,
 // so a pre-order pin counts as false. { available: { corgi: false, ... }, preorder: { corgi: true, ... }, dates: { corgi: "2026-12-15" } }
 export async function readShopStates(env, fetchFn = fetch) {
-  const [availability, preorder, dates, early, fresh] = await Promise.all([readAvailability(env, fetchFn), readPreorder(env, fetchFn), readPreorderDates(env, fetchFn), readEarly(env, fetchFn), readNew(env, fetchFn)]);
-  const available = { ...availability };
-  for (const slug of Object.keys(preorder)) available[slug] = false;
-  return { available, preorder, dates, early, fresh };
+  const [inShop, dates, early, fresh] = await Promise.all([readInShop(env, fetchFn), readPreorderDates(env, fetchFn), readEarly(env, fetchFn), readNew(env, fetchFn)]);
+  return { ...inShop, dates, early, fresh };
 }
 
 /* ---------- the tallies ---------- */
@@ -114,17 +120,10 @@ export async function readTallies(env, fetchFn = fetch) {
   }
   return out;
 }
-// { corgi: 12, ... }, only the ones with taps this round
-export async function readInterest(env, fetchFn = fetch) {
-  const out = {};
-  for (const [slug, t] of Object.entries(await readTallies(env, fetchFn))) if (t.count > 0) out[slug] = t.count;
-  return out;
-}
-// { corgi: 5, ... }: how many asked in the round that ended, for products that arrived
-export async function readAsked(env, fetchFn = fetch) {
-  const out = {};
-  for (const [slug, t] of Object.entries(await readTallies(env, fetchFn))) if (t.asked > 0) out[slug] = t.asked;
-  return out;
+// one number from each tally, leaving out the zeros. what: "count" (taps this round) or "asked" (how many asked in the
+// round that ended, for products that arrived). { corgi: 12, ... }
+export function tallied(all, what) {
+  return Object.fromEntries(Object.entries(all).filter(([, t]) => t[what] > 0).map(([slug, t]) => [slug, t[what]]));
 }
 
 // The pin arrived and everyone waiting has their email: this round of "i'm interested" is over. Like wiping the
@@ -205,7 +204,7 @@ export async function interestRoute(request, env, fetchFn = fetch, onCounted) {
   try {
     if (!(await productSlugs(request, env)).includes(slug)) return json({ error: 'slug' }, 400, headers);
     // a product that's in the shop takes no votes: there's nothing to wait for. nor one that's being made already
-    const states = await readShopStates(env, fetchFn);
+    const states = await readInShop(env, fetchFn);
     if (isPreorder(states.preorder, slug)) return json({ error: 'preorder' }, 409, headers);
     if (isAvailable(states.available, slug)) return json({ error: 'available' }, 409, headers);
 

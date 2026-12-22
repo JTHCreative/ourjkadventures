@@ -284,9 +284,9 @@ export async function codeCards(env, origin, fetchFn = fetch) {
   batches.sort((a, b) => b.at.localeCompare(a.at));
   // for each numbered pin and size, how many numbers have no working card yet: { "aussie:large": 25 }
   const left = {};
-  for (const pin of pins) {
-    for (const [size, of] of Object.entries(pin.numbered)) left[pin.slug + ':' + size] = of - (await numbersTaken(env, pin.slug, size, fetchFn)).size;
-  }
+  await Promise.all(pins.flatMap((pin) => Object.entries(pin.numbered).map(async ([size, of]) => {
+    left[pin.slug + ':' + size] = of - (await numbersTaken(env, pin.slug, size, fetchFn)).size;
+  })));
   return { pins, batches, max: BATCH_MAX, numbersLeft: left };
 }
 

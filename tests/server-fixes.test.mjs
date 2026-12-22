@@ -11,6 +11,7 @@ import { orderPaid } from '../server/square-webhook.js';
 import { sendBatch } from '../server/email.js';
 import { mediaRoute, mediaFor, _resetMediaCache } from '../server/media.js';
 import { account } from '../server/account.js';
+import { admin } from '../server/admin.js';
 
 const productsJson = await readFile(new URL('../site/products.json', import.meta.url), 'utf8');
 const ASSETS = { fetch: async (r) => (new URL(r.url).pathname === '/products.json' ? new Response(productsJson) : new Response('', { status: 404 })) };
@@ -145,4 +146,14 @@ test('deleting an account takes everything kept under it, a used pin on us inclu
   const res = await account(new Request(ORIGIN + '/api/account', { method: 'DELETE', headers: { Authorization: 'Bearer ' + (await sign({})) } }), env, g.fetchFn);
   assert.equal(res.status, 200);
   assert.deepEqual(Object.keys(g.docs), ['users/someone-else/orders/O2']);
+});
+
+test('a database hiccup answers "unavailable", never a crash, on the owner\'s photos and a guest\'s review', async () => {
+  _resetCaches(); _resetReviewCache(); _resetMediaCache();
+  const g = fakeGoogle();
+  const down = async (url, opts) => (String(url).includes('firestore.googleapis.com') ? new Response('down', { status: 500 }) : g.fetchFn(String(url), opts));
+  const owner = { Authorization: 'Bearer ' + (await sign({ email: 'owner@example.com' })) };
+  assert.equal((await admin(new Request(ORIGIN + '/api/admin/media', { headers: owner }), env, down)).status, 503);
+  const guest = { slug: 'corgi', rating: 5, text: 'lovely', name: 'juniper hsu', email: 'pup@example.com' };
+  assert.equal((await reviews(new Request(ORIGIN + '/api/reviews', { method: 'POST', body: JSON.stringify(guest) }), env, down)).status, 503);
 });

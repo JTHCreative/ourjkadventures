@@ -69,8 +69,7 @@ function reviewPhotoUrl(id) { return '/api/reviews/photo?id=' + encodeURICompone
 
 // what the page shows: where each picture is, its size (so nothing jumps while it loads) and who it's from
 export async function mediaFor(env, slug, fetchFn = fetch) {
-  const ours = photosOn(env) ? await ownerMedia(env, fetchFn) : [];
-  const theirs = photosOn(env) ? await approvedReviewPhotos(env, fetchFn) : [];
+  const [ours, theirs] = photosOn(env) ? await Promise.all([ownerMedia(env, fetchFn), approvedReviewPhotos(env, fetchFn)]) : [[], []];
   const want = (p) => !slug || p.slug === slug;
   return [
     ...ours.filter(want).map((p) => ({ src: mediaPhotoUrl(p.id), w: p.w, h: p.h, slug: p.slug, from: 'shop', alt: p.alt })),
@@ -89,7 +88,7 @@ export async function mediaRoute(request, env, fetchFn = fetch) {
       // not on this server's list? it may have been uploaded through another one since: ask for that one photo's record
       const listed = mediaCache.list && Date.now() < mediaCache.until && mediaCache.list.some((p) => p.id === id);
       if (!listed && !(await firestoreGet(env, FOLDER + '/' + id, fetchFn))) return new Response('not found', { status: 404 });
-      return photoResponse(env, id, 'public, max-age=3600', FOLDER);
+      return await photoResponse(env, id, 'public, max-age=3600', FOLDER);
     } catch (e) {
       console.log('media photo error', e.message);
       return new Response('unavailable', { status: 503 });

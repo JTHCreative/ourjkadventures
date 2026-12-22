@@ -161,7 +161,7 @@ export async function reviews(request, env, fetchFn = fetch) {
     }
 
     // no ticket at all: a guest leaving a review
-    if (!user && request.method === 'POST') return guestReview(request, env, fetchFn);
+    if (!user && request.method === 'POST') return await guestReview(request, env, fetchFn);
     if (!user) return json({ error: 'signed out' }, 401);
 
     if (request.method === 'DELETE') {
@@ -363,12 +363,12 @@ async function photo(request, env, url, fetchFn) {
     const listed = (list) => list.some((r) => parsePhotos(r.photos).some((p) => p.id === id));
     // not on this server's list? the review may have been approved on another one since: look again, but at most once
     // a minute, so made-up photo ids can't run up database reads
-    if (listed(await approved(env, fetchFn)) || listed(await approved(env, fetchFn, PHOTO_RECHECK_MS))) return photoResponse(env, id, 'public, max-age=3600');
+    if (listed(await approved(env, fetchFn)) || listed(await approved(env, fetchFn, PHOTO_RECHECK_MS))) return await photoResponse(env, id, 'public, max-age=3600');
     const slug = url.searchParams.get('slug');
     if (request.headers.get('Authorization') && slug && /^[a-z0-9-]{1,40}$/.test(slug)) {
       const user = await userFromRequest(request, env, fetchFn);
       const mine = user && await firestoreGet(env, 'reviews/' + encodeURIComponent(reviewId(slug, user.sub)), fetchFn);
-      if (mine && parsePhotos(mine.photos).some((p) => p.id === id)) return photoResponse(env, id, 'private, no-store');
+      if (mine && parsePhotos(mine.photos).some((p) => p.id === id)) return await photoResponse(env, id, 'private, no-store');
     }
     return new Response('not found', { status: 404 });
   } catch (e) {

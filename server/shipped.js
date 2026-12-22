@@ -193,10 +193,10 @@ async function giftsOwed(env, orders, fetchFn) {
   const owed = new Set();
   if (!firebaseConfigured(env)) return owed;
   const uids = [...new Set(orders.map((o) => (o.metadata || {}).uid).filter((u) => typeof u === 'string' && u))];
-  for (const uid of uids) {
+  await Promise.all(uids.map(async (uid) => {
     const who = await firestoreGet(env, 'users/' + encodeURIComponent(uid), fetchFn);
     if (who && who.pendingGift6 === true) owed.add(uid);
-  }
+  }));
   return owed;
 }
 
