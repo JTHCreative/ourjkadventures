@@ -2400,3 +2400,8 @@ html.reel-door-locked { overflow: hidden; }
 .drawer :is(select, .linklike, .jka-btn) { font-family: var(--font-checkout); font-size-adjust: 0.48; }
 .drawer :is(h2, h3, .lname, .lprice, .qty, .qty button, .subtotal, .ship-label, .total-label, .total-amount, .bag-more-name, .bag-more-price) { font-family: var(--font-serif); font-size-adjust: none; }
 .drawer :is(.linklike, .free-ship-words) { font-size: 16px; }
+/* the shipping drop-down, the size of the words around it. its open list ignores font-size-adjust, so with a mouse the
+   smaller size is given outright (14px Inter is what 16px comes to after the adjust). phones draw their own list, and
+   iphones zoom the page on a box under 16px, so there it keeps 16px and the adjust */
+.drawer .ship-row select { font-size: 16px; }
+@media (hover: hover) and (pointer: fine) { .drawer .ship-row select { font-size: 14px; font-size-adjust: none; } }
