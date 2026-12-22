@@ -72,6 +72,7 @@ export async function sendBatch(env, messages, idempotencyKey, fetchFn = fetch) 
   if (!messages.length) return 0;
   if (messages.length > 100) throw new Error('batch too big');
   await post(env, '/emails/batch', messages.map((m) => payload(env, m)), idempotencyKey, fetchFn);
-  await noteSent(env, messages.length, fetchFn);
+  // the emails are out: a hiccup writing the day's tally must not look like they failed, or they'd be sent again
+  try { await noteSent(env, messages.length, fetchFn); } catch (e) { console.log('email tally not written', e.message); }
   return messages.length;
 }
