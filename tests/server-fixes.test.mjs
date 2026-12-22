@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { env as base, fakeGoogle, sign } from './helpers.mjs';
 import { _resetCaches } from '../server/firebase.js';
 import { closeRound, setAvailable, setPreorder, scramble } from '../server/interest.js';
-import { ordersToShip } from '../server/shipped.js';
+import { ordersToShip, markShipped } from '../server/shipped.js';
 import { reviews, claimGuestReviews, setReviewStatus, _resetReviewCache } from '../server/reviews.js';
 import { orderPaid } from '../server/square-webhook.js';
 import { sendBatch } from '../server/email.js';
@@ -156,4 +156,21 @@ test('a database hiccup answers "unavailable", never a crash, on the owner\'s ph
   assert.equal((await admin(new Request(ORIGIN + '/api/admin/media', { headers: owner }), env, down)).status, 503);
   const guest = { slug: 'corgi', rating: 5, text: 'lovely', name: 'juniper hsu', email: 'pup@example.com' };
   assert.equal((await reviews(new Request(ORIGIN + '/api/reviews', { method: 'POST', body: JSON.stringify(guest) }), env, down)).status, 503);
+});
+
+test('an order whose card was declined is not a paid order: it never shows as one to ship, and can\'t be shipped', async () => {
+  _resetCaches();
+  const declined = websiteOrder('DECLINED1', { tenders: [{ type: 'CARD', card_details: { status: 'FAILED' } }] });
+  const retried = websiteOrder('RETRIED1', { tenders: [{ type: 'CARD', card_details: { status: 'FAILED' } }, { type: 'CARD', card_details: { status: 'CAPTURED' } }] });
+  const orders = [declined, retried], g = fakeGoogle();
+  const calls = [];
+  const fetchFn = async (url, opts = {}) => {
+    if (!String(url).includes('squareup')) return g.fetchFn(String(url), opts);
+    calls.push((opts.method || 'GET') + ' ' + url);
+    if (String(url).endsWith('/v2/orders/search')) return Response.json({ orders });
+    return Response.json({ order: orders.find((o) => String(url).endsWith('/' + o.id)) });
+  };
+  assert.deepEqual((await ordersToShip(env, ORIGIN, fetchFn)).map((o) => o.id), ['RETRIED1']);
+  assert.equal((await markShipped(env, ORIGIN, 'DECLINED1', '9400111899223817576194', fetchFn)).status, 404);
+  assert.ok(!calls.some((c) => c.startsWith('PUT')));
 });

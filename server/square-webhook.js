@@ -23,10 +23,10 @@
 
 import { json } from './reply.js';
 import { configured, firestoreGet, firestoreSet } from './firebase.js';
-import { square, squareConfigured, squareMode, isOrderId } from './square.js';
+import { square, squareConfigured, squareMode, isOrderId, isPaid } from './square.js';
 import { emailConfigured, emailsLeftToday, sendOne, escapeHtml as e } from './email.js';
 import { emailPage, para, section, itemTable, money, TEXT_SIGNOFF } from './email-look.js';
-import { shipmentOf, isPaid, namer, view, hello, whereLines, itemLines, orderFooter, STAMPED } from './shipped.js';
+import { shipmentOf, namer, view, hello, whereLines, itemLines, orderFooter, STAMPED } from './shipped.js';
 import { alertGift } from './owner-alerts.js';
 import { refundStarted } from './refunds.js';
 import { shopToday, whenWords } from './preorder-words.js';

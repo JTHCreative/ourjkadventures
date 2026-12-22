@@ -13,6 +13,12 @@ function squareHost(env) {
 }
 // a Square order's id, as far as we'd put one in an address
 export function isOrderId(s) { return typeof s === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(s); }
+// was money taken for this order? Square also keeps a declined card on the order (a "tender" marked FAILED), so having
+// one isn't enough: at least one has to have gone through
+export function moneyTaken(o) {
+  return !!o && (o.tenders || []).some((t) => !['FAILED', 'VOIDED'].includes(((t && t.card_details) || {}).status));
+}
+export function isPaid(o) { return moneyTaken(o) && o.state !== 'CANCELED'; }
 export function squareConfigured(env) { return !!(env.SQUARE_ACCESS_TOKEN && env.SQUARE_LOCATION_ID); }
 
 // One call to Square, the only place the website talks to it. Throws when Square says no, with e.status (404, ...) and

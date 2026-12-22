@@ -9,7 +9,8 @@
 // doesn't count, one refunded in full doesn't count, and a partial refund comes off what was paid.
 
 import { HEARD_FROM, heardLabel } from './heard-from.js';
-import { searchOrders, isPaid, shipmentOf, refundedAll, refundedCents } from './shipped.js';
+import { isPaid } from './square.js';
+import { searchOrders, shipmentOf, refundedAll, refundedCents } from './shipped.js';
 
 export const PERIODS = ['30d', '90d', 'year', 'all'];
 const ZONE = 'America/Los_Angeles';

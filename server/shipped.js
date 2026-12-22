@@ -13,7 +13,7 @@
 // This file writes to Square: it needs ORDERS_WRITE (a personal access token has it).
 
 import { siteProducts, productNoun, productPath } from './products.js';
-import { square, squareConfigured, squareMode, isOrderId } from './square.js';
+import { square, squareConfigured, squareMode, isOrderId, isPaid } from './square.js';
 import { configured as firebaseConfigured, firestoreGet, firestoreUpdate, firestoreList, firestoreSet, firestoreDelete } from './firebase.js';
 import { readLinks, siteKeys } from './catalog.js';
 import { emailConfigured, emailsLeftToday, sendOne, escapeHtml } from './email.js';
@@ -57,7 +57,6 @@ export function trackingLink(t) { return 'https://tools.usps.com/go/TrackConfirm
 
 // the order's shipment (the one checkout made), or null for booth sales and anything else
 export function shipmentOf(o) { return (o.fulfillments || []).find((f) => f.type === 'SHIPMENT') || null; }
-export function isPaid(o) { return !!(o.tenders && o.tenders.length) && o.state !== 'CANCELED'; }
 
 // how much of an order has been refunded, in cents. refunds Square turned down don't count
 export function refundedCents(o) {

@@ -12,7 +12,7 @@
 
 import { firestoreSet, firestoreList, firestoreDelete } from './firebase.js';
 import { cleanEmail } from './notify.js';
-import { square, isOrderId } from './square.js';
+import { square, isOrderId, isPaid } from './square.js';
 
 // about two short lines on a small card. was 200 until 2026-11-09
 export const GIFT_MAX = 100;
@@ -163,7 +163,7 @@ export async function giftList(env, fetchFn = fetch) {
   const out = [];
   for (const n of notes) {
     const o = orders[n.id];
-    const paid = o && o.tenders && o.tenders.length && o.state !== 'CANCELED';
+    const paid = isPaid(o);
     if (!paid) {
       const age = Date.now() - new Date(n.createdAt || 0).getTime();
       if (age > UNPAID_KEEP_MS) { try { await firestoreDelete(env, 'gifts/' + n.id, fetchFn); } catch (e) { /* next time */ } }
