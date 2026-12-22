@@ -128,20 +128,23 @@ export async function orderPaid(env, origin, orderId, fetchFn = fetch) {
   let thanked = false;
   let alerted = false;
 
-  if (!done.thanks && emailConfigured(env) && order.email) {
+  if (!done.thanks && order.email) {
     if ((await emailsLeftToday(env, fetchFn)) >= 1) {
       const m = thanksEmail(order, origin);
       await sendBatch(env, [{ to: order.email, subject: m.subject, text: m.text, html: m.html }], 'thanks-' + orderId, fetchFn);
+      // noted straight away: if the owner's alert below fails and Square rings again, the buyer isn't thanked twice
       done.thanks = now;
+      await firestoreSet(env, path, done, fetchFn);
       thanked = true;
     } else {
       console.log('thank-you email skipped: today\'s emails are used up', orderId);
     }
   }
-  if (order.gift && !done.giftAlert && emailConfigured(env)) {
-    if (await alertGift(env, origin, order, fetchFn)) { done.giftAlert = now; alerted = true; }
+  if (order.gift && !done.giftAlert && (await alertGift(env, origin, order, fetchFn))) {
+    done.giftAlert = now;
+    await firestoreSet(env, path, done, fetchFn);
+    alerted = true;
   }
-  if (thanked || alerted) await firestoreSet(env, path, done, fetchFn);
   return { thanked, alerted };
 }
 
