@@ -2422,7 +2422,7 @@ html.reel-door-locked { overflow: hidden; }
 
 /* ---------- the checkout page (/checkout): reading text in inter, at the owner's request ----------
    headings, item names and anything with money in it (prices, the sums, tips, the pay button) keep garamond. the header
-   and the bag that slides over the page are the shop's own, so they keep it too. our own copy of inter, loaded only here */
+   is the shop's own, so it keeps it too. our own copy of inter, used here and in the bag (below) */
 @font-face {
   font-family: "Inter";
   src: url("/assets/fonts/inter-latin.woff2") format("woff2");
@@ -2438,3 +2438,12 @@ html.reel-door-locked { overflow: hidden; }
    inter reads larger, so 18px stood out. the owner's request */
 [data-checkout-page] main :is(.caption a, .caption .link-btn, .linklike), [data-checkout-page] .co-summary-head::after { font-size: 16px; line-height: inherit; }
 [data-checkout-page] main .co-wallet-ready .linklike { font-size: inherit; }
+
+/* ---------- the bag, on every page: the same split as /checkout, at the owner's request ----------
+   reading text in inter; its headings, item names, counts and money keep garamond. the shipping drop-down is one box that
+   can't mix two fonts, so all of it is inter. "remove" and the free shipping line are 16px, like the
+   small print around them */
+.drawer { font-family: var(--font-checkout); font-size-adjust: 0.48; }
+.drawer :is(select, .linklike, .jka-btn) { font-family: var(--font-checkout); font-size-adjust: 0.48; }
+.drawer :is(h2, h3, .lname, .lprice, .qty, .qty button, .subtotal, .ship-label, .total-label, .total-amount, .bag-more-name, .bag-more-price) { font-family: var(--font-serif); font-size-adjust: none; }
+.drawer :is(.linklike, .free-ship-words) { font-size: 16px; }
