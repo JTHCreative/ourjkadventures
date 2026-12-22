@@ -18,9 +18,10 @@
 // ever took (a board left in a bag) are cleared two days after they came in, a few at a time on later uploads and
 // whenever the owner opens their orders.
 
+import { visitorLimit } from './visitor-limit.js';
+import { json } from './reply.js';
 import { configured, firestoreGet, firestoreSet, firestoreUpdate, firestoreQuery, firestoreCommit } from './firebase.js';
 import { squareMode } from './square.js';
-import { scramble } from './interest.js';
 import { isShopOpen } from './shop.js';
 import { photosOn, readPhoto, newPhotoId, storePhotos, deletePhotos, photoResponse, isPhotoId } from './photos.js';
 import { fromOurSite } from './same-site.js';
@@ -34,10 +35,6 @@ const MAX_BODY = 1024 * 1024;
 
 const docs = (env) => 'emoji_photos_' + squareMode(env);
 const ips = (env) => 'emoji_photo_ips_' + squareMode(env);
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-}
 
 export function emojiPhotosOn(env) { return configured(env) && photosOn(env); }
 
@@ -53,15 +50,12 @@ export async function emojiPhotoRoute(request, env, fetchFn = fetch) {
     if (!(await isShopOpen(env, fetchFn))) return json({ error: 'closed' }, 403);
     const pic = readPhoto(body.jpeg);
     if (!pic) return json({ error: 'photo' }, 400);
-    const day = new Date().toISOString().slice(0, 10);
-    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-    const ipPath = ips(env) + '/' + (await scramble(env, 'emoji-photo-ip|' + day + '|' + ip));
-    const fromHere = await firestoreGet(env, ipPath, fetchFn);
-    if (fromHere && fromHere.count >= UPLOADS_PER_DAY) return json({ error: 'limit' }, 429);
+    const fromHere = await visitorLimit(env, request, { folder: ips(env), label: 'emoji-photo-ip', max: UPLOADS_PER_DAY }, fetchFn);
+    if (fromHere.reached) return json({ error: 'limit' }, 429);
     const id = newPhotoId();
     await storePhotos(env, [{ id, bytes: pic.bytes }], FOLDER);
     await firestoreSet(env, docs(env) + '/' + id, { createdAt: new Date(), w: pic.w, h: pic.h, attached: false, order: '' }, fetchFn);
-    await firestoreCommit(env, [{ add: ipPath, field: 'count', data: { day } }], fetchFn);
+    await fromHere.count();
     // tidy up a few that were left behind, without holding up this one
     try { await sweepLeftPhotos(env, 10, fetchFn); } catch (e) { console.log('emoji photo sweep', e.message); }
     return json({ id, w: pic.w, h: pic.h });

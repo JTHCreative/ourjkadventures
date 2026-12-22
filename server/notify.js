@@ -23,6 +23,9 @@
 //   - at most SIGNUPS_PER_DAY sign-ups a day from one connection
 //   - nothing is ever sent at sign-up. "it's here" goes out only when the owner presses send, once per address per pin
 
+import { visitorLimit } from './visitor-limit.js';
+import { siteProducts, productName, productNoun, productPath } from './products.js';
+import { json } from './reply.js';
 import { configured, firestoreGet, firestoreSet, firestoreQuery, firestoreCommit } from './firebase.js';
 import { squareMode } from './square.js';
 import { readInShop, isAvailable, isPreorder, scramble, closeRound } from './interest.js';
@@ -39,10 +42,6 @@ const DNS = 'https://cloudflare-dns.com/dns-query';
 
 function list(env) { return 'notify_' + squareMode(env); }
 function ips(env) { return 'notify_ips_' + squareMode(env); }
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-}
 
 export function cleanEmail(s) {
   if (typeof s !== 'string') return null;
@@ -75,25 +74,6 @@ export async function domainTakesMail(domain, fetchFn = fetch) {
   }
 }
 
-async function products(env, origin) {
-  const res = await env.ASSETS.fetch(new Request(new URL('/products.json', origin)));
-  if (!res.ok) throw new Error('products.json ' + res.status);
-  return (await res.json()).items || [];
-}
-// "the corgi pin", "the bay area pin board"
-export function productNoun(p) {
-  const name = p.slug === 'golden' ? 'goldie' : p.name;
-  // a board or a sticker pack's name already says what it is ("aussie sticker 3-pack")
-  return p.kind === 'pin' ? name + ' pin' : name;
-}
-// where a product lives on the site
-export function productPath(p) {
-  if (p.kind === 'board') return p.slug === 'bay-area-pin-board' ? '/bay-area-pin-board' : '/pin-boards';
-  if (p.series === 'pup-club') return '/pup-club/' + encodeURIComponent(p.slug);
-  if (p.kind === 'sticker') return '/pup-club-stickers';
-  return { hometown: '/hometown-series', zodiac: '/chinese-zodiac' }[p.series] || '/shop';
-}
-
 /* ---------- the words, and how the email looks ---------- */
 // the pictures and the letterhead are shared by every email the site sends (server/email-look.js)
 export { emailImages };
@@ -105,7 +85,7 @@ async function hasPicture(env, origin, slug) {
 // The exclamation marks are the owner's call for this one email (docs/brand-voice.md): it's good news.
 export function itsHereEmail(p, link, stop, pictures) {
   const noun = productNoun(p);
-  const name = p.slug === 'golden' ? 'goldie' : p.name;
+  const name = productName(p);
   const subject = 'the ' + noun + ' is here!';
   const lead = 'the ' + noun + " you've been waiting for just landed in the shop. we're so happy to finally share it with you.";
   const why = "you're getting this one email because you asked to hear when the " + noun + ' arrived. ';
@@ -161,7 +141,7 @@ export async function notifyRoute(request, env, fetchFn = fetch) {
 async function signUp(env, request, body, fetchFn) {
   const email = cleanEmail(body.email);
   if (!email) return [{ error: 'email' }, 400];
-  const p = typeof body.slug === 'string' && (await products(env, request.url)).find((x) => x.slug === body.slug);
+  const p = typeof body.slug === 'string' && (await siteProducts(env, request.url)).items.find((x) => x.slug === body.slug);
   if (!p) return [{ error: 'slug' }, 400];
   // only for products that aren't here yet (not available, or on pre-order)
   if (isAvailable((await readInShop(env, fetchFn)).available, p.slug)) return [{ error: 'available' }, 409];
@@ -171,17 +151,14 @@ async function signUp(env, request, body, fetchFn) {
   const had = await firestoreGet(env, path, fetchFn);
   if (had && !had.sentAt) return [{ status: 'already' }];
 
-  const day = new Date().toISOString().slice(0, 10);
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const ipPath = ips(env) + '/' + (await scramble(env, 'notify-ip|' + day + '|' + ip));
-  const fromHere = await firestoreGet(env, ipPath, fetchFn);
-  if (fromHere && fromHere.count >= SIGNUPS_PER_DAY) return [{ status: 'limit' }];
+  const fromHere = await visitorLimit(env, request, { folder: ips(env), label: 'notify-ip', max: SIGNUPS_PER_DAY }, fetchFn);
+  if (fromHere.reached) return [{ status: 'limit' }];
 
   // an ordinary answer, not an error: a mistyped email isn't a broken request
   if ((await domainTakesMail(email.split('@')[1], fetchFn)) === false) return [{ error: 'domain' }];
 
   await firestoreSet(env, path, { slug: p.slug, email, who, createdAt: new Date() }, fetchFn);
-  await firestoreCommit(env, [{ add: ipPath, field: 'count', data: { day } }], fetchFn);
+  await fromHere.count();
   return [{ status: 'added' }];
 }
 
@@ -203,7 +180,7 @@ async function stop(env, code, fetchFn) {
 async function personPath(env, origin, slug, email) {
   const e = cleanEmail(email);
   if (!e) return { error: 'email' };
-  if (typeof slug !== 'string' || !(await products(env, origin)).some((x) => x.slug === slug)) return { error: 'unknown product' };
+  if (typeof slug !== 'string' || !(await siteProducts(env, origin)).items.some((x) => x.slug === slug)) return { error: 'unknown product' };
   const who = await scramble(env, 'email|' + e);
   return { email: e, who, path: list(env) + '/' + encodeURIComponent(slug + '_' + who) };
 }
@@ -230,7 +207,7 @@ export async function restoreWaiting(env, origin, slug, email, at, sent, fetchFn
 
 // who is waiting for what (and who's already had their email), today's email count, and a preview of each "it's here" email
 export async function notifySummary(env, origin, fetchFn = fetch) {
-  const [items, { available: availability, preorder }] = await Promise.all([products(env, origin), readInShop(env, fetchFn)]);
+  const [{ items }, { available: availability, preorder }] = await Promise.all([siteProducts(env, origin), readInShop(env, fetchFn)]);
   const [slips, sent] = await Promise.all([firestoreQuery(env, list(env), {}, 5000, fetchFn), sentToday(env, fetchFn)]);
   const rows = {};
   const emailed = {};
@@ -260,7 +237,7 @@ export async function notifySummary(env, origin, fetchFn = fetch) {
 // one press of "send": up to today's allowance (and 100 at a time). sent slips are kept, stamped with when
 export async function sendItsHere(env, origin, slug, fetchFn = fetch) {
   if (!emailConfigured(env)) return { error: 'email not set up', status: 503 };
-  const p = (await products(env, origin)).find((x) => x.slug === slug);
+  const p = (await siteProducts(env, origin)).items.find((x) => x.slug === slug);
   if (!p) return { error: 'unknown product' };
   // "it's in the shop now" has to be true when it lands
   // (a pin on pre-order isn't here yet either)

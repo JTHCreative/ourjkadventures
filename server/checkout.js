@@ -16,11 +16,13 @@
 // on top (5, 10 or 15 percent of the items, or an amount of their own, at most TIP_MAX_CENTS); percentages are
 // worked out here from Square's prices. Never a discount: nothing here takes anything off.
 
+import { productName } from './products.js';
+import { json } from './reply.js';
 import { noteOrder } from './account.js';
 import { configured as firebaseConfigured, userFromRequest, firestoreGet, firestoreSet, firestoreCommit } from './firebase.js';
 import { PATH } from './codes.js';
 import { getCatalog, shippingCharge } from './catalog.js';
-import { stockCounts, squareHost, squareMode, SQUARE_VERSION } from './square.js';
+import { square as askSquare, stockCounts, squareMode } from './square.js';
 import { cleanShipTo, cleanGift, squareAddress, addressLine, noteGift } from './ship-to.js';
 import { shopToday, whenWords } from './preorder-words.js';
 import { cleanHeardFrom } from './heard-from.js';
@@ -34,13 +36,6 @@ export const TIP_PERCENTS = [5, 10, 15];
 // the names painted on a personalized board: one short line
 export const NAMES_MAX = 80;
 export const TIP_MAX_CENTS = 10000;
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), {
-    status: status || 200,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
-  });
-}
 
 const ATTEMPT_RE = /^[A-Za-z0-9-]{8,64}$/;
 // where each paid pay press is noted: which Square order it became, and the thank-you page to show. like a coat
@@ -59,19 +54,12 @@ export async function checkoutRoute(request, env, url, ctx) {
   return paymentLink(request, env, url, body);
 }
 
+// Square's answer either way, as { ok, status, data }: a declined card is an answer here, not an accident. status 0
+// means we couldn't reach Square at all
 async function square(env, path, body) {
-  let res;
-  try {
-    res = await fetch(squareHost(env) + path, {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + env.SQUARE_ACCESS_TOKEN, 'Square-Version': SQUARE_VERSION, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-  } catch (e) {
-    return { ok: false, status: 0, data: {} };
+  try { return { ok: true, status: 200, data: await askSquare(env, 'POST', path, body) }; } catch (e) {
+    return { ok: false, status: e.status || 0, data: e.data || {} };
   }
-  const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, status: res.status, data };
 }
 
 // the tip: none, one of the three percentages of the items, or an amount of their own in cents
@@ -157,7 +145,7 @@ async function hasFirstLook(request, env) {
 function pinWordsFor(catalog, key) {
   const en = catalog.byKey[key];
   const item = catalog.items.find((p) => p.slug === en.slug);
-  return (en.size === 'large' ? 'large ' : '') + (en.slug === 'golden' ? 'goldie' : item.name) + ' pin';
+  return (en.size === 'large' ? 'large ' : '') + productName(item) + ' pin';
 }
 // One pay press at a time may use the pin: a note that can only be made once (Firestore refuses a second), so two
 // tabs pressing pay together can't both get one. A note left behind by a press that never finished goes stale.

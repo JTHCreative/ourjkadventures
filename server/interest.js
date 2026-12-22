@@ -30,6 +30,8 @@
 //                                                                             door count to give back if it's taken back
 //   interest_ips_<mode>/{slug}_{h}     { slug, day, count }                   votes from one connection on one day
 
+import { siteProducts } from './products.js';
+import { json } from './reply.js';
 import { configured, firestoreGet, firestoreSetField, firestoreList, firestoreQuery, firestoreCommit } from './firebase.js';
 import { squareMode } from './square.js';
 import { fromOurSite } from './same-site.js';
@@ -165,19 +167,6 @@ function readTicket(request) {
   return m ? m[1] : null;
 }
 
-function json(body, status, extraHeaders) {
-  return new Response(JSON.stringify(body), {
-    status: status || 200,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(extraHeaders || {}) }
-  });
-}
-
-async function productSlugs(request, env) {
-  const res = await env.ASSETS.fetch(new Request(new URL('/products.json', request.url)));
-  if (!res.ok) throw new Error('products.json ' + res.status);
-  return ((await res.json()).items || []).map((p) => p.slug);
-}
-
 // onCounted(slug, count) lets the catalog's one-minute memory catch up straight away
 export async function interestRoute(request, env, fetchFn = fetch, onCounted) {
   if (request.method !== 'POST' && request.method !== 'DELETE') return json({ error: 'method' }, 405);
@@ -202,7 +191,7 @@ export async function interestRoute(request, env, fetchFn = fetch, onCounted) {
   }
 
   try {
-    if (!(await productSlugs(request, env)).includes(slug)) return json({ error: 'slug' }, 400, headers);
+    if (!(await siteProducts(env, request.url)).items.some((p) => p.slug === slug)) return json({ error: 'slug' }, 400, headers);
     // a product that's in the shop takes no votes: there's nothing to wait for. nor one that's being made already
     const states = await readInShop(env, fetchFn);
     if (isPreorder(states.preorder, slug)) return json({ error: 'preorder' }, 409, headers);
@@ -241,7 +230,7 @@ export async function interestRoute(request, env, fetchFn = fetch, onCounted) {
 async function takeBack(request, env, slug, fetchFn, onCounted) {
   const ticket = readTicket(request);
   try {
-    if (!(await productSlugs(request, env)).includes(slug)) return json({ error: 'slug' }, 400);
+    if (!(await siteProducts(env, request.url)).items.some((p) => p.slug === slug)) return json({ error: 'slug' }, 400);
     const tallyPath = tallies(env) + '/' + encodeURIComponent(slug);
     const countNow = async () => { const d = await firestoreGet(env, tallyPath, fetchFn); return Math.max(0, (d && d.count) || 0); };
     const votePath = ticket && votes(env) + '/' + encodeURIComponent(slug + '_' + (await scramble(env, 'ticket|' + ticket)));

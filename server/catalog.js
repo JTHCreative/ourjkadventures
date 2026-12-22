@@ -17,6 +17,7 @@
 // a modifier on the linked Square item, matched by name, like the oat milk button on a coffee shop's till. A choice
 // with no matching modifier in Square isn't offered, so nothing is ever sold at a price Square doesn't know.
 
+import { siteProducts, productName } from './products.js';
 import { configured, firestoreGet, firestoreSet } from './firebase.js';
 import { isShopOpen } from './shop.js';
 import { squareConfigured, squareMode, getVariations, getModifiers, stockCounts } from './square.js';
@@ -39,12 +40,6 @@ function linksDoc(env) { return 'settings/square_' + squareMode(env); }
 // the featured picks follow the Square mode too, so practising in the sandbox never changes the real shop
 function featuredDoc(env) { return 'settings/featured_' + squareMode(env); }
 
-export async function siteProducts(env, origin) {
-  const res = await env.ASSETS.fetch(new Request(new URL('/products.json', origin)));
-  if (!res.ok) throw new Error('products.json ' + res.status);
-  return res.json();
-}
-
 // every key the website could sell: [{ key, slug, size, name, kind, series }]
 export function siteKeys(products) {
   const out = [];
@@ -64,7 +59,7 @@ export async function readLinks(env, fetchFn = fetch) {
 
 export async function saveLinks(env, links, fetchFn = fetch) {
   await firestoreSet(env, linksDoc(env), links, fetchFn);
-  cache = { value: null, until: 0, mode: null };
+  forgetCatalog();
 }
 
 // the owner's featured picks, in the order chosen. Firestore keeps them as one line, "corgi,aussie"
@@ -76,7 +71,7 @@ export async function readFeatured(env, fetchFn = fetch) {
 
 export async function saveFeatured(env, slugs, who, fetchFn = fetch) {
   await firestoreSet(env, featuredDoc(env), { slugs: slugs.join(','), updatedAt: new Date(), updatedBy: who || '' }, fetchFn);
-  cache = { value: null, until: 0, mode: null };
+  forgetCatalog();
 }
 
 // how many of a product are on the shelf, all sizes together. a pin on pre-order has none on the shelf yet
@@ -221,7 +216,7 @@ export function addonsFor(p, v, modifiers) {
 const PICK_WORDS = ['first', 'second', 'third', 'fourth', 'fifth'];
 export function pickGroups(products, count) {
   const pups = (products.items || []).filter((x) => x.kind === 'pin' && x.series === 'pup-club')
-    .map((x) => ({ id: x.slug, name: x.slug === 'golden' ? 'goldie' : x.name, price_cents: 0, pick: true }));
+    .map((x) => ({ id: x.slug, name: productName(x), price_cents: 0, pick: true }));
   const n = Math.max(0, Math.min(PICK_WORDS.length, Math.floor(Number(count) || 0)));
   return Array.from({ length: n }, (_, i) => ({ id: 'p' + (i + 1), name: PICK_WORDS[i] + ' pup', none: 'pick a pup', pick: true, choices: pups }));
 }
@@ -335,4 +330,4 @@ export function noteInterest(slug, count) {
 }
 
 // for tests
-export function _resetCatalogCache() { cache = { value: null, until: 0, mode: null }; }
+export function _resetCatalogCache() { forgetCatalog(); }

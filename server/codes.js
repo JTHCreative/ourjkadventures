@@ -39,10 +39,11 @@
 // Codes are kept as they are, not scrambled: the owner needs to download a print run again, and with only five
 // random characters a scrambled copy could be unscrambled by trying them all anyway. See docs/decisions.md.
 
+import { siteProducts, productName } from './products.js';
+import { json } from './reply.js';
 import {
   configured, userFromRequest, firestoreGet, firestoreList, firestoreQuery, firestoreCommit, firestoreUpdate
 } from './firebase.js';
-import { siteProducts } from './catalog.js';
 import { userPath } from './account.js';
 
 // the collector's path: what each count brings (docs/pricing-and-loyalty.md). every reward adds something; none of
@@ -87,10 +88,6 @@ export const BATCH_MAX = 200;
 const BATCHES_SHOWN = 300;
 const COLLECTION_MAX = 300;
 
-function json(body, status) {
-  return new Response(JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-}
-
 // what someone typed, tidied: capitals, and no spaces or dashes ("aus-7k2m9" is AUS7K2M9). null if it can't be a code
 export function cleanCode(s) {
   if (typeof s !== 'string' || s.length > 40) return null;
@@ -103,7 +100,7 @@ export function cleanCode(s) {
 // the pins that have code cards: [{ slug, name, prefix, sizes }]
 export function codePins(products) {
   return (products.items || []).filter((p) => p.kind === 'pin' && typeof p.code === 'string' && /^[A-Z]{3}$/.test(p.code))
-    .map((p) => ({ slug: p.slug, name: p.slug === 'golden' ? 'goldie' : p.name, prefix: p.code, sizes: p.sizes || ['standard'], numbered: numberedSizes(p),
+    .map((p) => ({ slug: p.slug, name: productName(p), prefix: p.code, sizes: p.sizes || ['standard'], numbered: numberedSizes(p),
       // the metal the pin is plated in, for its shine in my collection. silver unless products.json says gold
       plating: p.plating === 'gold' ? 'gold' : 'silver' }));
 }

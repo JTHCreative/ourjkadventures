@@ -17,9 +17,10 @@
 //   pin_request_ips_<mode>/{h}        requests from one connection on one day (scrambled with the day, like the votes)
 // The owner gets "a pin request" at ADMIN_EMAILS (server/owner-alerts.js), at most a few a day.
 
+import { visitorLimit } from './visitor-limit.js';
+import { json } from './reply.js';
 import { configured, firestoreGet, firestoreSet, firestoreList, firestoreCommit } from './firebase.js';
 import { squareMode } from './square.js';
-import { scramble } from './interest.js';
 import { cleanEmail, domainTakesMail } from './notify.js';
 import { fromOurSite } from './same-site.js';
 import { alertPinRequest } from './owner-alerts.js';
@@ -34,10 +35,6 @@ const LIST_MAX = 300;
 
 function list(env) { return 'pin_requests_' + squareMode(env); }
 function ips(env) { return 'pin_request_ips_' + squareMode(env); }
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-}
 
 // one line or a few paragraphs of plain words: no control characters, runs of blank lines squeezed to one
 function cleanWords(s, max, keepLines) {
@@ -85,11 +82,8 @@ async function addRequest(env, request, body, fetchFn) {
   // the hidden box was filled in: a robot. it hears the same "thank you" a person would, and nothing is kept
   if (typeof body.website === 'string' && body.website.trim()) return [{ status: 'added' }];
 
-  const day = new Date().toISOString().slice(0, 10);
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const ipPath = ips(env) + '/' + (await scramble(env, 'pin-request-ip|' + day + '|' + ip));
-  const fromHere = await firestoreGet(env, ipPath, fetchFn);
-  if (fromHere && fromHere.count >= REQUESTS_PER_DAY) return [{ status: 'limit' }];
+  const fromHere = await visitorLimit(env, request, { folder: ips(env), label: 'pin-request-ip', max: REQUESTS_PER_DAY }, fetchFn);
+  if (fromHere.reached) return [{ status: 'limit' }];
 
   const r = clean.value;
   // an ordinary answer, not an error: a mistyped email isn't a broken request
@@ -98,7 +92,7 @@ async function addRequest(env, request, body, fetchFn) {
   const id = crypto.randomUUID().replace(/-/g, '');
   const createdAt = new Date();
   await firestoreSet(env, list(env) + '/' + id, { ...r, createdAt }, fetchFn);
-  await firestoreCommit(env, [{ add: ipPath, field: 'count', data: { day } }], fetchFn);
+  await fromHere.count();
   // a bell in the back room. never stops the request: it's saved and on /admin either way
   await alertPinRequest(env, new URL(request.url).origin, { id, setName: SETS[r.set], ...r }, fetchFn);
   return [{ status: 'added' }];

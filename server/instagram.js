@@ -15,6 +15,8 @@
 //   META_APP_SECRET         secret, the Meta app's App secret: signs every request (appsecret_proof)
 //   META_APP_ID             optional, the Meta app's App ID: only for the "key" line in /admin's test answers
 
+import { json, publicJson } from './reply.js';
+
 const GRAPH_VERSION = 'v26.0';
 const GRAPH = 'https://graph.facebook.com/' + GRAPH_VERSION;
 // like_count is left out by Meta when we hid the like count on that post; comments_count only shows if comments are on
@@ -24,13 +26,6 @@ const KEY_REELS = 'instagram:reels';
 const FRESH_MS = 10 * 60 * 1000;   // serve the saved copy for this long before asking Meta again (counts stay fresh)
 const MAX_REELS = 12;
 const MAX_CAPTION = 2200;          // instagram's own caption limit: the full screen shows all of it
-
-function json(body, status, cache) {
-  return new Response(JSON.stringify(body), {
-    status: status || 200,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': cache || 'no-store' }
-  });
-}
 
 async function metaJson(res, what) {
   let data = null;
@@ -214,20 +209,20 @@ export async function reelsRoute(request, env, fetchFn = fetch, now = Date.now()
   if (request.method !== 'GET') return json({ error: 'method' }, 405);
   // not set up: the page shows its stand-in reels
   const key = accessKey(env);
-  if (!key || !env.REEL_STORE) return json({ connected: false, reels: [] }, 200, 'public, max-age=300');
+  if (!key || !env.REEL_STORE) return publicJson({ connected: false, reels: [] }, 300);
 
   const saved = await env.REEL_STORE.get(KEY_REELS, 'json');
-  if (saved && now - saved.fetched_at < FRESH_MS) return json({ connected: true, reels: saved.reels }, 200, 'public, max-age=300');
+  if (saved && now - saved.fetched_at < FRESH_MS) return publicJson({ connected: true, reels: saved.reels }, 300);
   try {
     const { reels, sharesNote } = await fetchReels(env, key, fetchFn);
     await env.REEL_STORE.put(KEY_REELS, JSON.stringify({ fetched_at: now, reels, ...(sharesNote ? { shares_error: sharesNote } : {}) }));
-    return json({ connected: true, reels }, 200, 'public, max-age=300');
+    return publicJson({ connected: true, reels }, 300);
   } catch (e) {
     console.log('instagram reels failed', e.message);
     // try again in 10 minutes, not on every visit, and let /admin show what went wrong
     await env.REEL_STORE.put(KEY_REELS, JSON.stringify({ fetched_at: now, reels: saved ? saved.reels : [], last_error: e.message.slice(0, 300) }));
     // Meta is down or the key stopped working: the last saved copy beats an empty page
-    if (saved) return json({ connected: true, reels: saved.reels, stale: true }, 200, 'public, max-age=60');
+    if (saved) return publicJson({ connected: true, reels: saved.reels, stale: true }, 60);
     return json({ error: 'unavailable' }, 502);
   }
 }

@@ -69,11 +69,13 @@
 // Cloudflare setting (Settings > Variables and secrets):
 //   ADMIN_EMAILS   plain text, comma separated, e.g. ourjkadventures@gmail.com
 
+import { siteProducts } from './products.js';
+import { json } from './reply.js';
 import { configured, userFromRequest } from './firebase.js';
 import { readShopSwitch, setShopOpen } from './shop.js';
 import { pendingReviews, setReviewStatus, REVIEW_STATUSES, ownerPhoto, shownReviews, setReviewHomePage, FEATURED } from './reviews.js';
-import { siteProducts, siteKeys, readLinks, saveLinks, freshCatalog, readFeatured, saveFeatured, stockOf, MAX_FEATURED, forgetCatalog } from './catalog.js';
-import { squareConfigured, squareMode, listVariations, stockCounts } from './square.js';
+import { siteKeys, readLinks, saveLinks, freshCatalog, readFeatured, saveFeatured, stockOf, MAX_FEATURED, forgetCatalog } from './catalog.js';
+import { square, squareConfigured, squareMode, listVariations, stockCounts } from './square.js';
 import { instagramStatus } from './instagram.js';
 import { readAvailability, setAvailable, readPreorder, setPreorder, readEarly, setEarly, readNew, setNew, readTallies, tallied, closeRound, readPreorderDates, setPreorderDate, cleanDate } from './interest.js';
 import { shopToday } from './preorder-words.js';
@@ -81,7 +83,7 @@ import { notifySummary, sendItsHere, removeWaiting, restoreWaiting } from './not
 import { restockSummary, sendItsBack, removeRestock } from './restock.js';
 import { adminMedia, addMedia, removeMedia, editMedia, orderMedia } from './media.js';
 import { giftList, giftDone } from './ship-to.js';
-import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHistory, square as squareCall } from './shipped.js';
+import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHistory } from './shipped.js';
 import { ownerEmojiPhoto, deleteEmojiPhotos, emojiPhotoIds, sweepLeftPhotos } from './emoji-photos.js';
 import { emailConfigured } from './email.js';
 import { listRequests, removeRequest } from './pin-requests.js';
@@ -99,13 +101,6 @@ function checkPreorderDate(raw) {
   if (date < today) return { error: 'past' };
   if (date > String(Number(today.slice(0, 4)) + 2) + today.slice(4)) return { error: 'too far' };
   return { date };
-}
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), {
-    status: status || 200,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
-  });
 }
 
 export function adminEmails(env) {
@@ -383,13 +378,13 @@ export async function admin(request, env, fetchFn = fetch) {
       const body = await readJson(request);
       if (typeof body.id !== 'string' || !/^[A-Za-z0-9]{10,64}$/.test(body.id)) return json({ error: 'bad id' }, 400);
       let o;
-      try { o = (await squareCall(env, 'GET', '/v2/orders/' + body.id, null, fetchFn)).order; } catch (e) { return json({ error: 'no such order' }, 404); }
+      try { o = (await square(env, 'GET', '/v2/orders/' + body.id, null, fetchFn)).order; } catch (e) { return json({ error: 'no such order' }, 404); }
       if (!o) return json({ error: 'no such order' }, 404);
       const ids = emojiPhotoIds(o.metadata);
       await deleteEmojiPhotos(env, ids, fetchFn);
       // off the order too, so /admin stops showing them
       if (ids.length) {
-        await squareCall(env, 'PUT', '/v2/orders/' + body.id, {
+        await square(env, 'PUT', '/v2/orders/' + body.id, {
           order: { location_id: env.SQUARE_LOCATION_ID, version: o.version },
           fields_to_clear: ['metadata.emoji_photos', 'metadata.emoji_photos_2']
         }, fetchFn);

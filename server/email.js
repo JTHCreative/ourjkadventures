@@ -66,6 +66,11 @@ async function post(env, path, body, idempotencyKey, fetchFn) {
   throw e;
 }
 
+// one email to one person. m: { subject, text, html }, from any of the ...Email functions
+export function sendOne(env, to, m, idempotencyKey, fetchFn = fetch) {
+  return sendBatch(env, [{ to, subject: m.subject, text: m.text, html: m.html }], idempotencyKey, fetchFn);
+}
+
 // Sends up to 100 emails in one go, all or none. The idempotency key means that if the same batch is sent twice
 // within a day (a retry after a hiccup), Resend sends it only once. Callers keep to emailsLeftToday themselves.
 export async function sendBatch(env, messages, idempotencyKey, fetchFn = fetch) {

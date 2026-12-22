@@ -4,6 +4,7 @@
 //   DELETE /api/account          deletes the folder, its order notes, their registered pins, their reviews and the login. Needs a sign-in from the last 5 minutes.
 //   GET    /api/account/orders   paid orders placed while signed in, read from Square
 
+import { json } from './reply.js';
 import {
   configured, userFromRequest, firestoreGet, firestoreCreate, firestoreUpdate, firestoreList, firestoreDelete, firestoreCommit, deleteAuthUser
 } from './firebase.js';
@@ -13,13 +14,6 @@ import { isAdmin } from './admin.js';
 import { forgetCollection } from './codes.js';
 
 const RECENT_SIGN_IN = 5 * 60; // seconds
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), {
-    status: status || 200,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
-  });
-}
 
 // names: trimmed, no control characters or angle brackets, at most 40 characters
 export function cleanName(s) {
