@@ -86,7 +86,9 @@ export async function mediaRoute(request, env, fetchFn = fetch) {
     if (!isPhotoId(id) || !photosOn(env) || !configured(env)) return new Response('not found', { status: 404 });
     try {
       // only a photo still on the list: a removed one stops showing straight away, even if the file lingers
-      if (!(await ownerMedia(env, fetchFn)).some((p) => p.id === id)) return new Response('not found', { status: 404 });
+      // not on this server's list? it may have been uploaded through another one since: ask for that one photo's record
+      const listed = mediaCache.list && Date.now() < mediaCache.until && mediaCache.list.some((p) => p.id === id);
+      if (!listed && !(await firestoreGet(env, FOLDER + '/' + id, fetchFn))) return new Response('not found', { status: 404 });
       return photoResponse(env, id, 'public, max-age=3600', FOLDER);
     } catch (e) {
       console.log('media photo error', e.message);

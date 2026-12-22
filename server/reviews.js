@@ -30,6 +30,7 @@ export const GUEST_PER_DAY = 5;
 export const FEATURED = 6;
 const MAX_BODY = 4 * 1024 * 1024; // four photos as text, with room to spare
 const CACHE_MS = 10 * 60 * 1000; // approved reviews are re-read at most every 10 minutes per server
+const PHOTO_RECHECK_MS = 60 * 1000;
 
 let approvedCache = { list: null, until: 0 };
 
@@ -65,8 +66,9 @@ function displayName(doc) {
   return last ? first + ' ' + last[0] + '.' : first;
 }
 
-async function approved(env, fetchFn) {
-  if (approvedCache.list && Date.now() < approvedCache.until) return approvedCache.list;
+// maxAge: how old a remembered list will do, when ten minutes is too old
+async function approved(env, fetchFn, maxAge = CACHE_MS) {
+  if (approvedCache.list && Date.now() < approvedCache.until - CACHE_MS + maxAge) return approvedCache.list;
   const list = (await firestoreQuery(env, 'reviews', { status: 'approved' }, 1000, fetchFn))
     .filter((r) => r.rating >= 1 && r.rating <= 5)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -281,7 +283,9 @@ export async function claimGuestReviews(env, user, fetchFn = fetch) {
     if (!(await firestoreGet(env, to, fetchFn))) {
       await firestoreSet(env, to, {
         slug: r.slug, uid: user.sub, rating: r.rating, text: r.text || '', photos: r.photos || '', name: r.name, status: r.status,
-        createdAt: new Date(r.createdAt), updatedAt: new Date()
+        createdAt: new Date(r.createdAt), updatedAt: new Date(),
+        // picked for the home page while it was a guest's: it stays picked
+        ...(r.homePage === true ? { homePage: true } : {})
       }, fetchFn);
       moved++;
     } else {
@@ -356,8 +360,10 @@ async function photo(request, env, url, fetchFn) {
   const id = url.searchParams.get('id');
   if (!isPhotoId(id) || !photosOn(env) || !configured(env)) return new Response('not found', { status: 404 });
   try {
-    const shown = (await approved(env, fetchFn)).some((r) => parsePhotos(r.photos).some((p) => p.id === id));
-    if (shown) return photoResponse(env, id, 'public, max-age=3600');
+    const listed = (list) => list.some((r) => parsePhotos(r.photos).some((p) => p.id === id));
+    // not on this server's list? the review may have been approved on another one since: look again, but at most once
+    // a minute, so made-up photo ids can't run up database reads
+    if (listed(await approved(env, fetchFn)) || listed(await approved(env, fetchFn, PHOTO_RECHECK_MS))) return photoResponse(env, id, 'public, max-age=3600');
     const slug = url.searchParams.get('slug');
     if (request.headers.get('Authorization') && slug && /^[a-z0-9-]{1,40}$/.test(slug)) {
       const user = await userFromRequest(request, env, fetchFn);
