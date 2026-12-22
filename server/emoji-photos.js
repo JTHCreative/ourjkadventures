@@ -79,18 +79,15 @@ export async function checkEmojiPhotos(env, raw, fetchFn = fetch) {
   if (!raw.length) return { ids: [] };
   if (!raw.every(isPhotoId) || new Set(raw).size !== raw.length) return { error: 'photos' };
   if (!emojiPhotosOn(env)) return { error: 'photos' };
-  for (const id of raw) {
-    const doc = await firestoreGet(env, docs(env) + '/' + id, fetchFn);
-    if (!doc || doc.attached === true) return { error: 'photos' };
-  }
+  const found = await Promise.all(raw.map((id) => firestoreGet(env, docs(env) + '/' + id, fetchFn)));
+  if (found.some((doc) => !doc || doc.attached === true)) return { error: 'photos' };
   return { ids: raw.slice() };
 }
 
 // the order is made (and paid, on our own checkout page): its photos are clipped to it, so they're kept
 export async function attachEmojiPhotos(env, ids, orderId, fetchFn = fetch) {
-  for (const id of ids) {
-    await firestoreUpdate(env, docs(env) + '/' + id, { attached: true, order: orderId, attachedAt: new Date() }, fetchFn);
-  }
+  const attachedAt = new Date();
+  await Promise.all(ids.map((id) => firestoreUpdate(env, docs(env) + '/' + id, { attached: true, order: orderId, attachedAt }, fetchFn)));
 }
 
 // photos no order took, two days on: gone from R2 and from the list
