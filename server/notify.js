@@ -75,8 +75,6 @@ export async function domainTakesMail(domain, fetchFn = fetch) {
 }
 
 /* ---------- the words, and how the email looks ---------- */
-// the pictures and the letterhead are shared by every email the site sends (server/email-look.js)
-export { emailImages };
 // is there an email picture for this product? (a new pin may not have one yet: then the email simply goes without)
 async function hasPicture(env, origin, slug) {
   try { return (await env.ASSETS.fetch(new Request(origin + '/assets/img/email/' + encodeURIComponent(slug) + '.png'))).ok; } catch (e) { return false; }
@@ -221,7 +219,7 @@ export async function notifySummary(env, origin, fetchFn = fetch) {
   for (const l of Object.values(people)) l.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const pics = emailImages(origin);
   const out = await Promise.all(items.filter((x) => people[x.slug]).map(async (p) => {
-    const pictures = { logo: pics.logo, product: (await hasPicture(env, origin, p.slug)) ? pics.product(p.slug) : null };
+    const pictures = { product: (await hasPicture(env, origin, p.slug)) ? pics.product(p.slug) : null };
     const preview = itsHereEmail(p, origin + productPath(p), origin + '/email.html?stop=...', pictures);
     return { slug: p.slug, name: productNoun(p), available: isAvailable(availability, p.slug), preorder: isPreorder(preorder, p.slug), waiting: rows[p.slug] || 0, emailed: emailed[p.slug] || 0, people: people[p.slug], preview };
   }));
@@ -251,7 +249,7 @@ export async function sendItsHere(env, origin, slug, fetchFn = fetch) {
 
   const link = origin + productPath(p);
   const pics = emailImages(origin);
-  const pictures = { logo: pics.logo, product: (await hasPicture(env, origin, slug)) ? pics.product(slug) : null };
+  const pictures = { product: (await hasPicture(env, origin, slug)) ? pics.product(slug) : null };
   const messages = [];
   for (const d of now) {
     const stopUrl = stopLink(origin, await stopCode(env, d.who));

@@ -5,7 +5,7 @@
 //   3. Square          the price and how many are on the shelf
 //   4. Firestore again whether the owner marked each product available (server/interest.js). One that isn't is
 //                      never for sale here; it carries its "i'm interested" tally instead. One on pre-order (being
-//                      made) is never for sale either, and shows no tally: only "email me when it's here"
+//                      made) is sold with its date, whatever the shelf says, and shows no tally
 // The result is kept for a minute, like reading the stock list once a minute instead of on every visit.
 //
 //   GET /api/catalog   for the website: products, sizes, prices, stock, whether the shop is open, and which

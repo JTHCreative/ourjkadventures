@@ -16,8 +16,8 @@
 //   GET  /api/admin/featured  products that could go in the shop's featured carousel, their stock, and the picks
 //   POST /api/admin/featured  { slugs: ["corgi", "aussie", ...] }  at most eight; a new pick must be in stock
 //   POST /api/admin/availability  { slug, available: true|false }  not available: off sale, shows "i'm interested"
-//   POST /api/admin/preorder  { slug, preorder: true|false, date: "2026-12-15" }  (the date is required to switch on)  pre-order: off sale (whatever the available switch says),
-//                             shows "being made now" and "email me when it's here", no "i'm interested"
+//   POST /api/admin/preorder  { slug, preorder: true|false, date: "2026-12-15" }  (the date is required to switch on)  pre-order (whatever the available switch says):
+//                             sold now, ships around its date. no "i'm interested"
 //   POST /api/admin/early  { slug, early: true|false }  collectors first: only accounts with a first look can buy it
 //   POST /api/admin/new    { slug, new: true|false }    a "new" bubble on the pin on the pup club board
 //   POST /api/admin/preorder-date  { slug, date: "2026-12-15" }  when a pre-order pin is expected in stock and shipping

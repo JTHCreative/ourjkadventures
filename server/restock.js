@@ -5,7 +5,7 @@
 // The address is used for that notice only.
 //
 //   POST /api/notify/back  { key, email }  -> { status: "added" | "already" | "limit" } or { error: "email" | "domain" | "key" | "in stock" }
-//   (owner, through server/admin.js) restockSummary and sendItsBack; removeRestock / restoreRestock for one address
+//   (owner, through server/admin.js) restockSummary and sendItsBack; removeRestock takes one address off
 //
 // Firestore, server only. "<mode>" is the Square mode, so practising never touches the real list:
 //   restock_<mode>/{key}_{who}   { key, slug, size, email, who, createdAt, sentAt? }   key with ":" as "." (aussie.large)
@@ -150,7 +150,7 @@ export async function sendItsBack(env, origin, key, fetchFn = fetch) {
   return { sent: now.length, left: waiting.length - now.length };
 }
 
-// the owner takes one address off a size's list (an old test, say), and can undo it
+// the owner takes one address off a size's list (an old test, say)
 export async function removeRestock(env, key, email, fetchFn = fetch) {
   const e = cleanEmail(email);
   if (!e || typeof key !== 'string') return { error: 'email', status: 400 };

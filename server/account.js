@@ -41,7 +41,7 @@ function publicView(user, doc, env) {
     phone: doc.phone || '',
     createdAt: doc.createdAt || null,
     charges: doc.charges || 0,
-    // every pin they've registered with a code card, for good (charges start over after a free pin)
+    // every pin they've registered with a code card, past ten too (charges stop at ten)
     pins: doc.lifetimeCharges || 0
   };
 }

@@ -39,8 +39,6 @@ const START = { x: 140 + OX, y: 680 + OY };
 
 const MARK_PIN = '<svg viewBox="0 0 34 46" aria-hidden="true" focusable="false"><path d="M17 45 C 12 36 2 28 2 17 A15 15 0 1 1 32 17 C 32 28 22 36 17 45 Z" fill="var(--accent)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/><circle cx="17" cy="17" r="6" fill="var(--cream-50)" stroke="var(--ink)" stroke-width="1.6"/></svg>';
 const MARK_CROWN = '<svg viewBox="0 0 40 66" aria-hidden="true" focusable="false"><path d="M7 14 L10 2 L16 9 L20 0 L24 9 L30 2 L33 14 Z" fill="var(--honey-400)" stroke="var(--honey-800)" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10" cy="2.5" r="2" fill="var(--balloon-500)"/><circle cx="20" cy="1" r="2" fill="var(--cobalt-700)"/><circle cx="30" cy="2.5" r="2" fill="var(--balloon-500)"/><path d="M20 65 C 14 54 3 45 3 33 A17 17 0 1 1 37 33 C 37 45 26 54 20 65 Z" fill="var(--honey-400)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="33" r="7.5" fill="var(--cream-50)" stroke="var(--honey-800)" stroke-width="1.8"/><path d="M20 29.5 l1.2 2.4 2.6 .4 -1.9 1.8 .5 2.6 -2.4 -1.3 -2.4 1.3 .5 -2.6 -1.9 -1.8 2.6 -.4 z" fill="var(--honey-600)"/></svg>';
-export const LEGEND_PIN = MARK_PIN;
-export const LEGEND_CROWN = MARK_CROWN;
 
 const TOOLS = '<div class="pm-tools">'
   + '<button class="pm-tool" type="button" data-zoom="in" aria-label="zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>'

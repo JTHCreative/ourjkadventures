@@ -1,8 +1,7 @@
 // j+k adventures: /api/square-webhook, Square's doorbell, and the "thank you for your order" email.
 //
-// When someone pays, Square sends a message here ("payment 123 for order 456 is completed"). That's how the
-// website knows an order was paid: the checkout page belongs to Square, so the website never sees the payment
-// happen. Then:
+// When someone pays, Square sends a message here ("payment 123 for order 456 is completed"). It rings for
+// every paid order, whether the buyer paid on our own checkout page or on Square's (the backup). Then:
 //   1. the buyer gets "thank you for your order" (once per order, however many times Square rings)
 //   2. on a gift order, the owner gets "a gift card to write" (server/owner-alerts.js)
 // and when the owner refunds an order in Square, the buyer gets "your refund is on its way" (server/refunds.js)
@@ -168,7 +167,6 @@ export async function squareWebhook(request, env, fetchFn = fetch) {
     }
   }
 
-  // later, this is also where the collector's path will count charges (docs/roadmap.md, phase 4)
   const payment = event && event.data && event.data.object && event.data.object.payment;
   if (!EVENTS.includes(event && event.type) || !payment || payment.status !== 'COMPLETED' || !isOrderId(payment.order_id)) {
     return json({ ok: true, ignored: true });
