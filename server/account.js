@@ -5,7 +5,7 @@
 //   GET    /api/account/orders   paid orders placed while signed in, read from Square
 
 import {
-  configured, userFromRequest, firestoreGet, firestoreCreate, firestoreUpdate, firestoreList, firestoreDelete, deleteAuthUser
+  configured, userFromRequest, firestoreGet, firestoreCreate, firestoreUpdate, firestoreList, firestoreDelete, firestoreCommit, deleteAuthUser
 } from './firebase.js';
 import { paidOrders } from './orders.js';
 import { deleteReviewsBy, claimGuestReviews } from './reviews.js';
@@ -78,9 +78,8 @@ export async function account(request, env, fetchFn = fetch) {
 
     if (request.method === 'DELETE') {
       if (!(user.auth_time > Date.now() / 1000 - RECENT_SIGN_IN)) return json({ error: 'sign in again' }, 403);
-      // Firestore does not remove a folder's contents with it, so clear the order notes first
-      const notes = await firestoreList(env, path + '/orders', 300, fetchFn);
-      for (const n of notes) await firestoreDelete(env, path + '/orders/' + encodeURIComponent(n.id), fetchFn);
+      // Firestore does not remove a folder's contents with it, so clear what's inside first: order notes, and the record of any pin on us they used
+      await Promise.all(['orders', 'redemptions', 'locks'].map((c) => emptyFolder(env, path + '/' + c, fetchFn)));
       await deleteReviewsBy(env, uid, fetchFn);
       // their registered pins go too. the code cards stay used: a card works once
       await forgetCollection(env, uid, fetchFn);
@@ -140,6 +139,16 @@ export async function account(request, env, fetchFn = fetch) {
     console.log('account error', e.message);
     return json({ error: 'unavailable' }, 503);
   }
+}
+
+// takes everything out of one of their folders, a drawer at a time
+async function emptyFolder(env, folder, fetchFn) {
+  const DRAWER = 300;
+  let rows;
+  do {
+    rows = await firestoreList(env, folder, DRAWER, fetchFn);
+    if (rows.length) await firestoreCommit(env, rows.map((r) => ({ remove: folder + '/' + encodeURIComponent(r.id), any: true })), fetchFn);
+  } while (rows.length === DRAWER);
 }
 
 // Called by checkout: a note in the buyer's folder that they started this Square order.
