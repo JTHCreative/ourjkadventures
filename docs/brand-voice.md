@@ -49,7 +49,7 @@ The about page is the reference for this voice:
 ## Design rules
 - Use the CSS variables in `styles.css`. Main ones: `--surface` (cream page), `--ink` (text), `--accent` (balloon red, primary buttons), `--honey` (tags, counts), `--cobalt` (links, focus ring), `--space-1`…`--space-8`, `--radius-sm/md/lg/pill`, `--shadow-card`.
 - EB Garamond for everything, except the reading text on `/checkout` and in the bag, which is Inter (headings, item names and prices there stay Garamond). Generous spacing. Paper-like grain on the page background.
-- One glowing "hero pin" per view at most (`.jka-glow`).
+- One glowing "hero pin" per view at most.
 - Buttons: `.jka-btn` (filled), `.jka-btn--quiet` (outline), `--sm` size.
 - Motion is gentle (hover wiggle, auto-rotate in 3D) and turns off under `prefers-reduced-motion`.
 - Must work at 360px wide with no horizontal scroll. Icon buttons always have an `aria-label`.
