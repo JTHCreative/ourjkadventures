@@ -2953,7 +2953,7 @@
     card.appendChild(art);
     // "3-pack" stays together on one line (a hyphen that doesn't break)
     card.appendChild(el('h2', 'sticker-name', p.name.replace('3-pack', '3\u2011pack')));
-    card.appendChild(el('p', 'caption sticker-what', p.picks ? 'three stickers, any three pups you like.' : 'three stickers of the ' + pupName(catalog.items[p.pup] || p) + '.'));
+    card.appendChild(el('p', 'caption sticker-what', p.picks ? 'three stickers, any three pups you like.' : p.about || 'three stickers of the ' + pupName(catalog.items[p.pup] || p) + '.'));
     card.appendChild(buyArea(p, 'jka-btn jka-btn--sm'));
     return card;
   }
