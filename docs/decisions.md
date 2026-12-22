@@ -1616,3 +1616,16 @@ The owner asked for the board's name under it on the living room wall, and a lit
 at the board and says to click it. The name used to show only in a bubble on hover, so the bubble came off, and so did "tap
 for a closer look." under the photo, which said the same as the card. The card is part of the board's link, says "tap" on
 touch screens, and holds still under reduced motion. It sits over the wall's next empty spot: move it when a second board hangs there.
+
+## A look through the server code (2026-12-22)
+The owner asked for bugs, waste and leftovers in the server code to be cleared out with nothing changing on the pages.
+- **One shared copy of repeated pieces**: answers to a page (`reply.js`), products.json and what we call each product, goldie
+  included (`products.js`), the per-connection daily limits (`visitor-limit.js`), every call to Square (`square()` in
+  `square.js`). A fix now lands everywhere at once. Use these in new code rather than writing another.
+- **Independent questions are asked together**, but the first Firestore read still goes alone where a page needs several:
+  it fetches the key the others reuse.
+- **An order counts as paid only if a payment went through** (`isPaid`, `moneyTaken`). Square keeps a declined card on the
+  order, and it used to look paid: an unpaid order could show in "orders to ship".
+- **After payment, the order's notes are written together.** Each only logs if it fails: the sale is done either way.
+- **Left alone on purpose**: the resting featured carousel, the Instagram check on `/admin`, error logs, and support for
+  older orders and cards. The daily-limit records aren't cleaned up yet: they're tiny, and a nightly job was offered, not asked for.
