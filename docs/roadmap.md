@@ -202,3 +202,5 @@ Worked in four parts on its own branch, each previewed by the owner before the n
 - [x] Terrier added as the 17th pup, coming soon, with its 3D model and sticker pack (2026-12-23)
 - [ ] Owner: when the terrier pin and stickers are made, link them in Square and switch them on (`setup/square.md`, "the terrier")
 
+- [x] Custom orders (2026-12-23): "want your own pup on a pin?" beside a smaller "request a breed" card leads to `/custom-order`, a form that emails the owner every answer with the photos attached, and lists it on `/admin`
+- [ ] Owner: after merging, send one test custom order, check the email and its photos arrive, reply to it to see it goes to the customer, then remove it on `/admin`

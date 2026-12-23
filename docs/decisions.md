@@ -1627,3 +1627,15 @@ other pups have. Its model comes from `scripts/svg-to-pin.py`, gold plated.
   sticker exists. It joins by itself when the terrier's own sticker pack is switched on.
 - **The board has a fifth row,** so it now holds still beside an open pup only on screens tall enough to show all of it
   (1000px, was 680px). On shorter ones it scrolls with the page, so the last row is never out of reach.
+
+## Custom orders: a form that emails us, not a checkout (2026-12-23)
+The owner asked for a card beside "request a breed" leading to a form for pins of someone's own dog: 50 pins or more,
+5 to 7 weeks, custom backing cards for $1 more a pin, and we write back to talk about the design. Like the order form a
+framer fills in at the counter: it gathers what's needed to start, but nothing is bought.
+- **It goes out as one email with the photos attached**, and replying writes to the customer. It's also kept on
+  `/admin`, so a request isn't lost if an email is. No form service, no new company, no new cost.
+- **Questions added to the owner's list**, because a design can't start or be priced without them: face or whole body,
+  breed, colors and markings, size, gold or silver, what goes on the backing cards, a date they need them by, the zip
+  code, and a tick that the photos are theirs to share. "not sure yet" is always a choice; the last few are optional.
+- **No price per pin on the page**: the owner hasn't set one. It says the price is talked over before anything is made.
+- A date sooner than seven weeks is allowed, and flagged to the owner in the email.

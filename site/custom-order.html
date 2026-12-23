@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>custom dog pins. j+k adventures</title>
+<meta name="description" content="turn your own dog into an enamel pin. tell j+k adventures about your pup, share a few photos and we'll design it with you. orders start at 50 pins.">
+<link rel="canonical" href="https://ourjkadventures.com/custom-order">
+<!-- what a shared link shows (messages, instagram, facebook): pictures from scripts/share-pictures.py -->
+<meta property="og:site_name" content="j+k adventures">
+<meta property="og:type" content="website">
+<meta property="og:title" content="custom dog pins. j+k adventures">
+<meta property="og:description" content="turn your own dog into an enamel pin. tell j+k adventures about your pup, share a few photos and we'll design it with you. orders start at 50 pins.">
+<meta property="og:url" content="https://ourjkadventures.com/custom-order">
+<meta property="og:image" content="https://ourjkadventures.com/assets/img/share/pup-club.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="five pup club enamel pins in a row: aussie, corgi, goldie, shiba and pug">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"home","item":"https://ourjkadventures.com/"},{"@type":"ListItem","position":2,"name":"shop","item":"https://ourjkadventures.com/shop"},{"@type":"ListItem","position":3,"name":"custom order"}]}</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo-link" href="/" aria-label="j+k adventures, home"><img class="logo" src="assets/img/logo.svg" width="400" height="220" alt="j+k adventures"></a>
+    <nav class="nav" aria-label="main">
+      <a href="/">home</a>
+      <a href="/about">about us</a>
+      <a href="/shop" aria-current="page">shop</a>
+      <a href="/contact">contact</a>
+      <a href="/account" data-account-link>sign in</a>
+      <button class="cart-btn" type="button" data-cart aria-label="open your bag">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>
+        <span class="cart-count" data-cart-count hidden>0</span>
+      </button>
+    </nav>
+  </div>
+</header>
+<main>
+
+<section class="section">
+  <div class="wrap narrow center">
+    <p class="crumb"><a href="/pup-club">&larr; back to the pup club</a></p>
+    <p class="eyebrow">custom orders</p>
+    <h1 class="display" style="margin-top:var(--space-2)">your pup, on a pin.</h1>
+    <p class="body-lg muted" style="margin-top:var(--space-4)">tell us about your dog and send us a few photos. we'll write back to your email to talk through the design with you, and we'll go over the price before anything is made. there's nothing to pay today.</p>
+  </div>
+  <div class="wrap pin-request custom-order">
+    <ul class="card clean custom-facts">
+      <li><strong>50 pins</strong> <span>is the smallest order</span></li>
+      <li><strong>5 to 7 weeks</strong> <span>turnaround time</span></li>
+      <li><strong>$1 a pin</strong> <span>to add custom backing cards</span></li>
+    </ul>
+    <!-- app.js (initCustomOrder) sends this to /api/custom-order (server/custom-orders.js) -->
+    <form class="card clean form" data-custom-form novalidate>
+      <h2 class="title">about you</h2>
+      <div class="field">
+        <label for="custom-name">your name</label>
+        <input id="custom-name" name="name" type="text" maxlength="60" autocomplete="name" required>
+      </div>
+      <div class="field">
+        <label for="custom-email">your email</label>
+        <span class="hint" id="custom-email-hint">this is where we'll write to you about the design. we won't add you to any list.</span>
+        <input id="custom-email" name="email" type="email" inputmode="email" autocomplete="email" aria-describedby="custom-email-hint" required>
+      </div>
+      <div class="field">
+        <label for="custom-company">company or group</label>
+        <span class="hint" id="custom-company-hint">optional. a rescue, a shop, a club, a team.</span>
+        <input id="custom-company" name="company" type="text" maxlength="80" autocomplete="organization" aria-describedby="custom-company-hint">
+      </div>
+
+      <h2 class="title">about your dog</h2>
+      <div class="field">
+        <label for="custom-dog">your dog's name</label>
+        <span class="hint" id="custom-dog-hint">more than one? list them all, and tell us below if they'd share a pin.</span>
+        <input id="custom-dog" name="dog" type="text" maxlength="80" autocomplete="off" aria-describedby="custom-dog-hint" required>
+      </div>
+      <!-- app.js puts the photo picker here -->
+      <div data-custom-photos></div>
+      <div class="field">
+        <label for="custom-style">what should the pin show?</label>
+        <select id="custom-style" name="style">
+          <option value="face">their face, like our pup club pins</option>
+          <option value="body">their whole body</option>
+          <option value="unsure">not sure yet</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="custom-notes">tell us about them, and what we should get just right</label>
+        <span class="hint" id="custom-notes-hint">their breed or mix, true colors and markings, and anything to add to the pin, like a bandana, a favorite toy, a name or a date.</span>
+        <textarea id="custom-notes" name="notes" rows="5" maxlength="1500" aria-describedby="custom-notes-hint" placeholder="biscuit is a corgi mix with one floppy ear and a white heart on her chest. she's never without her yellow bandana!" required></textarea>
+      </div>
+
+      <h2 class="title">about the pins</h2>
+      <div class="field">
+        <label for="custom-quantity">how many pins?</label>
+        <span class="hint" id="custom-quantity-hint">50 or more.</span>
+        <input id="custom-quantity" name="quantity" type="number" inputmode="numeric" min="50" max="10000" step="1" value="50" aria-describedby="custom-quantity-hint" required>
+      </div>
+      <div class="field">
+        <label for="custom-size">how big, across?</label>
+        <select id="custom-size" name="size">
+          <option value="1.25">1.25 inches, like our pup club pins</option>
+          <option value="1.5">1.5 inches</option>
+          <option value="2">2 inches</option>
+          <option value="unsure">not sure yet</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="custom-plating">which metal?</label>
+        <span class="hint" id="custom-plating-hint">the color of the outline and the back.</span>
+        <select id="custom-plating" name="plating" aria-describedby="custom-plating-hint">
+          <option value="gold">gold</option>
+          <option value="silver">silver</option>
+          <option value="unsure" selected>not sure yet</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="gift-tick"><input type="checkbox" name="cards" aria-describedby="custom-cards-cost"> <span>add custom backing cards</span></label>
+        <span class="hint" id="custom-cards-cost" data-custom-cards-cost>the printed card each pin sits on. an extra $1 per pin.</span>
+      </div>
+      <div class="field" data-custom-card-notes hidden>
+        <label for="custom-card-notes">what would you like on the cards?</label>
+        <span class="hint" id="custom-card-notes-hint">optional. a name, a few words, your logo or your colors. we can sort out the files by email.</span>
+        <textarea id="custom-card-notes" name="card_notes" rows="3" maxlength="500" aria-describedby="custom-card-notes-hint"></textarea>
+      </div>
+      <div class="field">
+        <label for="custom-need-by">do you need them by a certain day?</label>
+        <span class="hint" id="custom-need-by-hint">optional. pins take 5 to 7 weeks, so let us know if they're for a wedding, a fundraiser or a birthday.</span>
+        <input id="custom-need-by" name="need_by" type="date" aria-describedby="custom-need-by-hint">
+      </div>
+      <div class="field">
+        <label for="custom-zip">zip code they're going to</label>
+        <span class="hint" id="custom-zip-hint">optional. it helps us work out shipping. we ship within the u.s. only.</span>
+        <input id="custom-zip" name="zip" type="text" inputmode="numeric" maxlength="10" autocomplete="postal-code" aria-describedby="custom-zip-hint">
+      </div>
+      <div class="field">
+        <label class="gift-tick"><input type="checkbox" name="rights" required> <span>these photos are mine, or i have permission to use them, and it's okay for you to draw from them.</span></label>
+      </div>
+      <!-- people never see this box; robots fill it in, and server/custom-orders.js quietly drops what they send -->
+      <div class="sr-only" aria-hidden="true">
+        <label for="custom-website">leave this empty</label>
+        <input id="custom-website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+      <p class="form-msg" role="status" data-custom-msg hidden></p>
+      <button class="jka-btn" type="submit">send it to us</button>
+      <p class="caption">sending this doesn't place an order. we'll reach out to your email to talk about the design first.</p>
+    </form>
+    <div class="card clean pin-request-thanks" data-custom-thanks tabindex="-1" hidden>
+      <p class="eyebrow">got it</p>
+      <p class="body-lg">thank you! we can't wait to meet <span data-custom-dog>your pup</span>.</p>
+      <p class="muted">we'll write to <strong data-custom-mail>your email</strong> to talk about the design. if you don't hear from us, check your spam folder or write to us at <a href="mailto:support@ourjkadventures.com">support@ourjkadventures.com</a>.</p>
+      <div class="pin-request-actions">
+        <a class="jka-btn jka-btn--quiet" href="/pup-club">back to the pup club</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="links">
+      <a href="/shop">shop</a>
+      <a href="/about">about us</a>
+      <a href="/contact">contact</a>
+      <a href="https://www.instagram.com/ourjkadventures/" target="_blank" rel="noopener">instagram</a>
+      <a href="mailto:support@ourjkadventures.com">email</a>
+      <a href="/privacy">privacy</a>
+    </div>
+    <p class="caption">&copy; 2026 j+k adventures.</p>
+  </div>
+</footer>
+<script src="assets/app.js"></script>
+</body>
+</html>

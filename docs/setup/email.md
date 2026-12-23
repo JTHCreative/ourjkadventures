@@ -24,6 +24,7 @@ cream card, a lowercase heading, a red button, signed justin and kitty (`server/
 | "a review is waiting" | you (`ADMIN_EMAILS`) | someone leaves a review. at most 10 a day | this page |
 | "a gift card to write" | you (`ADMIN_EMAILS`) | a gift order is paid | this page, and the payment webhook |
 | "a pin request" | you (`ADMIN_EMAILS`) | someone asks for a pin on the pin request page. at most 10 a day | this page |
+| "a custom order" | you (`ADMIN_EMAILS`), with their photos attached. your reply goes to them | someone sends the custom order form. at most 20 a day | this page |
 
 Square sends its own receipt when someone pays, and Firebase sends "the email on your account changed" to an old
 address after a change. Those two are set up in Square and Firebase.
