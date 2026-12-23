@@ -19,7 +19,7 @@ import { photosOn, parsePhotos, photoString, readPhoto, newPhotoId, storePhotos,
 import { approvedReviewPhotos } from './reviews.js';
 
 export const MAX_MEDIA_PER_PRODUCT = 50; // was 24 until 2026-11-09
-// the whole list is read in one go: 50 a product for all 17 products is 850, so this leaves room for new products
+// the whole list is read in one go: 50 a product for all 35 products is 1,750, so this leaves room for new products
 const MAX_LISTED = 2000;
 const MAX_ALT = 150;
 // each Cloudflare location keeps its own copy of the owner's list, and an upload only refreshes the copy where it

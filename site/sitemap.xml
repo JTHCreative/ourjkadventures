@@ -37,6 +37,7 @@
     <image:image><image:loc>https://ourjkadventures.com/assets/img/pins/pug.webp</image:loc></image:image>
     <image:image><image:loc>https://ourjkadventures.com/assets/img/pins/rottweiler.webp</image:loc></image:image>
     <image:image><image:loc>https://ourjkadventures.com/assets/img/pins/shiba.webp</image:loc></image:image>
+    <image:image><image:loc>https://ourjkadventures.com/assets/img/pins/terrier.webp</image:loc></image:image>
     <image:image><image:loc>https://ourjkadventures.com/assets/img/pins/yorkie.webp</image:loc></image:image>
   </url>
   <url>
@@ -113,6 +114,11 @@
     <loc>https://ourjkadventures.com/pup-club/shiba</loc>
     <lastmod>2026-12-21</lastmod>
     <image:image><image:loc>https://ourjkadventures.com/assets/img/pins/shiba.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://ourjkadventures.com/pup-club/terrier</loc>
+    <lastmod>2026-12-23</lastmod>
+    <image:image><image:loc>https://ourjkadventures.com/assets/img/pins/terrier.webp</image:loc></image:image>
   </url>
   <url>
     <loc>https://ourjkadventures.com/pup-club/yorkie</loc>

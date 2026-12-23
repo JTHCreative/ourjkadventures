@@ -9,7 +9,7 @@
   var CONTACT_EMAIL = 'support@ourjkadventures.com';
   var PIN_IMG = {};
   ['aussie', 'beagle', 'cavalier', 'corgi', 'dachshund', 'doodle', 'french-bulldog', 'german-shepherd', 'golden', 'husky',
-    'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'yorkie'].forEach(function (s) {
+    'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'terrier', 'yorkie'].forEach(function (s) {
     // ?v= changes whenever pin pictures are redone, so browsers don't keep showing an old one for a week (see _headers)
     PIN_IMG[s] = 'assets/img/pins/' + s + '.webp?v=9';
     // its sticker pack shows the same pup's drawing until there are photos of the packs
@@ -698,12 +698,12 @@
 
   /* ---------- the shop ---------- */
   var PUP_ORDER = ['aussie', 'beagle', 'cavalier', 'corgi', 'dachshund', 'doodle', 'french-bulldog', 'german-shepherd', 'golden',
-    'husky', 'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'yorkie'];
+    'husky', 'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'terrier', 'yorkie'];
   var PUP_BREED = {
     'aussie': 'australian shepherd', 'beagle': 'beagle', 'cavalier': 'cavalier king charles spaniel', 'corgi': 'corgi',
     'dachshund': 'dachshund', 'doodle': 'doodle', 'french-bulldog': 'french bulldog', 'german-shepherd': 'german shepherd', 'golden': 'golden retriever',
     'husky': 'siberian husky', 'pit-bull': 'pit bull', 'pomeranian': 'pomeranian', 'pug': 'pug',
-    'rottweiler': 'rottweiler', 'shiba': 'shiba inu', 'yorkie': 'yorkshire terrier'
+    'rottweiler': 'rottweiler', 'shiba': 'shiba inu', 'terrier': 'terrier', 'yorkie': 'yorkshire terrier'
   };
 
   // "$12", not "$12.00" (a price with cents keeps them)
@@ -1630,7 +1630,7 @@
 
   /* ---------- see in 3D ---------- */
   var MODEL_3D = {};
-  ['aussie', 'beagle', 'corgi', 'dachshund', 'doodle', 'german-shepherd', 'golden', 'husky', 'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba'].forEach(function (s) {
+  ['aussie', 'beagle', 'corgi', 'dachshund', 'doodle', 'german-shepherd', 'golden', 'husky', 'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'terrier'].forEach(function (s) {
     // ?v= changes whenever the model files are redone: /assets/3d/ is cached as never-changing (see _headers)
     MODEL_3D[s] = 'assets/3d/' + s + '.glb?v=10';
   });

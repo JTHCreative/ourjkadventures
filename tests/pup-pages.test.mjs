@@ -76,7 +76,7 @@ test('pup-club.html still has every spot the worker fills in, once each', () => 
 });
 
 test('every pup has a breed, its few sentences and a search description, and none of them name a price', () => {
-  assert.equal(pups.length, 16);
+  assert.equal(pups.length, 17);
   for (const p of pups) {
     assert.ok(p.breed && p.about && p.summary, p.slug);
     assert.ok(p.summary.length >= 70 && p.summary.length <= 160, p.slug + ': summary is ' + p.summary.length + ' characters');

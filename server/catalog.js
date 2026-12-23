@@ -20,7 +20,7 @@
 import { configured, firestoreGet, firestoreSet } from './firebase.js';
 import { isShopOpen } from './shop.js';
 import { squareConfigured, squareMode, getVariations, getModifiers, stockCounts } from './square.js';
-import { readShopStates, isAvailable, isPreorder, isEarly, isNew, readTallies } from './interest.js';
+import { readShopStates, isAvailable, isPreorder, isEarly, isNew, readTallies, STARTS_OFF } from './interest.js';
 import { preorderDateFor } from './preorder-words.js';
 import { emailConfigured } from './email.js';
 import { stateList, GIFT_MAX } from './ship-to.js';
@@ -155,7 +155,7 @@ async function build(env, origin, fetchFn) {
       const v = variations[links[k.key]];
       if (!v || !v.sellable || v.price_cents === null) continue;
       const stock = onPreorder ? PREORDER_MAX : v.marked_sold_out ? 0 : (counts[v.id] || 0);
-      const addons = p.picks ? pickGroups(products, p.picks) : addonsFor(p, v, modifiers);
+      const addons = p.picks ? pickGroups(products, p.picks, availability) : addonsFor(p, v, modifiers);
       byKey[k.key] = { variation_id: v.id, price_cents: v.price_cents, currency: v.currency, stock, marked_sold_out: onPreorder ? false : v.marked_sold_out, slug: p.slug, size: k.size, kind: p.kind, ...(onPreorder ? { preorder: true } : {}), ...(collectorsFirst ? { early: true } : {}), ...(addons.length ? { addons } : {}) };
       // how big the pin is across, in inches (products.json: its own "inches", or "pin_inches" for every pin)
       const inches = (p.inches && p.inches[k.size]) || (p.kind === 'pin' && products.pin_inches && products.pin_inches[k.size]) || 0;
@@ -222,10 +222,13 @@ export function addonsFor(p, v, modifiers) {
 // a pack the buyer fills: "picks": 3 in products.json is three choices of pup ("first pup", "second pup", "third pup"),
 // each any pup club pin's breed (repeats are fine), at no extra cost. they work like add-ons, but there's no Square
 // modifier behind them: they ride on the order line as a note ("picks: aussie, corgi, shiba"), so the owner knows
-// what to pack. like a pick-and-mix counter where the bag costs the same whatever goes in it
+// what to pack. like a pick-and-mix counter where the bag costs the same whatever goes in it.
+// a pup whose own sticker pack hasn't come out yet (STARTS_OFF in interest.js) can't be picked until the owner switches
+// that pack on, so nobody pays for a sticker that doesn't exist
 const PICK_WORDS = ['first', 'second', 'third', 'fourth', 'fifth'];
-export function pickGroups(products, count) {
-  const pups = (products.items || []).filter((x) => x.kind === 'pin' && x.series === 'pup-club')
+export function pickGroups(products, count, availability = {}) {
+  const notOutYet = (slug) => STARTS_OFF.has(slug + '-stickers') && !isAvailable(availability, slug + '-stickers');
+  const pups = (products.items || []).filter((x) => x.kind === 'pin' && x.series === 'pup-club' && !notOutYet(x.slug))
     .map((x) => ({ id: x.slug, name: x.slug === 'golden' ? 'goldie' : x.name, price_cents: 0, pick: true }));
   const n = Math.max(0, Math.min(PICK_WORDS.length, Math.floor(Number(count) || 0)));
   return Array.from({ length: n }, (_, i) => ({ id: 'p' + (i + 1), name: PICK_WORDS[i] + ' pup', none: 'pick a pup', pick: true, choices: pups }));

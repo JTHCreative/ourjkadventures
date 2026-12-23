@@ -18,7 +18,7 @@
 //
 // Firestore, all server only (firestore.rules blocks browsers). "<mode>" is the Square mode, so practising in the
 // sandbox never touches the real tallies:
-//   settings/available_<mode>          { aussie: true, corgi: false, ... }   missing means available
+//   settings/available_<mode>          { aussie: true, corgi: false, ... }   missing means available (but see STARTS_OFF)
 //   settings/preorder_<mode>           { corgi: true, ... }                   missing means not on pre-order
 //   settings/early_<mode>              { corgi: true, ... }                   collectors first: only accounts with a
 //                                                                             first look can buy it
@@ -48,14 +48,20 @@ function votes(env) { return 'interest_votes_' + squareMode(env); }
 function ips(env) { return 'interest_ips_' + squareMode(env); }
 
 /* ---------- available or not (set by the owner) ---------- */
-// { corgi: false, ... }. Anything not saved as false counts as available, so new products behave as before.
+// { corgi: false, ... }. Anything not saved counts as available, except the ones in STARTS_OFF below.
 export async function readAvailability(env, fetchFn = fetch) {
   const doc = (await firestoreGet(env, availableDoc(env), fetchFn)) || {};
   const out = {};
   for (const [k, v] of Object.entries(doc)) if (typeof v === 'boolean') out[k] = v;
   return out;
 }
-export function isAvailable(availability, slug) { return !availability || availability[slug] !== false; }
+export function isAvailable(availability, slug) {
+  const set = availability ? availability[slug] : undefined;
+  return typeof set === 'boolean' ? set : !STARTS_OFF.has(slug);
+}
+// Products added to the site before they exist: they start out switched off ("coming soon", with the "i'm interested"
+// button) without anyone touching /admin. Once the owner flips the available switch, the switch is what counts.
+export const STARTS_OFF = new Set(['terrier', 'terrier-stickers']);
 
 export async function setAvailable(env, slug, available, fetchFn = fetch) {
   const doc = await readAvailability(env, fetchFn);
