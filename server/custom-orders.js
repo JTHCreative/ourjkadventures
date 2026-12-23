@@ -18,7 +18,9 @@
 
 import { configured, firestoreGet, firestoreSet, firestoreList, firestoreCommit } from './firebase.js';
 import { squareMode } from './square.js';
-import { scramble, cleanDate } from './interest.js';
+import { cleanDate } from './interest.js';
+import { json } from './reply.js';
+import { visitorLimit } from './visitor-limit.js';
 import { cleanEmail, domainTakesMail } from './notify.js';
 import { cleanWords } from './pin-requests.js';
 import { photosOn, readPhoto, newPhotoId, storePhotos, deletePhotos, photoResponse, isPhotoId } from './photos.js';
@@ -44,10 +46,6 @@ export const PLATINGS = { gold: 'gold', silver: 'silver', unsure: 'not sure yet'
 const list = (env) => 'custom_orders_' + squareMode(env);
 const ips = (env) => 'custom_order_ips_' + squareMode(env);
 const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-}
 
 // everything but the photos: { value } or { error: "<field>" }
 export function cleanCustomOrder(body, today = new Date().toISOString().slice(0, 10)) {
@@ -125,11 +123,8 @@ async function addCustomOrder(env, request, body, fetchFn) {
   // the hidden box was filled in: a robot. it hears the same "thank you" a person would, and nothing is kept
   if (typeof body.website === 'string' && body.website.trim()) return [{ status: 'added' }];
 
-  const day = new Date().toISOString().slice(0, 10);
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const ipPath = ips(env) + '/' + (await scramble(env, 'custom-order-ip|' + day + '|' + ip));
-  const fromHere = await firestoreGet(env, ipPath, fetchFn);
-  if (fromHere && fromHere.count >= CUSTOM_PER_DAY) return [{ status: 'limit' }];
+  const fromHere = await visitorLimit(env, request, { folder: ips(env), label: 'custom-order-ip', max: CUSTOM_PER_DAY }, fetchFn);
+  if (fromHere.reached) return [{ status: 'limit' }];
 
   const o = clean.value;
   if ((await domainTakesMail(o.email.split('@')[1], fetchFn)) === false) return [{ error: 'domain' }];
@@ -147,7 +142,7 @@ async function addCustomOrder(env, request, body, fetchFn) {
     throw e;
   }
   // saved from here on: whatever goes wrong below, it's on /admin and the person is thanked
-  try { await firestoreCommit(env, [{ add: ipPath, field: 'count', data: { day } }], fetchFn); } catch (e) { console.log('custom order count', e.message); }
+  try { await fromHere.count(); } catch (e) { console.log('custom order count', e.message); }
   await alertCustomOrder(env, new URL(request.url).origin, { id, ...o, lines: customOrderLines(o), photos }, fetchFn);
   return [{ status: 'added' }];
 }

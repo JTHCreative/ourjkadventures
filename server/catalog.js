@@ -5,7 +5,7 @@
 //   3. Square          the price and how many are on the shelf
 //   4. Firestore again whether the owner marked each product available (server/interest.js). One that isn't is
 //                      never for sale here; it carries its "i'm interested" tally instead. One on pre-order (being
-//                      made) is never for sale either, and shows no tally: only "email me when it's here"
+//                      made) is sold with its date, whatever the shelf says, and shows no tally
 // The result is kept for a minute, like reading the stock list once a minute instead of on every visit.
 //
 //   GET /api/catalog   for the website: products, sizes, prices, stock, whether the shop is open, and which
@@ -17,6 +17,7 @@
 // a modifier on the linked Square item, matched by name, like the oat milk button on a coffee shop's till. A choice
 // with no matching modifier in Square isn't offered, so nothing is ever sold at a price Square doesn't know.
 
+import { siteProducts, productName } from './products.js';
 import { configured, firestoreGet, firestoreSet } from './firebase.js';
 import { isShopOpen } from './shop.js';
 import { squareConfigured, squareMode, getVariations, getModifiers, stockCounts } from './square.js';
@@ -39,12 +40,6 @@ function linksDoc(env) { return 'settings/square_' + squareMode(env); }
 // the featured picks follow the Square mode too, so practising in the sandbox never changes the real shop
 function featuredDoc(env) { return 'settings/featured_' + squareMode(env); }
 
-export async function siteProducts(env, origin) {
-  const res = await env.ASSETS.fetch(new Request(new URL('/products.json', origin)));
-  if (!res.ok) throw new Error('products.json ' + res.status);
-  return res.json();
-}
-
 // every key the website could sell: [{ key, slug, size, name, kind, series }]
 export function siteKeys(products) {
   const out = [];
@@ -64,7 +59,7 @@ export async function readLinks(env, fetchFn = fetch) {
 
 export async function saveLinks(env, links, fetchFn = fetch) {
   await firestoreSet(env, linksDoc(env), links, fetchFn);
-  cache = { value: null, until: 0, mode: null };
+  forgetCatalog();
 }
 
 // the owner's featured picks, in the order chosen. Firestore keeps them as one line, "corgi,aussie"
@@ -76,7 +71,7 @@ export async function readFeatured(env, fetchFn = fetch) {
 
 export async function saveFeatured(env, slugs, who, fetchFn = fetch) {
   await firestoreSet(env, featuredDoc(env), { slugs: slugs.join(','), updatedAt: new Date(), updatedBy: who || '' }, fetchFn);
-  cache = { value: null, until: 0, mode: null };
+  forgetCatalog();
 }
 
 // how many of a product are on the shelf, all sizes together. a pin on pre-order has none on the shelf yet
@@ -89,28 +84,43 @@ export function stockOf(item) {
 // the bag and checkout treat this as its "stock"
 export const PREORDER_MAX = 20;
 
+// The questions that don't depend on each other are asked together, like one trip to the back room with a list
+// instead of a trip per item. The open sign comes first, on its own: it also fetches the server's key to Firestore,
+// which the rest then share.
 async function build(env, origin, fetchFn) {
-  const products = await siteProducts(env, origin);
-  const open = await isShopOpen(env, fetchFn);
+  const [products, open] = await Promise.all([siteProducts(env, origin), isShopOpen(env, fetchFn)]);
+  // nice to have: if one can't be read, the shop carries on without it
+  const orElse = (what, asked, fallback) => asked.catch((e) => { console.log(what + ': ' + e.message); return fallback; });
   let links = {};
   let variations = {};
   let counts = {};
-  let availability = {};
-  let preorder = {};
-  let dates = {};
-  let early = {};
-  let fresh = {};
+  let states = {};
   let modifiers = [];
+  let tallies = {};
+  let featured = [];
   let ok = true;
   try {
     if (configured(env)) {
-      links = await readLinks(env, fetchFn);
-      ({ available: availability, preorder, dates, early, fresh } = await readShopStates(env, fetchFn));
+      [links, states, featured] = await Promise.all([
+        readLinks(env, fetchFn), readShopStates(env, fetchFn), orElse('featured', readFeatured(env, fetchFn), [])
+      ]);
+      // the "i'm interested" tallies only show on products that aren't in the shop yet: nothing waiting, nothing to read.
+      // if they can't be read, the buttons still work and the counts read 0
+      const waiting = (products.items || []).some((p) => !isAvailable(states.available, p.slug) && !isPreorder(states.preorder, p.slug));
+      if (waiting) tallies = orElse('interest', readTallies(env, fetchFn), {});
     }
     const ids = [...new Set(Object.values(links))];
     if (ids.length && squareConfigured(env)) {
       variations = await getVariations(env, ids, fetchFn);
-      counts = await stockCounts(env, Object.keys(variations), fetchFn);
+      // the add-ons' prices: the modifier lists on the Square items of products that offer add-ons. if they can't be
+      // read, the products are still for sale, just without add-ons
+      const addonSlugs = new Set((products.items || []).filter((p) => Array.isArray(p.addons) && p.addons.length).map((p) => p.slug));
+      const listIds = [...new Set(siteKeys(products).filter((k) => addonSlugs.has(k.slug))
+        .flatMap((k) => (variations[links[k.key]] && variations[links[k.key]].modifier_lists) || []))];
+      [counts, modifiers] = await Promise.all([
+        stockCounts(env, Object.keys(variations), fetchFn),
+        listIds.length ? orElse('add-ons', getModifiers(env, listIds, fetchFn), []) : []
+      ]);
     }
   } catch (e) {
     // Square or Firestore is resting: the shelf shows everything as sold out until it answers again
@@ -118,24 +128,8 @@ async function build(env, origin, fetchFn) {
     ok = false;
     links = {};
   }
-
-  // the add-ons' prices: the modifier lists on the Square items of products that offer add-ons. if they can't be
-  // read, the products are still for sale, just without add-ons
-  const addonSlugs = new Set((products.items || []).filter((p) => Array.isArray(p.addons) && p.addons.length).map((p) => p.slug));
-  const listIds = [...new Set(siteKeys(products).filter((k) => addonSlugs.has(k.slug))
-    .flatMap((k) => (variations[links[k.key]] && variations[links[k.key]].modifier_lists) || []))];
-  if (listIds.length) {
-    try { modifiers = await getModifiers(env, listIds, fetchFn); } catch (e) { console.log('add-ons: ' + e.message); }
-  }
-
-  // the tallies are only a nice-to-have: if they can't be read, the buttons still work and the counts read 0
-  let interest = {};
-  let rounds = {};
-  if (configured(env)) {
-    try {
-      for (const [slug, t] of Object.entries(await readTallies(env, fetchFn))) { interest[slug] = t.count; rounds[slug] = t.round; }
-    } catch (e) { console.log('interest: ' + e.message); }
-  }
+  tallies = await tallies;
+  const { available: availability = {}, preorder = {}, dates = {}, early = {}, fresh = {} } = states;
 
   const byKey = {};
   const items = (products.items || []).map((p) => {
@@ -167,9 +161,9 @@ async function build(env, origin, fetchFn) {
       ...(p.breed ? { breed: p.breed } : {}), ...(p.about ? { about: p.about } : {}),
       // a sticker pack: which pup it is, or how many pups the buyer picks (mix & match)
       ...(p.pup ? { pup: p.pup } : {}), ...(p.picks ? { picks: p.picks } : {}),
-      available, preorder: onPreorder, interest: available || onPreorder ? 0 : interest[p.slug] || 0,
+      available, preorder: onPreorder, interest: available || onPreorder ? 0 : (tallies[p.slug] || {}).count || 0,
       // which round of "i'm interested" this is: a browser's remembered vote from an earlier round no longer counts
-      interest_round: rounds[p.slug] || 0,
+      interest_round: (tallies[p.slug] || {}).round || 0,
       // when it's expected in stock and shipping, "2026-12-15". only while on pre-order with a date
       ...(preorderDate ? { preorder_date: preorderDate } : {}),
       ...(collectorsFirst ? { early: true } : {}),
@@ -179,10 +173,6 @@ async function build(env, origin, fetchFn) {
 
   // featured: the owner's picks that are on the shelf right now. a pick that sells out steps out of the carousel
   // and comes back by itself when it's restocked. a missing or unreadable list just means no carousel
-  let featured = [];
-  if (configured(env)) {
-    try { featured = await readFeatured(env, fetchFn); } catch (e) { console.log('featured: ' + e.message); }
-  }
   const inStock = new Set(items.filter((p) => stockOf(p) > 0).map((p) => p.slug));
   featured = featured.filter((slug) => inStock.has(slug)).slice(0, MAX_FEATURED);
 
@@ -229,7 +219,7 @@ const PICK_WORDS = ['first', 'second', 'third', 'fourth', 'fifth'];
 export function pickGroups(products, count, availability = {}) {
   const notOutYet = (slug) => STARTS_OFF.has(slug + '-stickers') && !isAvailable(availability, slug + '-stickers');
   const pups = (products.items || []).filter((x) => x.kind === 'pin' && x.series === 'pup-club' && !notOutYet(x.slug))
-    .map((x) => ({ id: x.slug, name: x.slug === 'golden' ? 'goldie' : x.name, price_cents: 0, pick: true }));
+    .map((x) => ({ id: x.slug, name: productName(x), price_cents: 0, pick: true }));
   const n = Math.max(0, Math.min(PICK_WORDS.length, Math.floor(Number(count) || 0)));
   return Array.from({ length: n }, (_, i) => ({ id: 'p' + (i + 1), name: PICK_WORDS[i] + ' pup', none: 'pick a pup', pick: true, choices: pups }));
 }
@@ -343,4 +333,4 @@ export function noteInterest(slug, count) {
 }
 
 // for tests
-export function _resetCatalogCache() { cache = { value: null, until: 0, mode: null }; }
+export function _resetCatalogCache() { forgetCatalog(); }

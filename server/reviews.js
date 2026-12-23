@@ -18,9 +18,12 @@
 // until the owner approves it on /admin (or hides it: kept, never shown). See docs/setup/reviews.md.
 // The ratings shown are never filtered by stars: only the home page picks out the 4 and 5 star ones.
 
-import { configured, userFromRequest, firestoreGet, firestoreSet, firestoreUpdate, firestoreQuery, firestoreDelete, firestoreCommit } from './firebase.js';
+import { visitorLimit } from './visitor-limit.js';
+import { siteProducts, productNoun } from './products.js';
+import { json, publicJson } from './reply.js';
+import { configured, userFromRequest, firestoreGet, firestoreSet, firestoreUpdate, firestoreQuery, firestoreDelete } from './firebase.js';
 import { scramble } from './interest.js';
-import { cleanEmail, domainTakesMail, productNoun } from './notify.js';
+import { cleanEmail, domainTakesMail } from './notify.js';
 import { alertReview } from './owner-alerts.js';
 import { photosOn, parsePhotos, photoString, planPhotos, storePhotos, deletePhotos, photoResponse, isPhotoId } from './photos.js';
 
@@ -30,15 +33,10 @@ export const GUEST_PER_DAY = 5;
 export const FEATURED = 6;
 const MAX_BODY = 4 * 1024 * 1024; // four photos as text, with room to spare
 const CACHE_MS = 10 * 60 * 1000; // approved reviews are re-read at most every 10 minutes per server
+const PHOTO_RECHECK_MS = 60 * 1000;
 
 let approvedCache = { list: null, until: 0 };
-
-function json(body, status, cache) {
-  return new Response(JSON.stringify(body), {
-    status: status || 200,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': cache || 'no-store' }
-  });
-}
+function forgetApproved() { approvedCache = { list: null, until: 0 }; }
 
 // the note: no control characters (newlines are fine) or angle brackets, at most three lines in a row
 export function cleanText(s) {
@@ -65,8 +63,9 @@ function displayName(doc) {
   return last ? first + ' ' + last[0] + '.' : first;
 }
 
-async function approved(env, fetchFn) {
-  if (approvedCache.list && Date.now() < approvedCache.until) return approvedCache.list;
+// maxAge: how old a remembered list will do, when ten minutes is too old
+async function approved(env, fetchFn, maxAge = CACHE_MS) {
+  if (approvedCache.list && Date.now() < approvedCache.until - CACHE_MS + maxAge) return approvedCache.list;
   const list = (await firestoreQuery(env, 'reviews', { status: 'approved' }, 1000, fetchFn))
     .filter((r) => r.rating >= 1 && r.rating <= 5)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -74,7 +73,7 @@ async function approved(env, fetchFn) {
   return list;
 }
 
-// one pin's approved reviews and their average, for the hidden product card on its own page (server/pup-pages.js).
+// one pin's approved reviews and their average: for the page, and the hidden product card (server/pup-pages.js).
 // null when reviews aren't set up
 export async function pinReviews(env, slug, fetchFn = fetch) {
   if (!configured(env)) return null;
@@ -98,8 +97,7 @@ export async function approvedReviewPhotos(env, fetchFn = fetch) {
 // "the corgi pin", for the owner's "a review is waiting" email
 async function pinNoun(request, env, slug) {
   try {
-    const res = await env.ASSETS.fetch(new Request(new URL('/products.json', request.url)));
-    const p = ((await res.json()).items || []).find((x) => x.slug === slug);
+    const p = (await siteProducts(env, request.url)).items.find((x) => x.slug === slug);
     return p ? 'the ' + productNoun(p) : 'the ' + slug + ' pin';
   } catch (e) { return 'the ' + slug + ' pin'; }
 }
@@ -112,10 +110,7 @@ async function ringOwner(request, env, r, fetchFn) {
 }
 
 async function pinSlugs(request, env) {
-  const res = await env.ASSETS.fetch(new Request(new URL('/products.json', request.url)));
-  if (!res.ok) throw new Error('catalog ' + res.status);
-  const catalog = await res.json();
-  return (catalog.items || []).filter((p) => p.kind === 'pin').map((p) => p.slug);
+  return (await siteProducts(env, request.url)).items.filter((p) => p.kind === 'pin').map((p) => p.slug);
 }
 
 export async function reviews(request, env, fetchFn = fetch) {
@@ -131,7 +126,7 @@ export async function reviews(request, env, fetchFn = fetch) {
       // like a shop's "staff picks" shelf: once the owner has picked any, only those; until then, the newest good ones
       const picked = all.filter((r) => r.homePage === true && r.text);
       const list = picked.length ? picked : all.filter((r) => r.rating >= 4 && r.text);
-      return json({ reviews: list.slice(0, FEATURED).map(publicView) }, 200, 'public, max-age=300');
+      return publicJson({ reviews: list.slice(0, FEATURED).map(publicView) }, 300);
     }
 
     const slug = request.method === 'POST' ? null : url.searchParams.get('slug');
@@ -143,23 +138,19 @@ export async function reviews(request, env, fetchFn = fetch) {
 
     if (request.method === 'GET') {
       if (!slug || !/^[a-z0-9-]{1,40}$/.test(slug)) return json({ error: 'slug' }, 400);
-      const list = (await approved(env, fetchFn)).filter((r) => r.slug === slug);
-      const sum = list.reduce((n, r) => n + r.rating, 0);
       const body = {
-        count: list.length,
-        average: list.length ? Math.round((sum / list.length) * 10) / 10 : null,
-        reviews: list.map(publicView),
+        ...(await pinReviews(env, slug, fetchFn)),
         // the photo picker only shows once the photo bucket is set up
         photos: photosOn(env)
       };
-      if (!user) return json(body, 200, 'public, max-age=300');
+      if (!user) return publicJson(body, 300);
       const mine = await firestoreGet(env, 'reviews/' + encodeURIComponent(reviewId(slug, user.sub)), fetchFn);
       body.mine = mine ? { rating: mine.rating, text: mine.text || '', status: mine.status, photos: parsePhotos(mine.photos) } : null;
       return json(body);
     }
 
     // no ticket at all: a guest leaving a review
-    if (!user && request.method === 'POST') return guestReview(request, env, fetchFn);
+    if (!user && request.method === 'POST') return await guestReview(request, env, fetchFn);
     if (!user) return json({ error: 'signed out' }, 401);
 
     if (request.method === 'DELETE') {
@@ -168,7 +159,7 @@ export async function reviews(request, env, fetchFn = fetch) {
       const had = await firestoreGet(env, path, fetchFn);
       await firestoreDelete(env, path, fetchFn);
       if (had) await deletePhotos(env, parsePhotos(had.photos).map((p) => p.id));
-      approvedCache = { list: null, until: 0 };
+      forgetApproved();
       return json({ deleted: true });
     }
 
@@ -206,7 +197,7 @@ export async function reviews(request, env, fetchFn = fetch) {
       throw e;
     }
     await deletePhotos(env, plan.remove);
-    if (before && before.status === 'approved') approvedCache = { list: null, until: 0 };
+    if (before && before.status === 'approved') forgetApproved();
     await ringOwner(request, env, { id: reviewId(body.slug, user.sub), at: now.toISOString(), slug: body.slug, name: displayName(profile), rating, text, photos: plan.list.length }, fetchFn);
     return json({ saved: true, status: 'pending' });
   } catch (e) {
@@ -237,11 +228,8 @@ async function guestReview(request, env, fetchFn) {
   // one per email per pin. a guest can't change it later (there's no sign-in to prove it's them): they write to us
   if (await firestoreGet(env, path, fetchFn)) return json({ error: 'already' });
 
-  const day = new Date().toISOString().slice(0, 10);
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const ipPath = 'review_ips/' + (await scramble(env, 'review-ip|' + day + '|' + ip));
-  const fromHere = await firestoreGet(env, ipPath, fetchFn);
-  if (fromHere && fromHere.count >= GUEST_PER_DAY) return json({ error: 'limit' }, 429);
+  const fromHere = await visitorLimit(env, request, { folder: 'review_ips', label: 'review-ip', max: GUEST_PER_DAY }, fetchFn);
+  if (fromHere.reached) return json({ error: 'limit' }, 429);
   // a mistyped domain gets a plain answer, not an error status: it isn't a broken request
   if ((await domainTakesMail(email.split('@')[1], fetchFn)) === false) return json({ error: 'domain' });
   // a guest has nothing to keep: every photo is new
@@ -259,7 +247,7 @@ async function guestReview(request, env, fetchFn) {
     await deletePhotos(env, plan.add.map((p) => p.id));
     throw e;
   }
-  await firestoreCommit(env, [{ add: ipPath, field: 'count', data: { day } }], fetchFn);
+  await fromHere.count();
   await ringOwner(request, env, { id: reviewId(body.slug, 'g' + who), at: now.toISOString(), slug: body.slug, name, rating, text: cleanText(body.text), photos: plan.list.length, guest: true }, fetchFn);
   return json({ saved: true, status: 'pending' });
 }
@@ -281,7 +269,9 @@ export async function claimGuestReviews(env, user, fetchFn = fetch) {
     if (!(await firestoreGet(env, to, fetchFn))) {
       await firestoreSet(env, to, {
         slug: r.slug, uid: user.sub, rating: r.rating, text: r.text || '', photos: r.photos || '', name: r.name, status: r.status,
-        createdAt: new Date(r.createdAt), updatedAt: new Date()
+        createdAt: new Date(r.createdAt), updatedAt: new Date(),
+        // picked for the home page while it was a guest's: it stays picked
+        ...(r.homePage === true ? { homePage: true } : {})
       }, fetchFn);
       moved++;
     } else {
@@ -290,7 +280,7 @@ export async function claimGuestReviews(env, user, fetchFn = fetch) {
     }
     await firestoreDelete(env, from, fetchFn);
   }
-  if (moved) approvedCache = { list: null, until: 0 };
+  if (moved) forgetApproved();
   return moved;
 }
 
@@ -301,7 +291,7 @@ export async function deleteReviewsBy(env, uid, fetchFn = fetch) {
     await firestoreDelete(env, 'reviews/' + encodeURIComponent(r.id), fetchFn);
     await deletePhotos(env, parsePhotos(r.photos).map((p) => p.id));
   }
-  if (mine.length) approvedCache = { list: null, until: 0 };
+  if (mine.length) forgetApproved();
 }
 
 /* ---------- the owner's side (called from server/admin.js, which has already checked who is asking) ---------- */
@@ -333,7 +323,7 @@ export async function setReviewHomePage(env, id, on, fetchFn = fetch) {
     if (picked.length >= FEATURED) return { error: 'full', status: 409 };
   }
   await firestoreUpdate(env, path, { homePage: on }, fetchFn);
-  approvedCache = { list: null, until: 0 };
+  forgetApproved();
   return { id, homePage: on };
 }
 
@@ -344,7 +334,7 @@ export async function setReviewStatus(env, id, status, who, fetchFn = fetch) {
   const path = 'reviews/' + encodeURIComponent(id);
   if (!(await firestoreGet(env, path, fetchFn))) return false;
   await firestoreUpdate(env, path, { status, reviewedAt: new Date(), reviewedBy: who || '' }, fetchFn);
-  approvedCache = { list: null, until: 0 };
+  forgetApproved();
   return true;
 }
 
@@ -356,13 +346,15 @@ async function photo(request, env, url, fetchFn) {
   const id = url.searchParams.get('id');
   if (!isPhotoId(id) || !photosOn(env) || !configured(env)) return new Response('not found', { status: 404 });
   try {
-    const shown = (await approved(env, fetchFn)).some((r) => parsePhotos(r.photos).some((p) => p.id === id));
-    if (shown) return photoResponse(env, id, 'public, max-age=3600');
+    const listed = (list) => list.some((r) => parsePhotos(r.photos).some((p) => p.id === id));
+    // not on this server's list? the review may have been approved on another one since: look again, but at most once
+    // a minute, so made-up photo ids can't run up database reads
+    if (listed(await approved(env, fetchFn)) || listed(await approved(env, fetchFn, PHOTO_RECHECK_MS))) return await photoResponse(env, id, 'public, max-age=3600');
     const slug = url.searchParams.get('slug');
     if (request.headers.get('Authorization') && slug && /^[a-z0-9-]{1,40}$/.test(slug)) {
       const user = await userFromRequest(request, env, fetchFn);
       const mine = user && await firestoreGet(env, 'reviews/' + encodeURIComponent(reviewId(slug, user.sub)), fetchFn);
-      if (mine && parsePhotos(mine.photos).some((p) => p.id === id)) return photoResponse(env, id, 'private, no-store');
+      if (mine && parsePhotos(mine.photos).some((p) => p.id === id)) return await photoResponse(env, id, 'private, no-store');
     }
     return new Response('not found', { status: 404 });
   } catch (e) {
@@ -375,4 +367,4 @@ async function photo(request, env, url, fetchFn) {
 export function ownerPhoto(env, id) { return photoResponse(env, id, 'private, no-store'); }
 
 // for tests
-export function _resetReviewCache() { approvedCache = { list: null, until: 0 }; }
+export function _resetReviewCache() { forgetApproved(); }

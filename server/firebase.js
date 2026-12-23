@@ -206,6 +206,14 @@ export async function firestoreSet(env, path, data, fetchFn = fetch) {
   if (!res.ok) throw new Error('firestore set ' + res.status);
 }
 
+// Sets one field of a document and leaves the rest alone, making the document if needed. value null takes the field
+// out. Two of these at the same moment both stick, where reading the whole document and writing it back would lose one:
+// like each person ticking their own line on a shared list, instead of taking home a copy and handing in a new list.
+export async function firestoreSetField(env, path, field, value, fetchFn = fetch) {
+  const gone = value === null || value === undefined;
+  if (!(await firestoreCommit(env, [{ put: path, field, data: gone ? {} : { [field]: value } }], fetchFn))) throw new Error('firestore set field');
+}
+
 // Finds documents in a top-level collection whose fields equal the given values, e.g. { status: 'approved' }.
 // Returns [{ id, ...fields }], up to `limit`. Equality only, so Firestore needs no extra index.
 export async function firestoreQuery(env, collection, equals, limit = 500, fetchFn = fetch) {
@@ -247,11 +255,13 @@ export async function firestoreCommit(env, writes, fetchFn = fetch) {
     if (w.remove) return w.any ? { delete: name(w.remove) } : { delete: name(w.remove), currentDocument: { exists: true } };
     // { change: path, data }: only those fields, of a document that must already be there
     if (w.change) return { update: { name: name(w.change), fields: toFields(w.data || {}) }, updateMask: { fieldPaths: Object.keys(w.data || {}) }, currentDocument: { exists: true } };
+    // one field, for firestoreSetField. a name with a dash in it ("german-shepherd") has to be in backticks
+    if (w.put) return { update: { name: name(w.put), fields: toFields(w.data) }, updateMask: { fieldPaths: ['`' + w.field + '`'] } };
     const data = w.data || {};
     return {
       update: { name: name(w.add), fields: toFields(data) },
       updateMask: { fieldPaths: Object.keys(data) },
-      updateTransforms: (w.fields || [w.field]).map((f) => ({ fieldPath: f, increment: { integerValue: String(w.by || 1) } }))
+      updateTransforms: (w.fields || [w.field]).map((f) => ({ fieldPath: f, increment: { integerValue: String(w.by === undefined ? 1 : w.by || 0) } }))
     };
   });
   const res = await fetchFn(docsBase(env) + ':commit', {

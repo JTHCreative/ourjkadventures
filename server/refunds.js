@@ -10,14 +10,12 @@
 // A partial refund says its own amount. Booth sales have no shipment on them, so they never get this email.
 
 import { firestoreGet, firestoreSet } from './firebase.js';
-import { squareMode } from './square.js';
-import { emailConfigured, emailsLeftToday, sendBatch, escapeHtml as e } from './email.js';
-import { emailPage, para, section, itemTable, TEXT_SIGNOFF } from './email-look.js';
-import { square, shipmentOf, namer, view, hello, itemLines, orderFooter } from './shipped.js';
+import { square, squareMode } from './square.js';
+import { emailConfigured, emailsLeftToday, sendTo, escapeHtml as e } from './email.js';
+import { emailPage, para, section, itemTable, money, TEXT_SIGNOFF } from './email-look.js';
+import { shipmentOf, namer, view, hello, itemLines, orderFooter } from './shipped.js';
 
 const SENDING = ['PENDING', 'COMPLETED'];
-
-function money(cents) { return '$' + (cents / 100).toFixed(2); }
 
 // order: as /admin sees it (server/shipped.js view). cents: how much this refund gives back
 export function refundEmail(order, cents, origin) {
@@ -77,7 +75,7 @@ export async function refundStarted(env, origin, refundId, fetchFn = fetch) {
     return { skipped: 'email limit' };
   }
   const m = refundEmail(order, cents, origin);
-  await sendBatch(env, [{ to: order.email, subject: m.subject, text: m.text, html: m.html }], 'refund-' + refundId, fetchFn);
+  await sendTo(env, order.email, m, 'refund-' + refundId, fetchFn);
   await firestoreSet(env, mailDoc(env, refundId), { orderId: o.id, cents, at: new Date() }, fetchFn);
   return { emailed: true };
 }

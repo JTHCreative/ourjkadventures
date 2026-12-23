@@ -18,19 +18,17 @@
 // tests/pup-pages.test.mjs checks that every spot it fills is still in pup-club.html. pup-club.html has <base href="/">,
 // so its "assets/..." pictures work from /pup-club/corgi too.
 
-import { siteProducts, getCatalog } from './catalog.js';
+import { siteProducts, productName } from './products.js';
+import { getCatalog } from './catalog.js';
 import { pinReviews } from './reviews.js';
 import { staticOrNotFound } from './not-found.js';
 
 export const SITE = 'https://ourjkadventures.com';
 const BRAND = 'j+k adventures';
 
-// the golden retriever pin is shown as "goldie"
-export function pupName(p) { return p.slug === 'golden' ? 'goldie' : p.name; }
-
 // "corgi dog enamel pin. j+k adventures", "aussie australian shepherd enamel pin. j+k adventures"
 export function pupTitle(p) {
-  const name = pupName(p);
+  const name = productName(p);
   const breed = p.breed || p.name;
   let what = breed.includes(name) ? breed : name + ' ' + breed;
   if (!what.includes(' ')) what += ' dog';
@@ -65,7 +63,7 @@ export function pupOffers(catalog, slug) {
 // home › shop › pup club › (the pup). the last step has no address: it's the page you're on
 export function pupBreadcrumb(p) {
   const steps = [['home', SITE + '/'], ['shop', SITE + '/shop'], ['pup club', SITE + '/pup-club']];
-  if (p) steps.push([pupName(p), null]);
+  if (p) steps.push([productName(p), null]);
   return {
     '@type': 'BreadcrumbList',
     itemListElement: steps.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, ...(item ? { item } : {}) }))
@@ -94,7 +92,7 @@ export function pupProductData(p, catalog, rv) {
   const data = {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: pupName(p) + ' enamel pin',
+    name: productName(p) + ' enamel pin',
     description: p.about || p.summary || '',
     image: [pupImage(p.slug)],
     brand: { '@type': 'Brand', name: BRAND },
@@ -142,11 +140,11 @@ export function fillPupPage(html, p, catalog, rv) {
     .replace(SPOTS.ogDescription, () => '<meta property="og:description" content="' + esc(p.summary || p.about || '') + '">')
     .replace(SPOTS.ogUrl, () => '<meta property="og:url" content="' + SITE + pupPath(p.slug) + '">')
     .replace(SPOTS.ogImage, () => '<meta property="og:image" content="' + SITE + '/assets/img/share/' + p.slug + '.jpg">')
-    .replace(SPOTS.ogImageAlt, () => '<meta property="og:image:alt" content="' + esc('the ' + pupName(p) + ' enamel pin from j+k adventures') + '">')
+    .replace(SPOTS.ogImageAlt, () => '<meta property="og:image:alt" content="' + esc('the ' + productName(p) + ' enamel pin from j+k adventures') + '">')
     // the pack's own heading and words ride along, so the board can put them back when the pin is closed
     // the pin's card on the board carries its name, so on the page the heading is kept for search engines and screen
     // readers but not shown twice (sr-only); app.js does the same when a pup is opened on the board
-    .replace(SPOTS.heading, (m, open, text, close) => open.replace('class="display"', 'class="display sr-only"').replace(/>$/, ' data-pack="' + text + '">') + esc('the ' + pupName(p) + '.') + close)
+    .replace(SPOTS.heading, (m, open, text, close) => open.replace('class="display"', 'class="display sr-only"').replace(/>$/, ' data-pack="' + text + '">') + esc('the ' + productName(p) + '.') + close)
     // the pup's words are in its card on the board, so the pack's intro line steps aside instead of repeating them
     .replace(SPOTS.words, (m, open, text, close) => open.replace('>', ' data-pack="' + text + '" hidden>') + close)
     .replace(SPOTS.request, (m) => m.replace('>', ' hidden>'))
@@ -161,6 +159,10 @@ export async function pupPageRoute(request, env, slug, fetchFn = fetch) {
   const p = (products.items || []).find((x) => x.slug === slug && x.kind === 'pin' && x.series === 'pup-club');
   if (!p) return staticOrNotFound(request, env);
 
+  const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' };
+  // "is this page there?" (a HEAD request): yes, and there's nothing to look up to say so
+  if (request.method === 'HEAD') return new Response(null, { headers });
+
   const page = await env.ASSETS.fetch(new Request(new URL('/pup-club', url)));
   if (!page.ok) return page;
   const html = await page.text();
@@ -172,7 +174,5 @@ export async function pupPageRoute(request, env, slug, fetchFn = fetch) {
     pinReviews(env, p.slug, fetchFn).catch((e) => { console.log('pup page reviews: ' + e.message); return null; })
   ]);
 
-  return new Response(request.method === 'HEAD' ? null : fillPupPage(html, p, catalog, rv), {
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }
-  });
+  return new Response(fillPupPage(html, p, catalog, rv), { headers });
 }

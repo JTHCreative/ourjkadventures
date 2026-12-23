@@ -20,6 +20,7 @@
 //                          server's events show up there. remove it when done
 // The pixel's number is in site/assets/pixel-id.js (not secret, and the browser needs it too).
 
+import { json } from './reply.js';
 import { META_PIXEL_ID } from '../site/assets/pixel-id.js';
 import { getCatalog } from './catalog.js';
 import { fromOurSite } from './same-site.js';
@@ -36,10 +37,6 @@ const MAX_QTY = 20;
 // speed bump, not a wall: enough to stop one page stuck in a loop
 const PER_MINUTE = 60;
 let seen = new Map();
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-}
 
 export function metaConfigured(env) { return !!(env && env.META_CAPI_TOKEN); }
 

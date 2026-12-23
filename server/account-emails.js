@@ -17,8 +17,9 @@
 // votes: Firestore account_mail_days/{hash} { count, day }.
 // A reset answers the same whether or not there's an account for that email, so nobody can check who has one.
 
+import { json } from './reply.js';
 import { configured, userFromRequest, firestoreGet, firestoreCommit, accountLink } from './firebase.js';
-import { emailConfigured, emailsLeftToday, sendBatch, escapeHtml as e } from './email.js';
+import { emailConfigured, emailsLeftToday, sendTo, escapeHtml as e } from './email.js';
 import { emailPage, para, TEXT_SIGNOFF } from './email-look.js';
 import { cleanEmail } from './notify.js';
 import { scramble } from './interest.js';
@@ -27,10 +28,6 @@ import { fromOurSite } from './same-site.js';
 export const PER_ADDRESS = 3;
 export const RESETS_PER_CONNECTION = 10;
 const RECENT_SIGN_IN = 5 * 60; // seconds
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-}
 
 const FOOTER = "you're getting this because of an account at ourjkadventures.com. questions? just reply to this email.";
 
@@ -91,10 +88,6 @@ async function linkFor(env, body, back, fetchFn) {
   }
 }
 
-async function send(env, to, m, key, fetchFn) {
-  await sendBatch(env, [{ to, subject: m.subject, text: m.text, html: m.html }], key, fetchFn);
-}
-
 // "juniper" from the account folder, or from the google sign-in
 async function firstName(env, user, fetchFn) {
   try {
@@ -131,7 +124,7 @@ export async function accountEmailRoute(request, env, fetchFn = fetch) {
         if (err.code === 'EMAIL_NOT_FOUND' || err.code === 'USER_DISABLED') return json({ sent: true });
         throw err;
       }
-      await send(env, email, resetEmail(link, origin), null, fetchFn);
+      await sendTo(env, email, resetEmail(link, origin), null, fetchFn);
       return json({ sent: true });
     }
 
@@ -144,7 +137,7 @@ export async function accountEmailRoute(request, env, fetchFn = fetch) {
       if (user.email_verified === true) return json({ status: 'already' });
       if (!(await underLimit(env, 'verify|' + user.sub, PER_ADDRESS, fetchFn))) return json({ error: 'limit' }, 429);
       const link = await linkFor(env, { requestType: 'VERIFY_EMAIL', email: user.email }, origin + '/account.html', fetchFn);
-      await send(env, user.email, verifyEmail(link, name, origin), null, fetchFn);
+      await sendTo(env, user.email, verifyEmail(link, name, origin), null, fetchFn);
       return json({ sent: true });
     }
 
@@ -159,7 +152,7 @@ export async function accountEmailRoute(request, env, fetchFn = fetch) {
       if (err.code === 'EMAIL_EXISTS') return json({ error: 'taken' }, 409);
       throw err;
     }
-    await send(env, next, changeEmail(link, name, origin), null, fetchFn);
+    await sendTo(env, next, changeEmail(link, name, origin), null, fetchFn);
     return json({ sent: true });
   } catch (err) {
     console.log('account email error', kind, err.message);

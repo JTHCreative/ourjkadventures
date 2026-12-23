@@ -23,10 +23,13 @@ export async function sign(claims, { key = google.privateKey, kid = 'k1', alg = 
 export function fakeGoogle() {
   const docs = {};
   const calls = [];
+  // what was written, as sent
+  const bodies = [];
   const squareOrders = {};
   const fetchFn = async (url, opts = {}) => {
     const method = opts.method || 'GET';
     calls.push(method + ' ' + url);
+    if (typeof opts.body === 'string') bodies.push(opts.body);
     if (url.includes('securetoken@system')) return new Response(JSON.stringify({ keys: [googleJwk] }), { headers: { 'Cache-Control': 'max-age=100' } });
     if (url === 'https://oauth2.googleapis.com/token') return Response.json({ access_token: 'server-token', expires_in: 3600 });
     if (url.endsWith('/v2/orders/batch-retrieve')) {
@@ -53,6 +56,12 @@ export function fakeGoogle() {
         if (w.delete) { delete docs[path(w.delete)]; continue; }
         const p = path(w.update.name);
         docs[p] = w.updateMask ? Object.assign(docs[p] || {}, w.update.fields) : w.update.fields;
+        // like the real one: a plain name or one in backticks, and a named field with no value is removed
+        for (const f of (w.updateMask || {}).fieldPaths || []) {
+          if (!/^([A-Za-z_]\w*|`[^`]+`)$/.test(f)) throw new Error('field name needs backticks: ' + f);
+          const name = f.replace(/`/g, '');
+          if (!(name in (w.update.fields || {}))) delete docs[p][name];
+        }
         for (const t of w.updateTransforms || []) {
           const had = docs[p][t.fieldPath] ? Number(docs[p][t.fieldPath].integerValue) : 0;
           docs[p][t.fieldPath] = { integerValue: String(had + Number(t.increment.integerValue)) };
@@ -100,7 +109,7 @@ export function fakeGoogle() {
     if (url.endsWith('/accounts:delete')) return Response.json({});
     return new Response('unexpected ' + url, { status: 500 });
   };
-  return { docs, calls, fetchFn, squareOrders };
+  return { docs, calls, bodies, fetchFn, squareOrders };
 }
 
 export const env = { SQUARE_ACCESS_TOKEN: 'sq', SQUARE_LOCATION_ID: 'loc', SQUARE_ENV: 'sandbox', FIREBASE_PROJECT_ID: PROJECT, FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ client_email: 'sa@jk-test.iam.gserviceaccount.com', private_key: saPem }) };

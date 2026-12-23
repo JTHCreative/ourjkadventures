@@ -16,11 +16,13 @@
 // on top (5, 10 or 15 percent of the items, or an amount of their own, at most TIP_MAX_CENTS); percentages are
 // worked out here from Square's prices. Never a discount: nothing here takes anything off.
 
+import { productName } from './products.js';
+import { json } from './reply.js';
 import { noteOrder } from './account.js';
 import { configured as firebaseConfigured, userFromRequest, firestoreGet, firestoreSet, firestoreCommit } from './firebase.js';
 import { PATH } from './codes.js';
 import { getCatalog, shippingCharge } from './catalog.js';
-import { stockCounts, squareHost, squareMode, SQUARE_VERSION } from './square.js';
+import { square as askSquare, stockCounts, squareMode } from './square.js';
 import { cleanShipTo, cleanGift, squareAddress, addressLine, noteGift } from './ship-to.js';
 import { shopToday, whenWords } from './preorder-words.js';
 import { cleanHeardFrom } from './heard-from.js';
@@ -34,13 +36,6 @@ export const TIP_PERCENTS = [5, 10, 15];
 // the names painted on a personalized board: one short line
 export const NAMES_MAX = 80;
 export const TIP_MAX_CENTS = 10000;
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), {
-    status: status || 200,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
-  });
-}
 
 const ATTEMPT_RE = /^[A-Za-z0-9-]{8,64}$/;
 // where each paid pay press is noted: which Square order it became, and the thank-you page to show. like a coat
@@ -59,19 +54,12 @@ export async function checkoutRoute(request, env, url, ctx) {
   return paymentLink(request, env, url, body);
 }
 
+// Square's answer either way, as { ok, status, data }: a declined card is an answer here, not an accident. status 0
+// means we couldn't reach Square at all
 async function square(env, path, body) {
-  let res;
-  try {
-    res = await fetch(squareHost(env) + path, {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + env.SQUARE_ACCESS_TOKEN, 'Square-Version': SQUARE_VERSION, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-  } catch (e) {
-    return { ok: false, status: 0, data: {} };
+  try { return { ok: true, status: 200, data: await askSquare(env, 'POST', path, body) }; } catch (e) {
+    return { ok: false, status: e.status || 0, data: e.data || {} };
   }
-  const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, status: res.status, data };
 }
 
 // the tip: none, one of the three percentages of the items, or an amount of their own in cents
@@ -157,7 +145,7 @@ async function hasFirstLook(request, env) {
 function pinWordsFor(catalog, key) {
   const en = catalog.byKey[key];
   const item = catalog.items.find((p) => p.slug === en.slug);
-  return (en.size === 'large' ? 'large ' : '') + (en.slug === 'golden' ? 'goldie' : item.name) + ' pin';
+  return (en.size === 'large' ? 'large ' : '') + productName(item) + ' pin';
 }
 // One pay press at a time may use the pin: a note that can only be made once (Firestore refuses a second), so two
 // tabs pressing pay together can't both get one. A note left behind by a press that never finished goes stale.
@@ -177,11 +165,12 @@ async function letGoFreePin(env, uid) {
 async function useFreePin(env, uid, orderId, key) {
   const at = new Date();
   const user = 'users/' + encodeURIComponent(uid);
-  await firestoreCommit(env, [
+  const noted = await firestoreCommit(env, [
     { create: user + '/redemptions/' + orderId, data: { key, at } },
     { change: user, data: { freePinUsed: true, freePinAvailable: false, lastFreePinAt: at } },
     { remove: lockPath(uid), any: true }
   ]);
+  if (!noted) throw new Error('already noted, or the account is gone');
 }
 
 // Everything every checkout shares: read the items, the shelf, shipping, the address and the gift, and put the
@@ -561,20 +550,19 @@ async function charge(request, env, url, body, ctx, p, tip, buyer, source, attem
     }
     return json({ error: 'square' }, 502);
   }
-  await afterOrder(env, buyer, p.gift, order.id);
-  await keepPhotos(env, p.allPhotos, order.id);
-  // the pin on us is used. the sale is done either way; if this can't be written the hold
-  // goes stale by itself and their pin is still waiting, which errs in the collector's favour
-  if (p.freePin) {
-    try { await useFreePin(env, p.freePin.uid, order.id, p.freePin.key); } catch (e) { console.log('free pin not counted', e.message); }
-  }
   const done = thankYou(url, p.shipDate);
-  // noted so a tab closed mid-payment can find out it went through, instead of paying again. never blocks the sale
-  if (firebaseConfigured(env)) {
-    try {
-      await firestoreSet(env, attemptPath(env, attempt), { order: order.id, url: new URL(done).pathname + new URL(done).search, createdAt: new Date() });
-    } catch (e) { console.log('attempt note failed', e.message); }
-  }
+  // the order's notes, all written at once so the thank-you page comes up sooner. the sale is done either way: each
+  // one only logs if it can't be written
+  await Promise.all([
+    afterOrder(env, buyer, p.gift, order.id),
+    keepPhotos(env, p.allPhotos, order.id),
+    // the pin on us is used. if this can't be written the hold goes stale by itself and their pin is still waiting,
+    // which errs in the collector's favour
+    p.freePin && useFreePin(env, p.freePin.uid, order.id, p.freePin.key).catch((e) => console.log('free pin not counted', e.message)),
+    // so a tab closed mid-payment can find out it went through, instead of paying again
+    firebaseConfigured(env) && firestoreSet(env, attemptPath(env, attempt), { order: order.id, url: new URL(done).pathname + new URL(done).search, createdAt: new Date() })
+      .catch((e) => console.log('attempt note failed', e.message))
+  ]);
   // the meta pixel's Purchase (server/meta.js): the thank-you page fires it with this ticket number, and, unless the
   // buyer turned it off on the cookie note, we tell meta ourselves with the same one. never blocks the sale
   const purchase = purchaseDetails(p.catalog, p.keys.map((k) => ({ key: k, qty: p.qtyByKey[k] })), order.id, total, p.currency);

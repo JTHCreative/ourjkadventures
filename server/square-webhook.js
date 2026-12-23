@@ -1,8 +1,7 @@
 // j+k adventures: /api/square-webhook, Square's doorbell, and the "thank you for your order" email.
 //
-// When someone pays, Square sends a message here ("payment 123 for order 456 is completed"). That's how the
-// website knows an order was paid: the checkout page belongs to Square, so the website never sees the payment
-// happen. Then:
+// When someone pays, Square sends a message here ("payment 123 for order 456 is completed"). It rings for
+// every paid order, whether the buyer paid on our own checkout page or on Square's (the backup). Then:
 //   1. the buyer gets "thank you for your order" (once per order, however many times Square rings)
 //   2. on a gift order, the owner gets "a gift card to write" (server/owner-alerts.js)
 // and when the owner refunds an order in Square, the buyer gets "your refund is on its way" (server/refunds.js)
@@ -22,23 +21,18 @@
 //   SQUARE_WEBHOOK_URL            optional, the notification URL exactly as typed in Square. default: this address
 // The access token needs ORDERS_READ (it already reads orders for /admin).
 
+import { json } from './reply.js';
 import { configured, firestoreGet, firestoreSet } from './firebase.js';
-import { squareConfigured, squareMode } from './square.js';
-import { emailConfigured, emailsLeftToday, sendBatch, escapeHtml as e } from './email.js';
-import { emailPage, para, section, itemTable, TEXT_SIGNOFF } from './email-look.js';
-import { square, shipmentOf, isPaid, namer, view, hello, whereLines, itemLines, orderFooter, STAMPED } from './shipped.js';
+import { square, squareConfigured, squareMode, isOrderId, isPaid } from './square.js';
+import { emailConfigured, emailsLeftToday, sendTo, escapeHtml as e } from './email.js';
+import { emailPage, para, section, itemTable, money, TEXT_SIGNOFF } from './email-look.js';
+import { shipmentOf, namer, view, hello, whereLines, itemLines, orderFooter, STAMPED } from './shipped.js';
 import { alertGift } from './owner-alerts.js';
 import { refundStarted } from './refunds.js';
 import { shopToday, whenWords } from './preorder-words.js';
 
 const EVENTS = ['payment.created', 'payment.updated'];
 const REFUND_EVENTS = ['refund.created', 'refund.updated'];
-
-function reply(body, status) {
-  return new Response(JSON.stringify(body), { status: status || 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-}
-
-function money(cents) { return '$' + (cents / 100).toFixed(2); }
 
 /* ---------- the seal ---------- */
 async function hmacBase64(key, text) {
@@ -128,61 +122,62 @@ export async function orderPaid(env, origin, orderId, fetchFn = fetch) {
   let thanked = false;
   let alerted = false;
 
-  if (!done.thanks && emailConfigured(env) && order.email) {
+  if (!done.thanks && order.email) {
     if ((await emailsLeftToday(env, fetchFn)) >= 1) {
       const m = thanksEmail(order, origin);
-      await sendBatch(env, [{ to: order.email, subject: m.subject, text: m.text, html: m.html }], 'thanks-' + orderId, fetchFn);
+      await sendTo(env, order.email, m, 'thanks-' + orderId, fetchFn);
+      // noted straight away: if the owner's alert below fails and Square rings again, the buyer isn't thanked twice
       done.thanks = now;
+      await firestoreSet(env, path, done, fetchFn);
       thanked = true;
     } else {
       console.log('thank-you email skipped: today\'s emails are used up', orderId);
     }
   }
-  if (order.gift && !done.giftAlert && emailConfigured(env)) {
-    if (await alertGift(env, origin, order, fetchFn)) { done.giftAlert = now; alerted = true; }
+  if (order.gift && !done.giftAlert && (await alertGift(env, origin, order, fetchFn))) {
+    done.giftAlert = now;
+    await firestoreSet(env, path, done, fetchFn);
+    alerted = true;
   }
-  if (thanked || alerted) await firestoreSet(env, path, done, fetchFn);
   return { thanked, alerted };
 }
 
 /* ---------- the doorbell ---------- */
 export async function squareWebhook(request, env, fetchFn = fetch) {
-  if (request.method !== 'POST') return reply({ error: 'method' }, 405);
-  if (!env.SQUARE_WEBHOOK_SIGNATURE_KEY || !squareConfigured(env) || !configured(env)) return reply({ error: 'not configured' }, 503);
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  if (!env.SQUARE_WEBHOOK_SIGNATURE_KEY || !squareConfigured(env) || !configured(env)) return json({ error: 'not configured' }, 503);
   const body = await request.text();
   const url = env.SQUARE_WEBHOOK_URL || request.url;
   if (!(await sealIsGood(env.SQUARE_WEBHOOK_SIGNATURE_KEY, url, body, request.headers.get('x-square-hmacsha256-signature')))) {
-    return reply({ error: 'signature' }, 403);
+    return json({ error: 'signature' }, 403);
   }
   let event;
-  try { event = JSON.parse(body); } catch (err) { return reply({ error: 'bad body' }, 400); }
+  try { event = JSON.parse(body); } catch (err) { return json({ error: 'bad body' }, 400); }
 
   // a refund (the owner refunded in Square): "your refund is on its way" (server/refunds.js)
   if (REFUND_EVENTS.includes(event && event.type)) {
     const refund = event.data && event.data.object && event.data.object.refund;
     const refundId = (refund && refund.id) || (event.data && event.data.id);
-    if (typeof refundId !== 'string') return reply({ ok: true, ignored: true });
+    if (typeof refundId !== 'string') return json({ ok: true, ignored: true });
     try {
-      return reply({ ok: true, ...(await refundStarted(env, new URL(request.url).origin, refundId, fetchFn)) });
+      return json({ ok: true, ...(await refundStarted(env, new URL(request.url).origin, refundId, fetchFn)) });
     } catch (err) {
       console.log('square webhook refund', event.event_id, err.message);
-      return reply({ error: 'try again' }, 500);
+      return json({ error: 'try again' }, 500);
     }
   }
 
-  // later, this is also where the collector's path will count charges (docs/roadmap.md, phase 4)
   const payment = event && event.data && event.data.object && event.data.object.payment;
-  if (!EVENTS.includes(event && event.type) || !payment || payment.status !== 'COMPLETED' || typeof payment.order_id !== 'string') {
-    return reply({ ok: true, ignored: true });
+  if (!EVENTS.includes(event && event.type) || !payment || payment.status !== 'COMPLETED' || !isOrderId(payment.order_id)) {
+    return json({ ok: true, ignored: true });
   }
-  if (payment.location_id && payment.location_id !== env.SQUARE_LOCATION_ID) return reply({ ok: true, ignored: true });
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(payment.order_id)) return reply({ ok: true, ignored: true });
+  if (payment.location_id && payment.location_id !== env.SQUARE_LOCATION_ID) return json({ ok: true, ignored: true });
 
   try {
     const result = await orderPaid(env, new URL(request.url).origin, payment.order_id, fetchFn);
-    return reply({ ok: true, ...result });
+    return json({ ok: true, ...result });
   } catch (err) {
     console.log('square webhook', event.event_id, err.message);
-    return reply({ error: 'try again' }, 500);
+    return json({ error: 'try again' }, 500);
   }
 }

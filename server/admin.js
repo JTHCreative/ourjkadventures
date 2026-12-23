@@ -16,8 +16,8 @@
 //   GET  /api/admin/featured  products that could go in the shop's featured carousel, their stock, and the picks
 //   POST /api/admin/featured  { slugs: ["corgi", "aussie", ...] }  at most eight; a new pick must be in stock
 //   POST /api/admin/availability  { slug, available: true|false }  not available: off sale, shows "i'm interested"
-//   POST /api/admin/preorder  { slug, preorder: true|false, date: "2026-12-15" }  (the date is required to switch on)  pre-order: off sale (whatever the available switch says),
-//                             shows "being made now" and "email me when it's here", no "i'm interested"
+//   POST /api/admin/preorder  { slug, preorder: true|false, date: "2026-12-15" }  (the date is required to switch on)  pre-order (whatever the available switch says):
+//                             sold now, ships around its date. no "i'm interested"
 //   POST /api/admin/early  { slug, early: true|false }  collectors first: only accounts with a first look can buy it
 //   POST /api/admin/new    { slug, new: true|false }    a "new" bubble on the pin on the pup club board
 //   POST /api/admin/preorder-date  { slug, date: "2026-12-15" }  when a pre-order pin is expected in stock and shipping
@@ -72,19 +72,21 @@
 // Cloudflare setting (Settings > Variables and secrets):
 //   ADMIN_EMAILS   plain text, comma separated, e.g. ourjkadventures@gmail.com
 
+import { siteProducts } from './products.js';
+import { json } from './reply.js';
 import { configured, userFromRequest } from './firebase.js';
 import { readShopSwitch, setShopOpen } from './shop.js';
 import { pendingReviews, setReviewStatus, REVIEW_STATUSES, ownerPhoto, shownReviews, setReviewHomePage, FEATURED } from './reviews.js';
-import { siteProducts, siteKeys, readLinks, saveLinks, freshCatalog, readFeatured, saveFeatured, stockOf, MAX_FEATURED, forgetCatalog } from './catalog.js';
-import { squareConfigured, squareMode, listVariations, stockCounts } from './square.js';
+import { siteKeys, readLinks, saveLinks, freshCatalog, readFeatured, saveFeatured, stockOf, MAX_FEATURED, forgetCatalog } from './catalog.js';
+import { square, squareConfigured, squareMode, listVariations, stockCounts } from './square.js';
 import { instagramStatus } from './instagram.js';
-import { readAvailability, setAvailable, readPreorder, setPreorder, readEarly, setEarly, readNew, setNew, readInterest, readAsked, closeRound, readPreorderDates, setPreorderDate, cleanDate } from './interest.js';
+import { readAvailability, isAvailable, setAvailable, readPreorder, setPreorder, readEarly, setEarly, readNew, setNew, readTallies, tallied, closeRound, readPreorderDates, setPreorderDate, cleanDate } from './interest.js';
 import { shopToday } from './preorder-words.js';
 import { notifySummary, sendItsHere, removeWaiting, restoreWaiting } from './notify.js';
 import { restockSummary, sendItsBack, removeRestock } from './restock.js';
 import { adminMedia, addMedia, removeMedia, editMedia, orderMedia } from './media.js';
 import { giftList, giftDone } from './ship-to.js';
-import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHistory, square as squareCall } from './shipped.js';
+import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHistory } from './shipped.js';
 import { ownerEmojiPhoto, deleteEmojiPhotos, emojiPhotoIds, sweepLeftPhotos } from './emoji-photos.js';
 import { emailConfigured } from './email.js';
 import { listRequests, removeRequest } from './pin-requests.js';
@@ -103,13 +105,6 @@ function checkPreorderDate(raw) {
   if (date < today) return { error: 'past' };
   if (date > String(Number(today.slice(0, 4)) + 2) + today.slice(4)) return { error: 'too far' };
   return { date };
-}
-
-function json(body, status) {
-  return new Response(JSON.stringify(body), {
-    status: status || 200,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
-  });
 }
 
 export function adminEmails(env) {
@@ -178,7 +173,7 @@ export async function admin(request, env, fetchFn = fetch) {
 
     if (route === 'photo') {
       if (request.method !== 'GET') return json({ error: 'method' }, 405);
-      return ownerPhoto(env, url.searchParams.get('id'));
+      return await ownerPhoto(env, url.searchParams.get('id'));
     }
 
     if (route === 'products') {
@@ -271,7 +266,7 @@ export async function admin(request, env, fetchFn = fetch) {
       const slugs = new Set((await siteProducts(env, request.url)).items.map((p) => p.slug));
       if (typeof body.slug !== 'string' || !slugs.has(body.slug)) return json({ error: 'unknown product' }, 400);
       const cleared = await closeRound(env, body.slug, fetchFn, { keepAsHistory: false });
-      return json({ slug: body.slug, cleared, interest: await readInterest(env, fetchFn) });
+      return json({ slug: body.slug, cleared, interest: tallied(await readTallies(env, fetchFn), 'count') });
     }
 
     if (route === 'notify/person') {
@@ -324,25 +319,25 @@ export async function admin(request, env, fetchFn = fetch) {
         if (request.method !== 'POST') return json({ error: 'method' }, 405);
         const result = await orderMedia(env, await readJson(request), fetchFn);
         if (result.error) return json(result, result.status || 400);
-        return withProducts(result);
+        return await withProducts(result);
       }
-      if (request.method === 'GET') return withProducts({});
+      if (request.method === 'GET') return await withProducts({});
       if (request.method === 'PATCH') {
         const result = await editMedia(env, await readJson(request), fetchFn);
         if (result.error) return json(result, result.status || 400);
-        return withProducts(result);
+        return await withProducts(result);
       }
       if (request.method === 'DELETE') {
         const result = await removeMedia(env, url.searchParams.get('id'), fetchFn);
         if (result.error) return json(result, result.status || 400);
-        return withProducts(result);
+        return await withProducts(result);
       }
       if (request.method !== 'POST') return json({ error: 'method' }, 405);
       if (Number(request.headers.get('Content-Length') || 0) > 2 * 1024 * 1024) return json({ error: 'too big' }, 413);
       const body = await readJson(request);
       const result = await addMedia(env, body, new Set(products.map((p) => p.slug)), user.email, fetchFn);
       if (result.error) return json(result, result.status || 400);
-      return withProducts(result);
+      return await withProducts(result);
     }
 
     if (route === 'heard-from') {
@@ -378,7 +373,7 @@ export async function admin(request, env, fetchFn = fetch) {
 
     if (route === 'emoji-photo') {
       if (request.method !== 'GET') return json({ error: 'method' }, 405);
-      return ownerEmojiPhoto(env, url.searchParams.get('id'));
+      return await ownerEmojiPhoto(env, url.searchParams.get('id'));
     }
 
     if (route === 'emoji-photos') {
@@ -387,13 +382,13 @@ export async function admin(request, env, fetchFn = fetch) {
       const body = await readJson(request);
       if (typeof body.id !== 'string' || !/^[A-Za-z0-9]{10,64}$/.test(body.id)) return json({ error: 'bad id' }, 400);
       let o;
-      try { o = (await squareCall(env, 'GET', '/v2/orders/' + body.id, null, fetchFn)).order; } catch (e) { return json({ error: 'no such order' }, 404); }
+      try { o = (await square(env, 'GET', '/v2/orders/' + body.id, null, fetchFn)).order; } catch (e) { return json({ error: 'no such order' }, 404); }
       if (!o) return json({ error: 'no such order' }, 404);
       const ids = emojiPhotoIds(o.metadata);
       await deleteEmojiPhotos(env, ids, fetchFn);
       // off the order too, so /admin stops showing them
       if (ids.length) {
-        await squareCall(env, 'PUT', '/v2/orders/' + body.id, {
+        await square(env, 'PUT', '/v2/orders/' + body.id, {
           order: { location_id: env.SQUARE_LOCATION_ID, version: o.version },
           fields_to_clear: ['metadata.emoji_photos', 'metadata.emoji_photos_2']
         }, fetchFn);
@@ -404,23 +399,25 @@ export async function admin(request, env, fetchFn = fetch) {
     if (route === 'orders') {
       if (!squareConfigured(env)) return json({ orders: [], square: false });
       const origin = url.origin;
-      // photos left in bags that no order took: cleared now and then (never holds up the list)
-      if (request.method === 'GET') { try { await sweepLeftPhotos(env, 20, fetchFn); } catch (e) { console.log('emoji photo sweep', e.message); } }
       const list = async (extra) => json({ ...extra, orders: await ordersToShip(env, origin, fetchFn), square: true, email: emailConfigured(env) });
-      if (request.method === 'GET') return list({});
+      if (request.method === 'GET') {
+        // photos left in bags that no order took: cleared now and then, while the list is being read
+        const [answer] = await Promise.all([list({}), sweepLeftPhotos(env, 20, fetchFn).catch((e) => console.log('emoji photo sweep', e.message))]);
+        return answer;
+      }
       if (request.method !== 'POST') return json({ error: 'method' }, 405);
       const body = await readJson(request);
       // a pre-order whose date moved: email the buyer the new date, and move it on the Square order
       if (body.moved === true) {
         const moved = await sendMoved(env, origin, body.id, fetchFn);
         if (moved.error) return json(moved, moved.status || 400);
-        return list({ moved: body.id, emailed: moved.emailed, date: moved.date });
+        return await list({ moved: body.id, emailed: moved.emailed, date: moved.date });
       }
       const result = await markShipped(env, origin, body.id, body.tracking, fetchFn, body.stamped === true);
       if (result.error) return json(result, result.status || 400);
       // a gift's card went in the box with it: off the "cards to write" list (never blocks: the order is shipped)
       try { await giftDone(env, body.id, fetchFn); } catch (e) { console.log('gift card clear failed', e.message); }
-      return list({ shipped: body.id, emailed: result.emailed, pathGift: result.pathGift === true });
+      return await list({ shipped: body.id, emailed: result.emailed, pathGift: result.pathGift === true });
     }
 
     if (route === 'gifts') {
@@ -449,7 +446,7 @@ export async function admin(request, env, fetchFn = fetch) {
     }
     if (route === 'custom-photo') {
       if (request.method !== 'GET') return json({ error: 'method' }, 405);
-      return ownerCustomPhoto(env, url.searchParams.get('id'));
+      return await ownerCustomPhoto(env, url.searchParams.get('id'));
     }
 
     // code cards (server/codes.js): print runs, one run's codes for the spreadsheet, and looking a card up
@@ -507,39 +504,44 @@ export async function admin(request, env, fetchFn = fetch) {
 /* ---------- products: which Square item is which website product ---------- */
 async function productLinks(request, env, fetchFn) {
   const keys = siteKeys(await siteProducts(env, request.url));
+  // the first look at Firestore fetches the server's key to it, which the rest then share
   const links = await readLinks(env, fetchFn);
-  let square = null;
-  let squareError = null;
-  if (!squareConfigured(env)) squareError = 'not configured';
-  else {
-    try {
-      const vars = await listVariations(env, fetchFn);
-      const counts = await stockCounts(env, vars.map((v) => v.id), fetchFn);
-      square = vars.map((v) => ({
-        id: v.id, label: v.label, sku: v.sku, price_cents: v.price_cents, tracked: v.tracked,
-        stock: v.marked_sold_out ? 0 : counts[v.id] || 0
-      }));
-    } catch (e) {
-      console.log('admin square list', e.message);
-      squareError = /401|403|UNAUTHORIZED|FORBIDDEN|SCOPE/i.test(e.message) ? 'permission' : 'unreachable';
-    }
-  }
-  // every product's switch and tally, available or not, so the owner sees what people asked for even after it arrives
-  const availability = await readAvailability(env, fetchFn);
+  const [shelf, availability, onPreorder, preorderDates, onEarly, onNew, tallies] = await Promise.all([
+    squareShelf(env, fetchFn), readAvailability(env, fetchFn), readPreorder(env, fetchFn), readPreorderDates(env, fetchFn),
+    readEarly(env, fetchFn), readNew(env, fetchFn), readTallies(env, fetchFn)
+  ]);
   const slugs = [...new Set(keys.map((k) => k.slug))];
-  const available = Object.fromEntries(slugs.map((s) => [s, availability[s] !== false]));
-  // the pre-order switch, as set. it wins over available, so the page shows both as they are
-  const onPreorder = await readPreorder(env, fetchFn);
-  const preorder = Object.fromEntries(slugs.map((s) => [s, onPreorder[s] === true]));
-  // each pre-order date, as set ("2026-12-15"), and today in the shop's time zone, so the page can flag a passed date
-  const preorderDates = await readPreorderDates(env, fetchFn);
-  const onEarly = await readEarly(env, fetchFn);
-  const early = Object.fromEntries(slugs.map((s) => [s, onEarly[s] === true]));
-  const onNew = await readNew(env, fetchFn);
-  const newPins = Object.fromEntries(slugs.map((s) => [s, onNew[s] === true]));
-  return { mode: squareMode(env), products: keys, links, square, squareError, available, preorder, early, newPins, preorderDates, today: shopToday(), interest: await readInterest(env, fetchFn),
-    // how many asked in the last round, for products that arrived and had their "it's here" sent
-    asked: await readAsked(env, fetchFn) };
+  const switches = (test) => Object.fromEntries(slugs.map((s) => [s, test(s)]));
+  return {
+    mode: squareMode(env), products: keys, links, ...shelf,
+    // every switch as set. pre-order wins over available in the shop, so the page shows both as they are
+    available: switches((s) => isAvailable(availability, s)),
+    preorder: switches((s) => onPreorder[s] === true),
+    early: switches((s) => onEarly[s] === true),
+    newPins: switches((s) => onNew[s] === true),
+    // each pre-order date, as set ("2026-12-15"), and today in the shop's time zone, so the page can flag a passed date
+    preorderDates, today: shopToday(),
+    // every product's tally, available or not, so the owner sees what people asked for even after it arrives, and how
+    // many asked in the last round, for products that arrived and had their "it's here" sent
+    interest: tallied(tallies, 'count'), asked: tallied(tallies, 'asked')
+  };
+}
+
+// everything Square sells, for the drop-downs: { square: [...], squareError: null } or { square: null, squareError: why }
+async function squareShelf(env, fetchFn) {
+  if (!squareConfigured(env)) return { square: null, squareError: 'not configured' };
+  try {
+    const vars = await listVariations(env, fetchFn);
+    const counts = await stockCounts(env, vars.map((v) => v.id), fetchFn);
+    const square = vars.map((v) => ({
+      id: v.id, label: v.label, sku: v.sku, price_cents: v.price_cents, tracked: v.tracked,
+      stock: v.marked_sold_out ? 0 : counts[v.id] || 0
+    }));
+    return { square, squareError: null };
+  } catch (e) {
+    console.log('admin square list', e.message);
+    return { square: null, squareError: /401|403|UNAUTHORIZED|FORBIDDEN|SCOPE/i.test(e.message) ? 'permission' : 'unreachable' };
+  }
 }
 
 async function changeLinks(request, env, wanted, fetchFn) {
@@ -564,8 +566,7 @@ async function changeLinks(request, env, wanted, fetchFn) {
 /* ---------- featured: what spins in the carousel at the top of the shop ---------- */
 // Like choosing what goes in the shop window: only things on the shelf can go in, and at most eight fit.
 async function featuredChoices(request, env, fetchFn) {
-  const { ok, value } = await freshCatalog(env, request.url, fetchFn);
-  const featured = await readFeatured(env, fetchFn);
+  const [{ ok, value }, featured] = await Promise.all([freshCatalog(env, request.url, fetchFn), readFeatured(env, fetchFn)]);
   return {
     max: MAX_FEATURED,
     // false when Square or Firestore didn't answer, so every stock number below would read 0

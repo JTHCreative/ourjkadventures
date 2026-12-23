@@ -10,17 +10,17 @@
 // Like writing the address on the parcel before handing it over the counter: if the counter hiccups, you hand
 // the same parcel over again, you don't write a second one.
 //
-// Unlike server/square.js, this file writes to Square: it needs ORDERS_WRITE (a personal access token has it).
+// This file writes to Square: it needs ORDERS_WRITE (a personal access token has it).
 
-import { SQUARE_VERSION, squareHost, squareConfigured, squareMode } from './square.js';
+import { siteProducts, productNoun, productPath } from './products.js';
+import { square, squareConfigured, squareMode, isOrderId, isPaid } from './square.js';
 import { configured as firebaseConfigured, firestoreGet, firestoreUpdate, firestoreList, firestoreSet, firestoreDelete } from './firebase.js';
-import { readLinks, siteProducts, siteKeys } from './catalog.js';
-import { emailConfigured, emailsLeftToday, sendBatch, escapeHtml } from './email.js';
-import { productNoun, productPath } from './notify.js';
+import { readLinks, siteKeys } from './catalog.js';
+import { emailConfigured, emailsLeftToday, sendTo, escapeHtml } from './email.js';
 import { emailPage, para, section, itemTable, TEXT_SIGNOFF } from './email-look.js';
 import { readShopStates } from './interest.js';
 import { shopToday, whenWords, prettyDate } from './preorder-words.js';
-import { giftMessage } from './ship-to.js';
+import { giftMessage, recipientOf } from './ship-to.js';
 import { emojiPhotoIds } from './emoji-photos.js';
 
 // what checkout calls the shipping when a bag is only stickers (`sticker_name` on ground in products.json)
@@ -29,20 +29,22 @@ const OPEN_STEPS = ['PROPOSED', 'RESERVED', 'PREPARED'];
 // Square moves a fulfillment along one step at a time: proposed, reserved, prepared, completed (= shipped)
 const NEXT = { PROPOSED: 'RESERVED', RESERVED: 'PREPARED', PREPARED: 'COMPLETED' };
 
-export async function square(env, method, path, body, fetchFn) {
-  const res = await fetchFn(squareHost(env) + path, {
-    method,
-    headers: { Authorization: 'Bearer ' + env.SQUARE_ACCESS_TOKEN, 'Square-Version': SQUARE_VERSION, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const code = data && data.errors && data.errors[0] && data.errors[0].code;
-    const e = new Error('square ' + method + ' ' + path + ' ' + res.status + (code ? ' ' + code : ''));
-    e.status = res.status;
-    throw e;
+// every order a search finds. Square hands them over a page at a time with a bookmark (cursor) for the next page, so
+// this keeps turning pages until there are none left. that matters for "orders to ship": orders nobody finished
+// paying for, and refunded ones, stay open in Square, and a single page could fill up with those and hide the paid
+// ones behind them. at most MAX_PAGES (10,000 orders); partial says there were more
+const PAGE = 500;
+const MAX_PAGES = 20;
+export async function searchOrders(env, body, fetchFn) {
+  const orders = [];
+  let cursor = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const data = await square(env, 'POST', '/v2/orders/search', { ...body, limit: PAGE, ...(cursor ? { cursor } : {}) }, fetchFn);
+    orders.push(...(data.orders || []));
+    cursor = data.cursor || null;
+    if (!cursor) break;
   }
-  return data;
+  return { orders, partial: !!cursor };
 }
 
 // USPS tracking numbers: letters and digits, spaces dropped. "9400 1000 0000 0000 0000 00" -> "9400100000000000000000"
@@ -55,7 +57,6 @@ export function trackingLink(t) { return 'https://tools.usps.com/go/TrackConfirm
 
 // the order's shipment (the one checkout made), or null for booth sales and anything else
 export function shipmentOf(o) { return (o.fulfillments || []).find((f) => f.type === 'SHIPMENT') || null; }
-export function isPaid(o) { return !!(o.tenders && o.tenders.length) && o.state !== 'CANCELED'; }
 
 // how much of an order has been refunded, in cents. refunds Square turned down don't count
 export function refundedCents(o) {
@@ -106,8 +107,6 @@ export function canStamp(order) {
 export function view(o, nameLine, origin, states) {
   const f = shipmentOf(o);
   const d = f.shipment_details || {};
-  const r = d.recipient || {};
-  const a = r.address || {};
   const meta = o.metadata || {};
   const items = (o.line_items || []).map(nameLine);
   const order = {
@@ -115,10 +114,7 @@ export function view(o, nameLine, origin, states) {
     number: o.id.slice(-6).toUpperCase(),
     date: o.closed_at || o.updated_at || o.created_at || '',
     version: o.version,
-    name: r.display_name || '',
-    email: r.email_address || '',
-    address: { line1: a.address_line_1 || '', line2: a.address_line_2 || '', city: a.locality || '', state: a.administrative_district_level_1 || '', zip: a.postal_code || '' },
-    shipping: d.shipping_type || '',
+    ...recipientOf(o),
     note: d.shipping_note || '',
     gift: meta.gift === 'yes',
     giftNote: meta.gift === 'yes' ? giftMessage(o) : '',
@@ -144,7 +140,6 @@ export function view(o, nameLine, origin, states) {
 export async function ordersToShip(env, origin, fetchFn = fetch) {
   const body = {
     location_ids: [env.SQUARE_LOCATION_ID],
-    limit: 200,
     query: {
       filter: {
         state_filter: { states: ['OPEN'] },
@@ -153,9 +148,9 @@ export async function ordersToShip(env, origin, fetchFn = fetch) {
       sort: { sort_field: 'CREATED_AT', sort_order: 'ASC' }
     }
   };
-  const data = await square(env, 'POST', '/v2/orders/search', body, fetchFn);
-  const nameLine = await namer(env, origin, fetchFn);
-  const orders = (data.orders || []).filter((o) => isPaid(o) && shipmentOf(o) && OPEN_STEPS.includes(shipmentOf(o).state) && !refundedAll(o));
+  const [found, nameLine] = await Promise.all([searchOrders(env, body, fetchFn), namer(env, origin, fetchFn)]);
+  if (found.partial) console.log('orders to ship: more open orders in Square than one look can read');
+  const orders = found.orders.filter((o) => isPaid(o) && shipmentOf(o) && OPEN_STEPS.includes(shipmentOf(o).state) && !refundedAll(o));
   // the pre-order switches and dates, to spot a pre-order whose date moved. unreadable: no flags, the list still shows
   let states = null;
   if (orders.some((o) => (o.metadata || {}).preorder === 'yes')) {
@@ -176,10 +171,10 @@ async function giftsOwed(env, orders, fetchFn) {
   const owed = new Set();
   if (!firebaseConfigured(env)) return owed;
   const uids = [...new Set(orders.map((o) => (o.metadata || {}).uid).filter((u) => typeof u === 'string' && u))];
-  for (const uid of uids) {
+  await Promise.all(uids.map(async (uid) => {
     const who = await firestoreGet(env, 'users/' + encodeURIComponent(uid), fetchFn);
     if (who && who.pendingGift6 === true) owed.add(uid);
-  }
+  }));
   return owed;
 }
 
@@ -188,18 +183,13 @@ async function giftsOwed(env, orders, fetchFn) {
 export function pastView(o, nameLine) {
   const f = shipmentOf(o);
   const d = f.shipment_details || {};
-  const r = d.recipient || {};
-  const a = r.address || {};
   const meta = o.metadata || {};
   return {
     id: o.id,
     number: o.id.slice(-6).toUpperCase(),
     date: o.created_at || '',
     shippedAt: d.shipped_at || o.closed_at || '',
-    name: r.display_name || '',
-    email: r.email_address || '',
-    address: { line1: a.address_line_1 || '', line2: a.address_line_2 || '', city: a.locality || '', state: a.administrative_district_level_1 || '', zip: a.postal_code || '' },
-    shipping: d.shipping_type || '',
+    ...recipientOf(o),
     tracking: cleanTracking(d.tracking_number) || '',
     gift: meta.gift === 'yes',
     giftNote: meta.gift === 'yes' ? giftMessage(o) : '',
@@ -243,7 +233,6 @@ export async function orderHistory(env, origin, cursor, fetchFn = fetch) {
 // on /admin, like crossing a page out of a receipt book rather than tearing it out. Firestore hidden_orders_<mode>/<id>
 // keeps just the order id and when, nothing about the buyer. the order stays in Square and its reports
 const hiddenCollection = (env) => 'hidden_orders_' + squareMode(env);
-const ORDER_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const HIDDEN_MAX = 300;
 
 // the ids hidden from the history. unreadable (or no Firestore): nothing is hidden, the history still shows
@@ -257,7 +246,7 @@ export async function hiddenOrderIds(env, fetchFn = fetch) {
 
 // hide one (hidden: true) or put it back (false). { ok } or { error, status }
 export async function hideOrder(env, id, hidden, fetchFn = fetch) {
-  if (typeof id !== 'string' || !ORDER_ID.test(id) || typeof hidden !== 'boolean') return { error: 'bad request', status: 400 };
+  if (!isOrderId(id) || typeof hidden !== 'boolean') return { error: 'bad request', status: 400 };
   if (!firebaseConfigured(env)) return { error: 'not configured', status: 503 };
   if (hidden) await firestoreSet(env, hiddenCollection(env) + '/' + id, { createdAt: new Date() }, fetchFn);
   else await firestoreDelete(env, hiddenCollection(env) + '/' + id, fetchFn);
@@ -375,7 +364,7 @@ function listWords(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).jo
 // { ok, emailed, date } or { error, status }
 export async function sendMoved(env, origin, orderId, fetchFn = fetch) {
   if (!squareConfigured(env)) return { error: 'square not set up', status: 503 };
-  if (typeof orderId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(orderId)) return { error: 'bad order', status: 400 };
+  if (!isOrderId(orderId)) return { error: 'bad order', status: 400 };
   const o = (await square(env, 'GET', '/v2/orders/' + orderId, null, fetchFn)).order;
   const f = o && shipmentOf(o);
   if (!o || o.location_id !== env.SQUARE_LOCATION_ID || !f || !isPaid(o)) return { error: 'not a paid website order', status: 404 };
@@ -390,7 +379,7 @@ export async function sendMoved(env, origin, orderId, fetchFn = fetch) {
   if (emailConfigured(env) && order.email) {
     if ((await emailsLeftToday(env, fetchFn)) < 1) return { error: 'email limit', status: 429 };
     const m = movedEmail(order, moved, origin);
-    await sendBatch(env, [{ to: order.email, subject: m.subject, text: m.text, html: m.html }], 'moved-' + orderId + '-' + moved.to, fetchFn);
+    await sendTo(env, order.email, m, 'moved-' + orderId + '-' + moved.to, fetchFn);
     emailed = true;
   }
   // 2. Square: the order's expected ship date, and the words in its shipping note
@@ -412,7 +401,7 @@ export async function sendMoved(env, origin, orderId, fetchFn = fetch) {
 // { ok, emailed } or { error, status }
 export async function markShipped(env, origin, orderId, rawTracking, fetchFn = fetch, stamped = false) {
   if (!squareConfigured(env)) return { error: 'square not set up', status: 503 };
-  if (typeof orderId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(orderId)) return { error: 'bad order', status: 400 };
+  if (!isOrderId(orderId)) return { error: 'bad order', status: 400 };
   const tracking = stamped ? null : cleanTracking(rawTracking);
   if (!stamped && !tracking) return { error: 'tracking', status: 400 };
 
@@ -431,7 +420,7 @@ export async function markShipped(env, origin, orderId, rawTracking, fetchFn = f
   if (emailConfigured(env) && order.email) {
     if ((await emailsLeftToday(env, fetchFn)) < 1) return { error: 'email limit', status: 429 };
     const m = shippedEmail(order, tracking, origin);
-    await sendBatch(env, [{ to: order.email, subject: m.subject, text: m.text, html: m.html }], 'shipped-' + orderId + '-' + sentAs, fetchFn);
+    await sendTo(env, order.email, m, 'shipped-' + orderId + '-' + sentAs, fetchFn);
     emailed = true;
   }
 

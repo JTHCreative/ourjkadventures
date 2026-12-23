@@ -5,7 +5,7 @@
 // The address is used for that notice only.
 //
 //   POST /api/notify/back  { key, email }  -> { status: "added" | "already" | "limit" } or { error: "email" | "domain" | "key" | "in stock" }
-//   (owner, through server/admin.js) restockSummary and sendItsBack; removeRestock / restoreRestock for one address
+//   (owner, through server/admin.js) restockSummary and sendItsBack; removeRestock takes one address off
 //
 // Firestore, server only. "<mode>" is the Square mode, so practising never touches the real list:
 //   restock_<mode>/{key}_{who}   { key, slug, size, email, who, createdAt, sentAt? }   key with ":" as "." (aussie.large)
@@ -13,14 +13,16 @@
 //                                link in any of our emails takes the address off both
 //   restock_ips_<mode>/{h}       sign-ups from one connection on one day (scrambled with the day)
 
+import { visitorLimit } from './visitor-limit.js';
+import { siteProducts, productName, productNoun, productPath } from './products.js';
 import { firestoreGet, firestoreSet, firestoreQuery, firestoreCommit } from './firebase.js';
 import { squareMode } from './square.js';
 import { scramble } from './interest.js';
-import { getCatalog, freshCatalog, siteProducts, siteKeys } from './catalog.js';
+import { getCatalog, freshCatalog, siteKeys } from './catalog.js';
 import { readShopSwitch } from './shop.js';
 import { emailConfigured, emailsLeftToday, sendBatch, escapeHtml } from './email.js';
 import { emailPage, emailImages, para } from './email-look.js';
-import { cleanEmail, domainTakesMail, productNoun, productPath, stopCode, SIGNUPS_PER_DAY } from './notify.js';
+import { cleanEmail, domainTakesMail, stopCode, SIGNUPS_PER_DAY } from './notify.js';
 
 const BATCH = 100;
 export function restockList(env) { return 'restock_' + squareMode(env); }
@@ -60,15 +62,12 @@ export async function backSignUp(env, request, body, fetchFn) {
   const had = await firestoreGet(env, path, fetchFn);
   if (had && !had.sentAt) return [{ status: 'already' }];
 
-  const day = new Date().toISOString().slice(0, 10);
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const ipPath = ips(env) + '/' + (await scramble(env, 'restock-ip|' + day + '|' + ip));
-  const fromHere = await firestoreGet(env, ipPath, fetchFn);
-  if (fromHere && fromHere.count >= SIGNUPS_PER_DAY) return [{ status: 'limit' }];
+  const fromHere = await visitorLimit(env, request, { folder: ips(env), label: 'restock-ip', max: SIGNUPS_PER_DAY }, fetchFn);
+  if (fromHere.reached) return [{ status: 'limit' }];
   if ((await domainTakesMail(email.split('@')[1], fetchFn)) === false) return [{ error: 'domain' }];
 
   await firestoreSet(env, path, { key: body.key, slug: hit.slug, size: hit.size, email, who, createdAt: new Date() }, fetchFn);
-  await firestoreCommit(env, [{ add: ipPath, field: 'count', data: { day } }], fetchFn);
+  await fromHere.count();
   return [{ status: 'added' }];
 }
 
@@ -101,9 +100,9 @@ export function itsBackEmail(noun, name, link, stop, picture) {
 /* ---------- the owner's side (server/admin.js has already checked who is asking) ---------- */
 // who is waiting for which size, whether it's back on the shelf now, and a preview of its email
 export async function restockSummary(env, origin, fetchFn = fetch) {
-  const catalog = (await freshCatalog(env, origin, fetchFn)).value;
+  const [{ value: catalog }, slips] = await Promise.all([freshCatalog(env, origin, fetchFn), firestoreQuery(env, restockList(env), {}, 5000, fetchFn)]);
   const groups = {};
-  for (const d of await firestoreQuery(env, restockList(env), {}, 5000, fetchFn)) {
+  for (const d of slips) {
     const g = groups[d.key] = groups[d.key] || { key: d.key, waiting: 0, emailed: 0, people: [] };
     if (d.sentAt) g.emailed += 1; else g.waiting += 1;
     g.people.push({ email: d.email, at: d.createdAt || '', sent: d.sentAt || '' });
@@ -116,7 +115,7 @@ export async function restockSummary(env, origin, fetchFn = fetch) {
     g.people.sort((a, b) => String(a.at).localeCompare(String(b.at)));
     return {
       ...g, name: noun, stock: en ? en.stock : 0,
-      preview: hit ? itsBackEmail(noun, hit.item.slug === 'golden' ? 'goldie' : hit.item.name, origin + productPath(hit.item), origin + '/email.html?stop=...', pics.product(hit.slug)) : null
+      preview: hit ? itsBackEmail(noun, productName(hit.item), origin + productPath(hit.item), origin + '/email.html?stop=...', pics.product(hit.slug)) : null
     };
   }).sort((a, b) => b.waiting - a.waiting || a.name.localeCompare(b.name));
   return { configured: emailConfigured(env), open: catalog.open === true, sizes: out };
@@ -142,7 +141,7 @@ export async function sendItsBack(env, origin, key, fetchFn = fetch) {
   const messages = [];
   for (const d of now) {
     const code = await stopCode(env, d.who);
-    messages.push({ to: d.email, ...itsBackEmail(noun, hit.item.slug === 'golden' ? 'goldie' : hit.item.name, link, origin + '/email.html?stop=' + code, picture), unsubscribe: origin + '/api/notify/stop?code=' + code });
+    messages.push({ to: d.email, ...itsBackEmail(noun, productName(hit.item), link, origin + '/email.html?stop=' + code, picture), unsubscribe: origin + '/api/notify/stop?code=' + code });
   }
   const batchKey = 'its-back-' + docKey(key) + '-' + (await scramble(env, now.map((d) => d.id).sort().join(','))).slice(0, 24);
   await sendBatch(env, messages, batchKey, fetchFn);
@@ -151,7 +150,7 @@ export async function sendItsBack(env, origin, key, fetchFn = fetch) {
   return { sent: now.length, left: waiting.length - now.length };
 }
 
-// the owner takes one address off a size's list (an old test, say), and can undo it
+// the owner takes one address off a size's list (an old test, say)
 export async function removeRestock(env, key, email, fetchFn = fetch) {
   const e = cleanEmail(email);
   if (!e || typeof key !== 'string') return { error: 'email', status: 400 };

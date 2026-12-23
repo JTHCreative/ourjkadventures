@@ -102,5 +102,8 @@ export function emailPage({ origin, title, preheader, picture, body = [], button
     '</td></tr></table></body></html>';
 }
 
+// 1199 -> "$11.99"
+export function money(cents) { return '$' + (cents / 100).toFixed(2); }
+
 // the plain-text twin's sign-off, so every email ends the same way
 export const TEXT_SIGNOFF = 'justin and kitty\nj+k adventures\nourjkadventures.com';

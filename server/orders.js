@@ -1,7 +1,7 @@
 // j+k adventures: order history. Square is the register; we only keep a note of which orders a
 // signed-in buyer started. Here we ask Square about those orders and keep the ones that were paid.
 
-import { SQUARE_VERSION, squareHost } from './square.js';
+import { square, moneyTaken } from './square.js';
 
 function money(m) { return m && typeof m.amount === 'number' ? { cents: m.amount, currency: m.currency || 'USD' } : null; }
 
@@ -17,17 +17,11 @@ export async function paidOrders(env, uid, orderIds, fetchFn = fetch) {
   if (!env.SQUARE_ACCESS_TOKEN || !env.SQUARE_LOCATION_ID) throw new Error('square not configured');
   const out = [];
   for (let i = 0; i < orderIds.length; i += 100) {
-    const res = await fetchFn(squareHost(env) + '/v2/orders/batch-retrieve', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + env.SQUARE_ACCESS_TOKEN, 'Square-Version': SQUARE_VERSION, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ location_id: env.SQUARE_LOCATION_ID, order_ids: orderIds.slice(i, i + 100) })
-    });
-    if (!res.ok) throw new Error('square orders ' + res.status);
-    const body = await res.json();
+    const body = await square(env, 'POST', '/v2/orders/batch-retrieve', { location_id: env.SQUARE_LOCATION_ID, order_ids: orderIds.slice(i, i + 100) }, fetchFn);
     for (const o of body.orders || []) {
-      // only this person's orders, and only ones that were paid (checkouts left half way have no tenders)
+      // only this person's orders, and only ones that were paid (not checkouts left half way, or declined cards)
       if (!o.metadata || o.metadata.uid !== uid) continue;
-      if (!(o.tenders && o.tenders.length)) continue;
+      if (!moneyTaken(o)) continue;
       out.push({
         id: o.id,
         number: (o.id || '').slice(-6).toUpperCase(),

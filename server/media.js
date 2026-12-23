@@ -14,6 +14,7 @@
 // A photo uploaded after that has none yet, so it goes at the front, newest first, like a new print pinned to the
 // top of the wall until the owner moves it. A product never arranged is simply newest first, as it always was.
 
+import { json, publicJson } from './reply.js';
 import { configured, firestoreQuery, firestoreSet, firestoreGet, firestoreDelete, firestoreUpdate, firestoreCommit } from './firebase.js';
 import { photosOn, parsePhotos, photoString, readPhoto, newPhotoId, storePhotos, deletePhotos, photoResponse, isPhotoId } from './photos.js';
 import { approvedReviewPhotos } from './reviews.js';
@@ -29,13 +30,6 @@ const CACHE_MS = 60 * 1000;
 const FOLDER = 'media';
 
 let mediaCache = { list: null, until: 0 };
-
-function json(body, status, cache) {
-  return new Response(JSON.stringify(body), {
-    status: status || 200,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': cache || 'no-store' }
-  });
-}
 
 // a few words about the photo, read aloud to people who can't see it: plain text, one line
 export function cleanAlt(s) {
@@ -69,8 +63,7 @@ function reviewPhotoUrl(id) { return '/api/reviews/photo?id=' + encodeURICompone
 
 // what the page shows: where each picture is, its size (so nothing jumps while it loads) and who it's from
 export async function mediaFor(env, slug, fetchFn = fetch) {
-  const ours = photosOn(env) ? await ownerMedia(env, fetchFn) : [];
-  const theirs = photosOn(env) ? await approvedReviewPhotos(env, fetchFn) : [];
+  const [ours, theirs] = photosOn(env) ? await Promise.all([ownerMedia(env, fetchFn), approvedReviewPhotos(env, fetchFn)]) : [[], []];
   const want = (p) => !slug || p.slug === slug;
   return [
     ...ours.filter(want).map((p) => ({ src: mediaPhotoUrl(p.id), w: p.w, h: p.h, slug: p.slug, from: 'shop', alt: p.alt })),
@@ -86,8 +79,10 @@ export async function mediaRoute(request, env, fetchFn = fetch) {
     if (!isPhotoId(id) || !photosOn(env) || !configured(env)) return new Response('not found', { status: 404 });
     try {
       // only a photo still on the list: a removed one stops showing straight away, even if the file lingers
-      if (!(await ownerMedia(env, fetchFn)).some((p) => p.id === id)) return new Response('not found', { status: 404 });
-      return photoResponse(env, id, 'public, max-age=3600', FOLDER);
+      // not on this server's list? it may have been uploaded through another one since: ask for that one photo's record
+      const listed = mediaCache.list && Date.now() < mediaCache.until && mediaCache.list.some((p) => p.id === id);
+      if (!listed && !(await firestoreGet(env, FOLDER + '/' + id, fetchFn))) return new Response('not found', { status: 404 });
+      return await photoResponse(env, id, 'public, max-age=3600', FOLDER);
     } catch (e) {
       console.log('media photo error', e.message);
       return new Response('unavailable', { status: 503 });
@@ -97,7 +92,7 @@ export async function mediaRoute(request, env, fetchFn = fetch) {
   const slug = url.searchParams.get('slug');
   if (slug !== null && !/^[a-z0-9-]{1,40}$/.test(slug)) return json({ error: 'slug' }, 400);
   try {
-    return json({ photos: await mediaFor(env, slug, fetchFn) }, 200, 'public, max-age=60');
+    return publicJson({ photos: await mediaFor(env, slug, fetchFn) }, 60);
   } catch (e) {
     console.log('media error', e.message);
     return json({ error: 'unavailable' }, 503);

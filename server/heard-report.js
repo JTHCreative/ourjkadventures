@@ -9,13 +9,11 @@
 // doesn't count, one refunded in full doesn't count, and a partial refund comes off what was paid.
 
 import { HEARD_FROM, heardLabel } from './heard-from.js';
-import { square, isPaid, shipmentOf, refundedAll, refundedCents } from './shipped.js';
+import { isPaid } from './square.js';
+import { searchOrders, shipmentOf, refundedAll, refundedCents } from './shipped.js';
 
 export const PERIODS = ['30d', '90d', 'year', 'all'];
 const ZONE = 'America/Los_Angeles';
-const PAGE = 500;
-// at most this many pages of orders (10,000 orders). more than that and the report says it's partial
-const MAX_PAGES = 20;
 
 // when a period starts, as an ISO time, or null for all time. "this year" starts at midnight on january 1 in
 // california, which is always 08:00 UTC (january is standard time)
@@ -36,17 +34,9 @@ export async function heardReport(env, period, fetchFn = fetch, now = new Date()
   };
   if (start) filter.date_time_filter = { created_at: { start_at: start } };
 
-  const orders = [];
-  let cursor = null;
-  let pages = 0;
-  do {
-    const body = { location_ids: [env.SQUARE_LOCATION_ID], limit: PAGE, query: { filter, sort: { sort_field: 'CREATED_AT', sort_order: 'DESC' } } };
-    if (cursor) body.cursor = cursor;
-    const data = await square(env, 'POST', '/v2/orders/search', body, fetchFn);
-    orders.push(...(data.orders || []));
-    cursor = data.cursor || null;
-    pages += 1;
-  } while (cursor && pages < MAX_PAGES);
+  const { orders, partial } = await searchOrders(env, {
+    location_ids: [env.SQUARE_LOCATION_ID], query: { filter, sort: { sort_field: 'CREATED_AT', sort_order: 'DESC' } }
+  }, fetchFn);
 
   // a pile per answer on today's list, in the list's order. an answer no longer on the list (a choice taken off
   // later) still gets its own pile, named by its id
@@ -82,6 +72,7 @@ export async function heardReport(env, period, fetchFn = fetch, now = new Date()
     // newest month first, like the rows
     months: [...months.values()].sort((a, b) => (a.month < b.month ? 1 : -1)),
     rows,
-    partial: !!cursor
+    // more orders than one look can read (10,000)
+    partial
   };
 }

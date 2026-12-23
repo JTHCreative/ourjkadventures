@@ -95,8 +95,6 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 .stack > * + * { margin-top: var(--space-4); }
 
 /* ---------- type ---------- */
-
-.display-xl { font-size: 80px; line-height: 76px; letter-spacing: -0.01em; color: var(--ink-soft); }
 .display { font-size: 56px; line-height: 58px; letter-spacing: -0.01em; color: var(--ink-soft); }
 .headline { font-size: 40px; line-height: 44px; }
 .title { font-size: 28px; line-height: 34px; }
@@ -264,7 +262,6 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 .jka-btn:active { transform: translateY(1px); }
 .jka-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 .jka-btn[hidden] { display: none; }
-.jka-btn--honey { --btn-bg: var(--honey); --btn-fg: var(--on-honey); }
 /* under a tapped "i'm interested": "thank you! be notified when it's available:" and one email box in a row */
 .notify { display: flex; flex-direction: column; align-items: inherit; gap: var(--space-1); width: 100%; }
 .notify-thanks { display: flex; flex-direction: column; align-items: inherit; gap: var(--space-2); width: 100%; }
@@ -305,16 +302,6 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
   border-radius: var(--radius-sm);
 }
 .jka-tag--honey { --tag-bg: var(--honey-100); }
-.jka-tag--cobalt { --tag-bg: var(--cobalt-100); }
-
-/* ---------- glow: one hero pin per view ---------- */
-
-.jka-glow { --glow: var(--honey); --glow-mix: 85%; display: inline-flex; align-items: center; justify-content: center; }
-.jka-glow > * {
-  filter:
-    drop-shadow(0 0 3px color-mix(in srgb, var(--glow) var(--glow-mix), transparent))
-    drop-shadow(0 0 8px color-mix(in srgb, var(--glow) calc(var(--glow-mix) * 0.6), transparent));
-}
 
 /* ---------- home: the reel (full-width video with words on top) ---------- */
 
@@ -364,7 +351,6 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.25);
 }
 .reel-sub { max-width: 560px; margin: var(--space-5) auto var(--space-6); font-size: 21px; line-height: 31px; }
-.jka-btn--on-media { --btn-bg: transparent; --btn-fg: var(--on-media); --btn-line: var(--on-media); min-width: 200px; }
 /* the home page's main button, over the video: solid red, a little bigger, so it's the one thing to tap */
 .jka-btn--hero { --btn-line: var(--on-media); min-width: 220px; min-height: 52px; font-size: 19px; }
 .jka-btn--hero::before { border-width: 1px; }
@@ -374,7 +360,6 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 .jka-btn--hero:hover::before { background: var(--balloon-700); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
 .jka-btn--hero:active { transform: scale(1.03); }
 @media (prefers-reduced-motion: reduce) { .jka-btn--hero { transition: none; } .jka-btn--hero:hover, .jka-btn--hero:focus-visible, .jka-btn--hero:active { transform: none; } }
-.jka-btn--on-media:hover::before { background: rgba(249, 249, 247, 0.12); }
 .reel a:focus-visible, .reel button:focus-visible { outline-color: var(--on-media); }
 
 .reel-toggle {
@@ -408,26 +393,20 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
 .giving-float a { color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; }
 .reel .giving-float a:focus-visible { outline-color: var(--cobalt); }
 /* the pup club page: the band under the heading */
-.giving-wrap { padding-top: var(--space-6); }
 .giving { display: flex; align-items: center; justify-content: center; gap: var(--space-5) var(--space-6); padding: var(--space-5) var(--space-6); border-radius: var(--radius-lg); background: var(--surface-raised); border: 1px solid var(--line); }
 .giving .giving-logo { flex: none; width: 220px; height: auto; border-radius: var(--radius-sm); }
-.giving-text { max-width: 600px; }
-.giving-title { font-size: 24px; line-height: 32px; font-weight: 500; color: var(--ink); }
-.giving-text p { margin-top: var(--space-2); font-size: 18px; line-height: 27px; color: var(--ink); }
 /* the shop's pup club card, and the bag above the total */
 /* the giving line with the shelter's logo, in the little card under a pin's card and on the pins and stickers pages */
 .giving-pin[hidden] { display: none; }
 .giving-pin { display: flex; align-items: center; gap: var(--space-3); max-width: 420px; margin: 0; text-align: left; }
 .giving-pin p { margin: 0; font-size: 16px; line-height: 23px; color: var(--ink-muted); }
 .giving-pin-logo { flex: none; width: 110px; height: auto; border-radius: var(--radius-sm); }
-.giving-note { margin-top: var(--space-3); font-size: 16px; line-height: 23px; color: var(--ink-muted); text-align: center; }
 .bag-giving { font-size: 16px; line-height: 22px; color: var(--ink-muted); }
 @media (max-width: 640px) {
   .giving-float { flex-direction: column; text-align: center; gap: var(--space-2); }
   .giving-float .giving-logo { width: 150px; }
   .giving { flex-direction: column; text-align: center; padding: var(--space-5) var(--space-4); }
   .giving .giving-logo { width: 200px; }
-  .giving-title { font-size: 21px; line-height: 29px; }
 }
 
 /* ---------- home: the story (big words left, the why on the right) ---------- */
@@ -457,7 +436,6 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
   border-radius: 18px;
   box-shadow: 0 1px 2px rgba(58, 53, 50, 0.04), 0 10px 28px rgba(58, 53, 50, 0.06);
 }
-.card--paper::before { background: var(--surface-paper); }
 
 .grid { display: grid; gap: var(--space-5); }
 .grid-3 { grid-template-columns: repeat(3, 1fr); }
@@ -508,37 +486,25 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .card.clean.product { padding: var(--space-5) var(--space-4); }
 
 /* the shop's two halves: pins (a button per set) and pin boards */
-.shop-halves { gap: var(--space-5); align-items: stretch; }
 .shop-half { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6) var(--space-5); }
-.shop-half .set-go { align-self: center; }
-.set-buttons { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-2); }
-.set-btn, .board-btn {
+.set-btn {
   display: flex; align-items: center; gap: var(--space-4);
   min-height: 72px; padding: var(--space-3) var(--space-4);
   color: var(--ink); text-decoration: none;
   background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius-md);
   transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
 }
-.set-btn::after, .board-btn::after {
+.set-btn::after {
   content: ""; flex: none; margin-left: auto; width: 9px; height: 9px;
   border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg);
 }
-.set-btn:hover, .board-btn:hover { border-color: var(--line-strong); background: var(--surface-raised); box-shadow: var(--shadow-paper); }
-.set-btn:focus-visible, .board-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.set-btn-art { flex: none; width: 96px; display: flex; align-items: center; justify-content: center; }
-.set-btn-art img { width: 32px; height: 32px; object-fit: contain; margin: 0 -2px; filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--ink) 25%, transparent)); }
+.set-btn:hover { border-color: var(--line-strong); background: var(--surface-raised); box-shadow: var(--shadow-paper); }
+.set-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .set-btn-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .set-btn-name { font-size: 21px; line-height: 26px; font-weight: 500; }
 .set-btn-note { font-size: 16px; line-height: 22px; color: var(--ink-muted); }
 /* the board picture is taller than wide: fit it in the pin's square */
 .feat-item--board .feat-float img { height: auto; max-height: var(--feat-w); width: auto; max-width: 82%; margin: 0 auto; }
-.board-btn { flex: 1; flex-direction: column; justify-content: center; text-align: center; padding: var(--space-5) var(--space-4); margin-top: var(--space-2); }
-.board-btn img { width: 100%; max-width: 190px; height: auto; filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--ink) 18%, transparent)); }
-.board-btn .set-btn-words { align-items: center; }
-.board-btn::after { display: none; }
-/* the pup club, filling the pins card the way the board fills its own */
-.pins-btn-art { display: flex; justify-content: center; align-items: center; min-height: 160px; }
-.pins-btn-art img { width: 96px; height: 96px; object-fit: contain; margin: 0 -6px; filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--ink) 25%, transparent)) drop-shadow(0 4px 8px color-mix(in srgb, var(--ink) 16%, transparent)); }
 
 /* featured: a band across the top of the shop, with the ring of picks turning in it (assets/featured.js) */
 .featured-band { --feat-w: 156px; background: var(--surface-raised); border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); padding: var(--space-6) 0 var(--space-5); margin-top: var(--space-6); overflow: hidden; }
@@ -583,10 +549,6 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
   .featured-band { --feat-w: 96px; }
   .shop-half { padding: var(--space-5) var(--space-4); }
   .set-btn { gap: var(--space-3); padding: var(--space-3); }
-  .set-btn-art { width: 72px; }
-  .set-btn-art img { width: 26px; height: 26px; }
-  .pins-btn-art { min-height: 120px; }
-  .pins-btn-art img { width: 72px; height: 72px; }
 }
 /* most asked for, on the shop page: same look as the set buttons, numbered */
 .wanted-band { padding-top: 0; }
@@ -597,8 +559,7 @@ a.card.clean:hover::before, a.card.clean:focus-visible::before { border-color: r
 .wanted-link img { flex: none; width: 48px; height: 48px; object-fit: contain; }
 .wanted-link:hover { border-color: var(--line-strong); background: var(--surface-raised); }
 .wanted-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .set-btn, .board-btn, .wanted-link { transition: none; } }
-.set-go { margin-top: var(--space-2); font-weight: 500; letter-spacing: 0.02em; color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .set-btn, .wanted-link { transition: none; } }
 .crumb { margin-bottom: var(--space-5); font-size: 19px; line-height: 26px; }
 
 /* ---------- pup club board ---------- */
@@ -923,7 +884,6 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .visit-report[hidden] { display: none; }
 .visit-days { display: flex; align-items: flex-end; gap: 3px; height: 96px; margin-top: var(--space-3); padding-bottom: 2px; border-bottom: 1.5px solid var(--line); }
 .visit-day { flex: 1 1 0; min-width: 2px; border-radius: 3px 3px 0 0; background: var(--accent); }
-.visit-head { font-size: 18px; line-height: 24px; font-weight: 500; margin: var(--space-4) 0 0; }
 .heard-months { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0; }
 .heard-months p { margin: 0; }
 @media (max-width: 480px) { .heard-periods { grid-template-columns: repeat(2, minmax(0, 1fr)); } .heard-period:nth-child(3) { border-left: 0; } .heard-period:nth-child(n+3) { border-top: 1.5px solid var(--line); } }
@@ -1190,7 +1150,6 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .total-amount { font-size: 22px; font-weight: 500; }
 .total-note { grid-column: 1 / -1; font-size: 16px; color: var(--ink-muted); }
 .drawer-foot .jka-btn { flex: none; }
-.go-square a { font-size: 18px; color: var(--cobalt); }
 /* under the items: subtotal, shipping choice and notes */
 /* the fixed strip at the bag's bottom: subtotal, free shipping bar, shipping choice, then total and button.
    kept snug so the items keep room; on a short screen the strip itself scrolls rather than push the button off */
@@ -1342,7 +1301,6 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
   .grid-3 { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  .display-xl { font-size: 52px; line-height: 52px; }
   .display { font-size: 42px; line-height: 44px; }
   .headline { font-size: 34px; line-height: 38px; }
   .section { padding: var(--space-6) 0; }
@@ -1816,7 +1774,6 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .order-track { font-size: 18px; line-height: 26px; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .order-summary::before { transition: none; } }
 .gift-card { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-2); padding: var(--space-3) var(--space-4); border: 1.5px dashed var(--line-strong); border-radius: var(--radius-md); background: var(--surface); }
-.gift-card-title { font-weight: 500; color: var(--ink); }
 .admin-subtitle { font-size: 20px; line-height: 26px; font-weight: 500; margin-top: var(--space-4); }
 .gift-note { font-size: 18px; line-height: 26px; font-style: italic; white-space: pre-line; overflow-wrap: anywhere; }
 .gift-address { overflow-wrap: anywhere; user-select: all; }
@@ -1824,9 +1781,6 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .notify-person-end { display: inline-flex; align-items: center; gap: var(--space-3); }
 .notify-removed { margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 1.5px dashed var(--line); border-radius: var(--radius-sm); }
 .notify-preview-frame { display: block; width: 100%; height: 860px; margin-top: var(--space-2); border: 1.5px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
-.interest-admin { margin: 0; padding-left: var(--space-5); }
-.interest-admin li { padding: var(--space-2) 0; border-bottom: 1.5px solid var(--line); }
-.interest-admin li .caption { margin-left: var(--space-3); }
 /* featured picks on /admin: a tick box per product, with the spot it takes on the ring */
 .feature-list { border: 0; margin: 0; padding: 0; min-width: 0; }
 .feature-list + .admin-actions { margin-top: var(--space-4); }
@@ -1848,7 +1802,6 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .link-group[open] > summary::before, .link-series[open] > summary::before { transform: translateY(-4px) rotate(45deg); }
 .link-group > summary:focus-visible, .link-series > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
 .link-count { margin-left: auto; font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: 0.02em; color: var(--ink-muted); white-space: nowrap; }
-.link-group-title { font-size: 22px; line-height: 28px; font-weight: 500; border-bottom: 1.5px solid var(--line-strong); }
 .link-group > .link-body { padding-left: var(--space-3); }
 .link-series { margin-top: var(--space-2); }
 .link-series-title { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: 0.12em; color: var(--honey-800); }
@@ -2464,3 +2417,8 @@ html.reel-door-locked { overflow: hidden; }
 .drawer :is(select, .linklike, .jka-btn) { font-family: var(--font-checkout); font-size-adjust: 0.48; }
 .drawer :is(h2, h3, .lname, .lprice, .qty, .qty button, .subtotal, .ship-label, .total-label, .total-amount, .bag-more-name, .bag-more-price) { font-family: var(--font-serif); font-size-adjust: none; }
 .drawer :is(.linklike, .free-ship-words) { font-size: 16px; }
+/* the shipping drop-down, the size of the words around it. its open list ignores font-size-adjust, so with a mouse the
+   smaller size is given outright (14px Inter is what 16px comes to after the adjust). phones draw their own list, and
+   iphones zoom the page on a box under 16px, so there it keeps 16px and the adjust */
+.drawer .ship-row select { font-size: 16px; }
+@media (hover: hover) and (pointer: fine) { .drawer .ship-row select { font-size: 14px; font-size-adjust: none; } }

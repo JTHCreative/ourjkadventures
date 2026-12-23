@@ -12,7 +12,7 @@
 
 import { firestoreSet, firestoreList, firestoreDelete } from './firebase.js';
 import { cleanEmail } from './notify.js';
-import { SQUARE_VERSION, squareHost } from './square.js';
+import { square, isOrderId, isPaid } from './square.js';
 
 // about two short lines on a small card. was 200 until 2026-11-09
 export const GIFT_MAX = 100;
@@ -116,20 +116,28 @@ export function giftMessage(order) {
   return m ? m[1] : '';
 }
 
-// what /admin needs about a gift order, read from the Square order itself
-function giftView(o, createdAt) {
-  const f = (o.fulfillments || []).find((x) => x.type === 'SHIPMENT') || {};
+// who an order is going to, and how: the way every list on /admin and every order email reads it off the Square order
+export function recipientOf(o) {
+  const f = ((o && o.fulfillments) || []).find((x) => x.type === 'SHIPMENT') || {};
   const d = f.shipment_details || {};
   const r = d.recipient || {};
   const a = r.address || {};
+  return {
+    name: r.display_name || '',
+    email: r.email_address || '',
+    address: { line1: a.address_line_1 || '', line2: a.address_line_2 || '', city: a.locality || '', state: a.administrative_district_level_1 || '', zip: a.postal_code || '' },
+    shipping: d.shipping_type || ''
+  };
+}
+
+// what /admin needs about a gift order, read from the Square order itself
+function giftView(o, createdAt) {
   return {
     id: o.id,
     number: o.id.slice(-6).toUpperCase(),
     date: o.closed_at || o.updated_at || o.created_at || createdAt,
     message: giftMessage(o),
-    shipping: d.shipping_type || '',
-    email: r.email_address || '', name: r.display_name || '',
-    address: { line1: a.address_line_1 || '', line2: a.address_line_2 || '', city: a.locality || '', state: a.administrative_district_level_1 || '', zip: a.postal_code || '' },
+    ...recipientOf(o),
     items: (o.line_items || []).map((l) => ({ name: l.name, qty: Number(l.quantity) || 1 }))
   };
 }
@@ -149,18 +157,13 @@ export async function giftList(env, fetchFn = fetch) {
   }
   const orders = {};
   for (let i = 0; i < notes.length; i += 100) {
-    const res = await fetchFn(squareHost(env) + '/v2/orders/batch-retrieve', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + env.SQUARE_ACCESS_TOKEN, 'Square-Version': SQUARE_VERSION, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ location_id: env.SQUARE_LOCATION_ID, order_ids: notes.slice(i, i + 100).map((n) => n.id) })
-    });
-    if (!res.ok) throw new Error('square orders ' + res.status);
-    for (const o of (await res.json()).orders || []) orders[o.id] = o;
+    const found = await square(env, 'POST', '/v2/orders/batch-retrieve', { location_id: env.SQUARE_LOCATION_ID, order_ids: notes.slice(i, i + 100).map((n) => n.id) }, fetchFn);
+    for (const o of found.orders || []) orders[o.id] = o;
   }
   const out = [];
   for (const n of notes) {
     const o = orders[n.id];
-    const paid = o && o.tenders && o.tenders.length && o.state !== 'CANCELED';
+    const paid = isPaid(o);
     if (!paid) {
       const age = Date.now() - new Date(n.createdAt || 0).getTime();
       if (age > UNPAID_KEEP_MS) { try { await firestoreDelete(env, 'gifts/' + n.id, fetchFn); } catch (e) { /* next time */ } }
@@ -174,7 +177,7 @@ export async function giftList(env, fetchFn = fetch) {
 
 // the card is written and in the box: off the list
 export async function giftDone(env, id, fetchFn = fetch) {
-  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) return false;
+  if (!isOrderId(id)) return false;
   await firestoreDelete(env, 'gifts/' + id, fetchFn);
   return true;
 }

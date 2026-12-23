@@ -68,13 +68,19 @@ async function post(env, path, body, idempotencyKey, fetchFn) {
   throw e;
 }
 
+// one email to one person. m: { subject, text, html }, from any of the ...Email functions
+export function sendTo(env, to, m, idempotencyKey, fetchFn = fetch) {
+  return sendBatch(env, [{ to, subject: m.subject, text: m.text, html: m.html }], idempotencyKey, fetchFn);
+}
+
 // Sends up to 100 emails in one go, all or none. The idempotency key means that if the same batch is sent twice
 // within a day (a retry after a hiccup), Resend sends it only once. Callers keep to emailsLeftToday themselves.
 export async function sendBatch(env, messages, idempotencyKey, fetchFn = fetch) {
   if (!messages.length) return 0;
   if (messages.length > 100) throw new Error('batch too big');
   await post(env, '/emails/batch', messages.map((m) => payload(env, m)), idempotencyKey, fetchFn);
-  await noteSent(env, messages.length, fetchFn);
+  // the emails are out: a hiccup writing the day's tally must not look like they failed, or they'd be sent again
+  try { await noteSent(env, messages.length, fetchFn); } catch (e) { console.log('email tally not written', e.message); }
   return messages.length;
 }
 

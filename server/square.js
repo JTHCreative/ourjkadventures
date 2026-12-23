@@ -1,18 +1,29 @@
 // j+k adventures: reading Square, the register. Square holds the real item list, prices and stock counts
-// (the same ones the booth uses). This file only reads them; it never changes anything in Square.
+// (the same ones the booth uses). The catalog and stock parts here only read; checkout.js makes orders and payments,
+// and shipped.js moves orders along, all through square() below.
 //
 // Cloudflare settings: SQUARE_ACCESS_TOKEN (secret), SQUARE_LOCATION_ID, SQUARE_ENV ("sandbox" or "production").
 // The token needs the ITEMS_READ and INVENTORY_READ permissions (see docs/setup/square.md).
 
-export const SQUARE_VERSION = '2026-09-16';
+const SQUARE_VERSION = '2026-09-16';
 
 export function squareMode(env) { return env.SQUARE_ENV === 'sandbox' ? 'sandbox' : 'production'; }
-export function squareHost(env) {
+function squareHost(env) {
   return squareMode(env) === 'sandbox' ? 'https://connect.squareupsandbox.com' : 'https://connect.squareup.com';
 }
+// a Square order's id, as far as we'd put one in an address
+export function isOrderId(s) { return typeof s === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(s); }
+// was money taken for this order? Square also keeps a declined card on the order (a "tender" marked FAILED), so having
+// one isn't enough: at least one has to have gone through
+export function moneyTaken(o) {
+  return !!o && (o.tenders || []).some((t) => !['FAILED', 'VOIDED'].includes(((t && t.card_details) || {}).status));
+}
+export function isPaid(o) { return moneyTaken(o) && o.state !== 'CANCELED'; }
 export function squareConfigured(env) { return !!(env.SQUARE_ACCESS_TOKEN && env.SQUARE_LOCATION_ID); }
 
-async function call(env, method, path, body, fetchFn) {
+// One call to Square, the only place the website talks to it. Throws when Square says no, with e.status (404, ...) and
+// what Square said (e.data)
+export async function square(env, method, path, body, fetchFn = fetch) {
   const res = await fetchFn(squareHost(env) + path, {
     method,
     headers: {
@@ -25,7 +36,10 @@ async function call(env, method, path, body, fetchFn) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const code = data && data.errors && data.errors[0] && data.errors[0].code;
-    throw new Error('square ' + path + ' ' + res.status + (code ? ' ' + code : ''));
+    const e = new Error('square ' + method + ' ' + path + ' ' + res.status + (code ? ' ' + code : ''));
+    e.status = res.status;
+    e.data = data;
+    throw e;
   }
   return data;
 }
@@ -70,7 +84,7 @@ export async function listVariations(env, fetchFn = fetch) {
   const out = [];
   let cursor = '';
   for (let page = 0; page < 50; page++) {
-    const data = await call(env, 'GET', '/v2/catalog/list?types=ITEM' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), null, fetchFn);
+    const data = await square(env, 'GET', '/v2/catalog/list?types=ITEM' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), null, fetchFn);
     for (const item of data.objects || []) {
       for (const v of (item.item_data && item.item_data.variations) || []) {
         const one = describe(item, v, loc);
@@ -89,7 +103,7 @@ export async function getVariations(env, ids, fetchFn = fetch) {
   if (!ids.length) return out;
   const loc = env.SQUARE_LOCATION_ID;
   for (let i = 0; i < ids.length; i += 1000) {
-    const data = await call(env, 'POST', '/v2/catalog/batch-retrieve',
+    const data = await square(env, 'POST', '/v2/catalog/batch-retrieve',
       { object_ids: ids.slice(i, i + 1000), include_related_objects: true }, fetchFn);
     const items = {};
     for (const o of data.related_objects || []) if (o.type === 'ITEM') items[o.id] = o;
@@ -109,7 +123,7 @@ export async function stockCounts(env, ids, fetchFn = fetch) {
   for (let i = 0; i < ids.length; i += 1000) {
     let cursor;
     for (let page = 0; page < 50; page++) {
-      const data = await call(env, 'POST', '/v2/inventory/counts/batch-retrieve', {
+      const data = await square(env, 'POST', '/v2/inventory/counts/batch-retrieve', {
         catalog_object_ids: ids.slice(i, i + 1000),
         location_ids: [env.SQUARE_LOCATION_ID],
         states: ['IN_STOCK'],
@@ -142,7 +156,7 @@ export async function getModifiers(env, listIds, fetchFn = fetch) {
   const out = [];
   if (!listIds.length) return out;
   const loc = env.SQUARE_LOCATION_ID;
-  const data = await call(env, 'POST', '/v2/catalog/batch-retrieve', { object_ids: listIds.slice(0, 1000) }, fetchFn);
+  const data = await square(env, 'POST', '/v2/catalog/batch-retrieve', { object_ids: listIds.slice(0, 1000) }, fetchFn);
   for (const l of data.objects || []) {
     if (l.type !== 'MODIFIER_LIST' || !notAway(l, loc)) continue;
     const ld = l.modifier_list_data || {};
