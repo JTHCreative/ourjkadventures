@@ -28,7 +28,7 @@ import { alertCustomOrder } from './owner-alerts.js';
 export const MIN_PINS = 50;
 export const MAX_PINS = 10000;
 export const CARD_DOLLARS = 1;       // a custom backing card, per pin (also in the words on site/custom-order.html)
-export const TURNAROUND = '5 to 7 weeks';
+export const TURNAROUND = '5 to 7 weeks'; // from the day they approve the design, not the day they ask
 const SOONEST_DAYS = 7 * 7;          // a date sooner than this is flagged to the owner, never refused
 export const MAX_CUSTOM_PHOTOS = 6;
 export const CUSTOM_PER_DAY = 3;
