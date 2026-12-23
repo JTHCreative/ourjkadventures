@@ -24,7 +24,7 @@
 import { json } from './reply.js';
 import { configured, firestoreGet, firestoreSet } from './firebase.js';
 import { square, squareConfigured, squareMode, isOrderId, isPaid } from './square.js';
-import { emailConfigured, emailsLeftToday, sendOne, escapeHtml as e } from './email.js';
+import { emailConfigured, emailsLeftToday, sendTo, escapeHtml as e } from './email.js';
 import { emailPage, para, section, itemTable, money, TEXT_SIGNOFF } from './email-look.js';
 import { shipmentOf, namer, view, hello, whereLines, itemLines, orderFooter, STAMPED } from './shipped.js';
 import { alertGift } from './owner-alerts.js';
@@ -125,7 +125,7 @@ export async function orderPaid(env, origin, orderId, fetchFn = fetch) {
   if (!done.thanks && order.email) {
     if ((await emailsLeftToday(env, fetchFn)) >= 1) {
       const m = thanksEmail(order, origin);
-      await sendOne(env, order.email, m, 'thanks-' + orderId, fetchFn);
+      await sendTo(env, order.email, m, 'thanks-' + orderId, fetchFn);
       // noted straight away: if the owner's alert below fails and Square rings again, the buyer isn't thanked twice
       done.thanks = now;
       await firestoreSet(env, path, done, fetchFn);

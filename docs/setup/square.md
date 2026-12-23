@@ -320,9 +320,20 @@ Good to know:
   only. The payment note says "board: shipping is in its price, it ships on its own from printful", and on `/admin`
   the order says the same. Place the board's order with Printful yourself.
 
+### The terrier, when it's ready (added 2026-12-23)
+The terrier pin and its sticker 3-pack are on the site as "coming soon", with the "i'm interested!" button. They were
+put there switched off, so there's nothing to do until they're real. Then, for each of the two:
+
+1. In Square, make the item with its price and stock ("Terrier Pin", "Terrier Sticker (3-Pack)").
+2. On `/admin`, open "products and square", pick that item from the terrier's drop-down and press **save links**.
+3. Turn on its **available** switch. Or, for a pin that's paid for and being made, turn on **pre-order** and give its date.
+4. If people asked to be told, send "it's here" from "interest and emails".
+
+Switching on the sticker pack also lets people pick the terrier in the mix & match pack. Until then it isn't offered there.
+
 ### Pup club stickers (built 2026-12-16)
-The stickers page (`/pup-club-stickers`) lists 17 sticker 3-packs: one for each pup club pin and a mix & match pack.
-They're already in Square ("Aussie Sticker (3-Pack)" and so on, and "Pup Club Stickers (Mix & Match 3-Pack)"). Each one
+The stickers page (`/pup-club-stickers`) lists 18 sticker 3-packs: one for each pup club pin and a mix & match pack.
+All but the terrier's are already in Square ("Aussie Sticker (3-Pack)" and so on, and "Pup Club Stickers (Mix & Match 3-Pack)"). Each one
 is for sale on the site once it's linked and in stock, just like a pin:
 
 1. In Square, set each pack's stock (Items, open the pack, stock). Today all 17 are ticked "sold out" at your
@@ -333,7 +344,7 @@ is for sale on the site once it's linked and in stock, just like a pin:
 3. Check `/pup-club-stickers`: the linked packs show their price and "add to bag".
 
 Good to know:
-- Mix & match: the buyer picks three pups (any of the sixteen, the same one twice is fine). The picks are on the
+- Mix & match: the buyer picks three pups (any pup whose stickers are out, the same one twice is fine). The picks are on the
   order line's note in Square ("picks: aussie, corgi, goldie") and in "orders to ship" on `/admin`. Nothing to set
   up in Square for this: no modifiers.
 - Stickers on their own ship for $1 (ground). With a pin in the bag it's the pins' price ($4.99). They count toward free ground at $33.

@@ -44,10 +44,12 @@ export function toHtml(text) {
     paras.map((p) => '<p style="margin:0 0 16px">' + p + '</p>').join('') + '</div>';
 }
 
-// one message: { to, subject, text, unsubscribe? }. unsubscribe is a link that stops these emails in one click
+// one message: { to, subject, text, reply_to?, attachments?, unsubscribe? }. reply_to: who a reply goes to, if not us.
+// attachments: [{ filename, content: "<base64>" }], only with sendOne (Resend's batches don't take them). unsubscribe is a link that stops these emails in one click
 function payload(env, m) {
   // a message can bring its own designed html; otherwise its plain text is turned into simple html
-  const out = { from: env.EMAIL_FROM || DEFAULT_FROM, to: [m.to], reply_to: REPLY_TO, subject: m.subject, text: m.text, html: m.html || toHtml(m.text) };
+  const out = { from: env.EMAIL_FROM || DEFAULT_FROM, to: [].concat(m.to), reply_to: m.reply_to || REPLY_TO, subject: m.subject, text: m.text, html: m.html || toHtml(m.text) };
+  if (m.attachments && m.attachments.length) out.attachments = m.attachments;
   if (m.unsubscribe) {
     // mail apps show their own "unsubscribe" button from these two lines
     out.headers = { 'List-Unsubscribe': '<' + m.unsubscribe + '>, <mailto:' + REPLY_TO + '?subject=unsubscribe>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
@@ -67,7 +69,7 @@ async function post(env, path, body, idempotencyKey, fetchFn) {
 }
 
 // one email to one person. m: { subject, text, html }, from any of the ...Email functions
-export function sendOne(env, to, m, idempotencyKey, fetchFn = fetch) {
+export function sendTo(env, to, m, idempotencyKey, fetchFn = fetch) {
   return sendBatch(env, [{ to, subject: m.subject, text: m.text, html: m.html }], idempotencyKey, fetchFn);
 }
 
@@ -80,4 +82,12 @@ export async function sendBatch(env, messages, idempotencyKey, fetchFn = fetch) 
   // the emails are out: a hiccup writing the day's tally must not look like they failed, or they'd be sent again
   try { await noteSent(env, messages.length, fetchFn); } catch (e) { console.log('email tally not written', e.message); }
   return messages.length;
+}
+
+// One email, with attachments if it has any. "to" can be a few addresses: Resend counts each one, and so do we.
+export async function sendOne(env, message, idempotencyKey, fetchFn = fetch) {
+  await post(env, '/emails', payload(env, message), idempotencyKey, fetchFn);
+  const n = [].concat(message.to).length;
+  await noteSent(env, n, fetchFn);
+  return n;
 }

@@ -53,6 +53,9 @@
 //                            Cloudflare Web Analytics (server/visitors.js). { configured: false } until its key is set
 //   GET  /api/admin/pin-requests   pins people asked us to make (server/pin-requests.js), newest first
 //   DELETE /api/admin/pin-requests { id }  take one off the list
+//   GET  /api/admin/custom-orders  people who'd like pins of their own dog (server/custom-orders.js), newest first
+//   DELETE /api/admin/custom-orders { id }  take one off the list and delete its photos
+//   GET  /api/admin/custom-photo?id=…  one photo they sent
 //   GET  /api/admin/codes          code cards (server/codes.js): the pins that have them and every print run
 //   POST /api/admin/codes { slug, size, count, free? }  make a print run of new codes (free: cards for pins on us)
 //   GET, POST /api/admin/menu      the owner's menu groups on /admin, kept with their account (server/admin-menu.js)
@@ -77,7 +80,7 @@ import { pendingReviews, setReviewStatus, REVIEW_STATUSES, ownerPhoto, shownRevi
 import { siteKeys, readLinks, saveLinks, freshCatalog, readFeatured, saveFeatured, stockOf, MAX_FEATURED, forgetCatalog } from './catalog.js';
 import { square, squareConfigured, squareMode, listVariations, stockCounts } from './square.js';
 import { instagramStatus } from './instagram.js';
-import { readAvailability, setAvailable, readPreorder, setPreorder, readEarly, setEarly, readNew, setNew, readTallies, tallied, closeRound, readPreorderDates, setPreorderDate, cleanDate } from './interest.js';
+import { readAvailability, isAvailable, setAvailable, readPreorder, setPreorder, readEarly, setEarly, readNew, setNew, readTallies, tallied, closeRound, readPreorderDates, setPreorderDate, cleanDate } from './interest.js';
 import { shopToday } from './preorder-words.js';
 import { notifySummary, sendItsHere, removeWaiting, restoreWaiting } from './notify.js';
 import { restockSummary, sendItsBack, removeRestock } from './restock.js';
@@ -87,6 +90,7 @@ import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHi
 import { ownerEmojiPhoto, deleteEmojiPhotos, emojiPhotoIds, sweepLeftPhotos } from './emoji-photos.js';
 import { emailConfigured } from './email.js';
 import { listRequests, removeRequest } from './pin-requests.js';
+import { listCustomOrders, removeCustomOrder, ownerCustomPhoto } from './custom-orders.js';
 import { readMenu, saveMenu } from './admin-menu.js';
 import { codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, setShipped, changeCode, unregister, collectors } from './codes.js';
 import { heardReport, PERIODS } from './heard-report.js';
@@ -433,6 +437,18 @@ export async function admin(request, env, fetchFn = fetch) {
       return json(await listRequests(env, fetchFn));
     }
 
+    if (route === 'custom-orders') {
+      if (request.method === 'GET') return json(await listCustomOrders(env, fetchFn));
+      if (request.method !== 'DELETE') return json({ error: 'method' }, 405);
+      const out = await removeCustomOrder(env, (await readJson(request)).id, fetchFn);
+      if (out.error) return json({ error: out.error }, out.status);
+      return json(await listCustomOrders(env, fetchFn));
+    }
+    if (route === 'custom-photo') {
+      if (request.method !== 'GET') return json({ error: 'method' }, 405);
+      return await ownerCustomPhoto(env, url.searchParams.get('id'));
+    }
+
     // code cards (server/codes.js): print runs, one run's codes for the spreadsheet, and looking a card up
     if (route === 'codes') {
       if (request.method === 'GET') return json(await codeCards(env, url.origin, fetchFn));
@@ -499,7 +515,7 @@ async function productLinks(request, env, fetchFn) {
   return {
     mode: squareMode(env), products: keys, links, ...shelf,
     // every switch as set. pre-order wins over available in the shop, so the page shows both as they are
-    available: switches((s) => availability[s] !== false),
+    available: switches((s) => isAvailable(availability, s)),
     preorder: switches((s) => onPreorder[s] === true),
     early: switches((s) => onEarly[s] === true),
     newPins: switches((s) => onNew[s] === true),

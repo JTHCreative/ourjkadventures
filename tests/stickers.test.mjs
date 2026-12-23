@@ -46,19 +46,44 @@ test('every pup club pin has a sticker pack, plus one mix & match pack, none wit
   }
 });
 
-test('the mix & match pack offers three "pick a pup" choices of every pup club pin, at no extra cost', async () => {
+test('the mix & match pack offers three "pick a pup" choices of every pup club pin that is out, at no extra cost', async () => {
   const { env } = setup();
   const c = await catalog(env);
   const mix = c.items.find((p) => p.slug === 'mix-stickers');
   const groups = mix.sizes[0].addons;
   assert.deepEqual(groups.map((g) => [g.id, g.name]), [['p1', 'first pup'], ['p2', 'second pup'], ['p3', 'third pup']]);
-  assert.equal(groups[0].choices.length, 16);
+  assert.equal(groups[0].choices.length, 16, 'seventeen pups, less the terrier until its stickers are switched on');
   assert.ok(groups[0].choices.find((x) => x.id === 'golden' && x.name === 'goldie'));
   assert.ok(groups.every((g) => g.choices.every((x) => x.price_cents === 0 && x.pick && !x.modifier_id)));
   assert.equal(c.items.find((p) => p.slug === 'corgi-stickers').sizes[0].addons, undefined);
   // the page needs to know which pup a pack is, and that the mix & match pack is filled by the buyer
   assert.equal(c.items.find((p) => p.slug === 'corgi-stickers').pup, 'corgi');
   assert.equal(mix.picks, 3);
+});
+
+test('the terrier starts out as coming soon without anyone touching /admin, and the available switch brings it in', async () => {
+  const links = { terrier: 'V_AUS', 'terrier-stickers': 'V_AUS', 'mix-stickers': 'V_AUS' };
+  const mine = (c, slug) => c.items.find((p) => p.slug === slug);
+  const picks = { p1: 'terrier', p2: 'corgi', p3: 'golden' };
+  // linked and in stock in Square, but never switched on: not for sale, and not a pick in the mix & match pack
+  let { env, g } = setup(links);
+  let c = await catalog(env);
+  for (const slug of ['terrier', 'terrier-stickers']) {
+    assert.equal(mine(c, slug).available, false, slug);
+    assert.deepEqual(mine(c, slug).sizes, [], slug);
+    assert.notEqual((await checkout(env, [{ key: slug, qty: 1 }])).status, 200, slug);
+  }
+  assert.ok(!mine(c, 'mix-stickers').sizes[0].addons[0].choices.some((x) => x.id === 'terrier'));
+  assert.notEqual((await checkout(env, [{ key: 'mix-stickers', qty: 1, addons: picks }])).status, 200);
+  assert.equal(mine(c, 'yorkie').available, true, 'other products start out available, as before');
+  // the owner flips both switches
+  ({ env, g } = setup(links));
+  g.docs['settings/available_sandbox'] = { terrier: { booleanValue: true }, 'terrier-stickers': { booleanValue: true } };
+  c = await catalog(env);
+  assert.equal(mine(c, 'terrier').available, true);
+  assert.equal(mine(c, 'mix-stickers').sizes[0].addons[0].choices.length, 17);
+  assert.equal((await checkout(env, [{ key: 'terrier', qty: 1 }])).status, 200);
+  assert.equal((await checkout(env, [{ key: 'mix-stickers', qty: 1, addons: picks }])).status, 200);
 });
 
 test('checkout needs all three pups for a mix & match pack, and writes them on the order line', async () => {

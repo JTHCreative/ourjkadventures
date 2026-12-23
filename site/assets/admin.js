@@ -1561,6 +1561,72 @@ async function loadRequests() {
   try { paintRequests(await api('GET', '/api/admin/pin-requests')); } catch (e) { $('[data-requests-state]').textContent = RESTING; }
 }
 
+/* ---------- custom orders: pins of someone's own dog (server/custom-orders.js) ---------- */
+function paintCustomOrders(data) {
+  const state = $('[data-custom-state]');
+  const box = $('[data-custom-list]');
+  box.textContent = '';
+  const rows = data.orders || [];
+  state.textContent = !rows.length ? 'no custom orders yet.' : rows.length === 1 ? 'one custom order.' : rows.length + ' custom orders.';
+  rows.forEach((o) => {
+    const item = el('article', 'admin-request');
+    const head = el('p', 'admin-request-head');
+    head.appendChild(el('strong', null, o.quantity + ' pins of ' + o.dog));
+    const day = requestDay(o.at);
+    if (day) head.appendChild(el('span', 'caption', day));
+    item.appendChild(head);
+    o.lines.forEach(([label, words]) => {
+      item.appendChild(el('p', 'caption', label));
+      const p = el('p', 'admin-request-about');
+      if (label === 'email') {
+        const a = el('a', null, words);
+        a.href = 'mailto:' + words;
+        p.appendChild(a);
+      } else p.textContent = words;
+      item.appendChild(p);
+    });
+    item.appendChild(customPhotos(o));
+    const rm = el('button', 'link-btn', 'remove');
+    rm.type = 'button';
+    rm.setAttribute('aria-label', 'remove the custom order for ' + o.dog);
+    rm.addEventListener('click', async () => {
+      if (!confirm('remove this custom order and its photos? it can\'t be undone.')) return;
+      rm.disabled = true;
+      try { paintCustomOrders(await api('DELETE', '/api/admin/custom-orders', { id: o.id })); } catch (e) {
+        rm.disabled = false;
+        state.textContent = "that didn't come off. try again in a moment.";
+      }
+    });
+    item.appendChild(rm);
+    box.appendChild(item);
+  });
+}
+// fetched with the owner's ticket, since they're private. tap one to open it full size
+function customPhotos(o) {
+  const row = el('div', 'admin-review-photos');
+  o.photos.forEach(async (id, i) => {
+    const link = el('a');
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const img = el('img');
+    img.alt = 'photo ' + (i + 1) + ' of ' + o.dog;
+    img.width = 96;
+    img.height = 96;
+    link.appendChild(img);
+    row.appendChild(link);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/admin/custom-photo?id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + token } });
+      if (!res.ok) throw new Error('photo ' + res.status);
+      img.src = link.href = URL.createObjectURL(await res.blob());
+    } catch (e) { link.replaceWith(el('span', 'caption', 'photo ' + (i + 1) + " didn't load.")); }
+  });
+  return row;
+}
+async function loadCustomOrders() {
+  try { paintCustomOrders(await api('GET', '/api/admin/custom-orders')); } catch (e) { $('[data-custom-state]').textContent = RESTING; }
+}
+
 /* ---------- code cards: the card that goes with every pin (server/codes.js) ---------- */
 // printed cards always point at the real shop, wherever this page happens to be open
 const REGISTER_LINK = 'https://ourjkadventures.com/register?code=';
@@ -2688,6 +2754,7 @@ async function open() {
   loadFeatured();
   loadNotify();
   loadRequests();
+  loadCustomOrders();
   loadRestock();
   wireCodes();
   loadCodes();

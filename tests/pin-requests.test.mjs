@@ -143,7 +143,7 @@ test('only the owner sees and removes requests', async () => {
 
 test('the pup club board has its "request a breed" link, and the page sends what the server expects', () => {
   const board = fs.readFileSync(new URL('../site/pup-club.html', import.meta.url), 'utf8');
-  assert.match(board, /<div class="card clean pup-request" data-pin-request>[\s\S]*href="\/pin-request\?set=pup-club"/);
+  assert.match(board, /<div class="pup-asks" data-pin-request>[\s\S]*href="\/pin-request\?set=pup-club"/);
   const page = fs.readFileSync(new URL('../site/pin-request.html', import.meta.url), 'utf8');
   const sets = [...page.matchAll(/<option value="([a-z-]+)">/g)].map((m) => m[1]);
   assert.deepEqual(sets, ['pup-club', 'hometown', 'zodiac']);

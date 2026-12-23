@@ -174,3 +174,17 @@ test('an order whose card was declined is not a paid order: it never shows as on
   assert.equal((await markShipped(env, ORIGIN, 'DECLINED1', '9400111899223817576194', fetchFn)).status, 404);
   assert.ok(!calls.some((c) => c.startsWith('PUT')));
 });
+
+test('/admin shows a product that starts switched off as off, until the owner switches it on', async () => {
+  _resetCaches();
+  const g = fakeGoogle();
+  const owner = { Authorization: 'Bearer ' + (await sign({ email: 'owner@example.com' })) };
+  const fetchFn = async (url, opts) => (String(url).includes('squareup') ? Response.json({}) : g.fetchFn(String(url), opts));
+  const look = async () => (await (await admin(new Request(ORIGIN + '/api/admin/products', { headers: owner }), env, fetchFn)).json()).available;
+  let on = await look();
+  assert.equal(on.terrier, false);
+  assert.equal(on.yorkie, true);
+  g.docs['settings/available_sandbox'] = { terrier: B(true) };
+  on = await look();
+  assert.equal(on.terrier, true);
+});

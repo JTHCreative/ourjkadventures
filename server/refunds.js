@@ -11,7 +11,7 @@
 
 import { firestoreGet, firestoreSet } from './firebase.js';
 import { square, squareMode } from './square.js';
-import { emailConfigured, emailsLeftToday, sendOne, escapeHtml as e } from './email.js';
+import { emailConfigured, emailsLeftToday, sendTo, escapeHtml as e } from './email.js';
 import { emailPage, para, section, itemTable, money, TEXT_SIGNOFF } from './email-look.js';
 import { shipmentOf, namer, view, hello, itemLines, orderFooter } from './shipped.js';
 
@@ -75,7 +75,7 @@ export async function refundStarted(env, origin, refundId, fetchFn = fetch) {
     return { skipped: 'email limit' };
   }
   const m = refundEmail(order, cents, origin);
-  await sendOne(env, order.email, m, 'refund-' + refundId, fetchFn);
+  await sendTo(env, order.email, m, 'refund-' + refundId, fetchFn);
   await firestoreSet(env, mailDoc(env, refundId), { orderId: o.id, cents, at: new Date() }, fetchFn);
   return { emailed: true };
 }

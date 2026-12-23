@@ -199,5 +199,9 @@ Worked in four parts on its own branch, each previewed by the owner before the n
 - [x] Part 3, look and feel: home page "find your pup" button and new line, quieter cookie buttons, a shorter phone header (2026-12-16)
 - [x] Part 4, smaller fixes: "tell me when it's back" for sold-out sizes, "ready to ship" / "only X left", "how did you hear about us?" new choices before payment (2026-12-16)
 - [ ] Board stock wording (held back by the owner; boards still say "N in stock.")
-- [ ] Photos still needed: doodle, pit bull, rottweiler (on pre-order), beagle, cavalier, dachshund, french bulldog, goldie, pug, yorkie
+- [ ] Photos still needed: doodle, pit bull, rottweiler (on pre-order), beagle, cavalier, dachshund, french bulldog, goldie, pug, terrier, yorkie
+- [x] Terrier added as the 17th pup, coming soon, with its 3D model and sticker pack (2026-12-23)
+- [ ] Owner: when the terrier pin and stickers are made, link them in Square and switch them on (`setup/square.md`, "the terrier")
 
+- [x] Custom orders (2026-12-23): "want your own pup on a pin?" beside a smaller "request a breed" card leads to `/custom-order`, a form that emails the owner every answer with the photos attached, and lists it on `/admin`
+- [ ] Owner: after merging, send one test custom order, check the email and its photos arrive, reply to it to see it goes to the customer, then remove it on `/admin`

@@ -19,7 +19,7 @@
 
 import { json } from './reply.js';
 import { configured, userFromRequest, firestoreGet, firestoreCommit, accountLink } from './firebase.js';
-import { emailConfigured, emailsLeftToday, sendOne, escapeHtml as e } from './email.js';
+import { emailConfigured, emailsLeftToday, sendTo, escapeHtml as e } from './email.js';
 import { emailPage, para, TEXT_SIGNOFF } from './email-look.js';
 import { cleanEmail } from './notify.js';
 import { scramble } from './interest.js';
@@ -124,7 +124,7 @@ export async function accountEmailRoute(request, env, fetchFn = fetch) {
         if (err.code === 'EMAIL_NOT_FOUND' || err.code === 'USER_DISABLED') return json({ sent: true });
         throw err;
       }
-      await sendOne(env, email, resetEmail(link, origin), null, fetchFn);
+      await sendTo(env, email, resetEmail(link, origin), null, fetchFn);
       return json({ sent: true });
     }
 
@@ -137,7 +137,7 @@ export async function accountEmailRoute(request, env, fetchFn = fetch) {
       if (user.email_verified === true) return json({ status: 'already' });
       if (!(await underLimit(env, 'verify|' + user.sub, PER_ADDRESS, fetchFn))) return json({ error: 'limit' }, 429);
       const link = await linkFor(env, { requestType: 'VERIFY_EMAIL', email: user.email }, origin + '/account.html', fetchFn);
-      await sendOne(env, user.email, verifyEmail(link, name, origin), null, fetchFn);
+      await sendTo(env, user.email, verifyEmail(link, name, origin), null, fetchFn);
       return json({ sent: true });
     }
 
@@ -152,7 +152,7 @@ export async function accountEmailRoute(request, env, fetchFn = fetch) {
       if (err.code === 'EMAIL_EXISTS') return json({ error: 'taken' }, 409);
       throw err;
     }
-    await sendOne(env, next, changeEmail(link, name, origin), null, fetchFn);
+    await sendTo(env, next, changeEmail(link, name, origin), null, fetchFn);
     return json({ sent: true });
   } catch (err) {
     console.log('account email error', kind, err.message);

@@ -16,7 +16,7 @@ import { siteProducts, productNoun, productPath } from './products.js';
 import { square, squareConfigured, squareMode, isOrderId, isPaid } from './square.js';
 import { configured as firebaseConfigured, firestoreGet, firestoreUpdate, firestoreList, firestoreSet, firestoreDelete } from './firebase.js';
 import { readLinks, siteKeys } from './catalog.js';
-import { emailConfigured, emailsLeftToday, sendOne, escapeHtml } from './email.js';
+import { emailConfigured, emailsLeftToday, sendTo, escapeHtml } from './email.js';
 import { emailPage, para, section, itemTable, TEXT_SIGNOFF } from './email-look.js';
 import { readShopStates } from './interest.js';
 import { shopToday, whenWords, prettyDate } from './preorder-words.js';
@@ -379,7 +379,7 @@ export async function sendMoved(env, origin, orderId, fetchFn = fetch) {
   if (emailConfigured(env) && order.email) {
     if ((await emailsLeftToday(env, fetchFn)) < 1) return { error: 'email limit', status: 429 };
     const m = movedEmail(order, moved, origin);
-    await sendOne(env, order.email, m, 'moved-' + orderId + '-' + moved.to, fetchFn);
+    await sendTo(env, order.email, m, 'moved-' + orderId + '-' + moved.to, fetchFn);
     emailed = true;
   }
   // 2. Square: the order's expected ship date, and the words in its shipping note
@@ -420,7 +420,7 @@ export async function markShipped(env, origin, orderId, rawTracking, fetchFn = f
   if (emailConfigured(env) && order.email) {
     if ((await emailsLeftToday(env, fetchFn)) < 1) return { error: 'email limit', status: 429 };
     const m = shippedEmail(order, tracking, origin);
-    await sendOne(env, order.email, m, 'shipped-' + orderId + '-' + sentAs, fetchFn);
+    await sendTo(env, order.email, m, 'shipped-' + orderId + '-' + sentAs, fetchFn);
     emailed = true;
   }
 

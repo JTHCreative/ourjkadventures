@@ -18,7 +18,7 @@
 //
 // Firestore, all server only (firestore.rules blocks browsers). "<mode>" is the Square mode, so practising in the
 // sandbox never touches the real tallies:
-//   settings/available_<mode>          { aussie: true, corgi: false, ... }   missing means available
+//   settings/available_<mode>          { aussie: true, corgi: false, ... }   missing means available (but see STARTS_OFF)
 //   settings/preorder_<mode>           { corgi: true, ... }                   missing means not on pre-order
 //   settings/early_<mode>              { corgi: true, ... }                   collectors first: only accounts with a
 //                                                                             first look can buy it
@@ -58,9 +58,15 @@ const isOn = (v) => v === true;
 // off is simply not written down
 const setSwitch = (env, doc, slug, on, fetchFn) => firestoreSetField(env, doc, slug, on === true ? true : null, fetchFn);
 
-// available or not. { corgi: false, ... }. Anything not saved as false counts as available, so new products behave as before.
+// available or not. { corgi: false, ... }. Anything not saved counts as available, except the ones in STARTS_OFF below.
 export function readAvailability(env, fetchFn = fetch) { return readSettings(env, availableDoc(env), (v) => typeof v === 'boolean', fetchFn); }
-export function isAvailable(availability, slug) { return !availability || availability[slug] !== false; }
+export function isAvailable(availability, slug) {
+  const set = availability ? availability[slug] : undefined;
+  return typeof set === 'boolean' ? set : !STARTS_OFF.has(slug);
+}
+// Products added to the site before they exist: they start out switched off ("coming soon", with the "i'm interested"
+// button) without anyone touching /admin. Once the owner flips the available switch, the switch is what counts.
+export const STARTS_OFF = new Set(['terrier', 'terrier-stickers']);
 export function setAvailable(env, slug, available, fetchFn = fetch) { return firestoreSetField(env, availableDoc(env), slug, available === true, fetchFn); }
 
 // pre-order. Between "not in the shop yet" and "in the shop": the pin is being made. It can be bought now and ships

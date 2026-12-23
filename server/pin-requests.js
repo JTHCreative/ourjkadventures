@@ -37,7 +37,7 @@ function list(env) { return 'pin_requests_' + squareMode(env); }
 function ips(env) { return 'pin_request_ips_' + squareMode(env); }
 
 // one line or a few paragraphs of plain words: no control characters, runs of blank lines squeezed to one
-function cleanWords(s, max, keepLines) {
+export function cleanWords(s, max, keepLines) {
   if (typeof s !== 'string') return '';
   let t = s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ');
   t = keepLines ? t.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n') : t.replace(/\s+/g, ' ');

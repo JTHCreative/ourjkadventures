@@ -6,13 +6,13 @@
 <base href="/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pup club dog breed enamel pins. j+k adventures</title>
-<meta name="description" content="sixteen dog breed enamel pins: aussie, beagle, corgi, dachshund, french bulldog, goldie, husky, shiba, pug and more. pick a pup to meet them up close.">
+<meta name="description" content="seventeen dog breed enamel pins: aussie, beagle, corgi, dachshund, french bulldog, goldie, husky, shiba, pug and more. pick a pup to meet them up close.">
 <link rel="canonical" href="https://ourjkadventures.com/pup-club">
 <!-- what a shared link shows (messages, instagram, facebook): pictures from scripts/share-pictures.py -->
 <meta property="og:site_name" content="j+k adventures">
 <meta property="og:type" content="website">
 <meta property="og:title" content="pup club dog breed enamel pins. j+k adventures">
-<meta property="og:description" content="sixteen dog breed enamel pins: aussie, beagle, corgi, dachshund, french bulldog, goldie, husky, shiba, pug and more. pick a pup to meet them up close.">
+<meta property="og:description" content="seventeen dog breed enamel pins: aussie, beagle, corgi, dachshund, french bulldog, goldie, husky, shiba, pug and more. pick a pup to meet them up close.">
 <meta property="og:url" content="https://ourjkadventures.com/pup-club">
 <meta property="og:image" content="https://ourjkadventures.com/assets/img/share/pup-club.jpg">
 <meta property="og:image:width" content="1200">
@@ -63,7 +63,7 @@
   <div class="wrap narrow center">
     <p class="eyebrow">pup club</p>
     <h1 class="display" style="margin-top:var(--space-2)" data-pup-heading>the pack.</h1>
-    <p class="body-lg muted" style="margin-top:var(--space-4)" data-pup-words>sixteen dogs. pins from $11.99. pick a pup to meet them.</p>
+    <p class="body-lg muted" style="margin-top:var(--space-4)" data-pup-words>seventeen dogs. pins from $11.99. pick a pup to meet them.</p>
   </div>
 </section>
 <section class="section pup-board-section">
@@ -87,11 +87,18 @@
       <aside class="pup-panel" id="pup-panel" aria-label="pin details" hidden></aside>
     </div>
     <!-- under the board, only while no pup is open (app.js, pupAddress, hides it while one is; a pup's own page,
-         /pup-club/corgi, starts with it hidden, server/pup-pages.js). leads to the pin request page -->
-    <div class="card clean pup-request" data-pin-request>
-      <p class="pup-request-ask">don't see your pup in the pack?</p>
-      <p class="muted">tell us which breed you'd love to see next. we read every request!</p>
-      <a class="jka-btn jka-btn--quiet" href="/pin-request?set=pup-club">request a breed</a>
+         /pup-club/corgi, starts with it hidden, server/pup-pages.js). leads to the pin request and custom order pages -->
+    <div class="pup-asks" data-pin-request>
+      <div class="card clean pup-request">
+        <p class="pup-request-ask">don't see your pup in the pack?</p>
+        <p class="muted">tell us which breed you'd love to see next. we read every request!</p>
+        <a class="jka-btn jka-btn--quiet jka-btn--sm" href="/pin-request?set=pup-club">request a breed</a>
+      </div>
+      <div class="card clean pup-request">
+        <p class="pup-request-ask">want your own pup on a pin?</p>
+        <p class="muted">we can work with you on a custom design. orders start at 50 pins.</p>
+        <a class="jka-btn jka-btn--quiet jka-btn--sm" href="/custom-order">start a custom order</a>
+      </div>
     </div>
     <!-- below the board and its side cards, across the whole width: the open pup's photos, ours (uploaded on /admin) and
          the ones collectors shared with their reviews. app.js fills it from /api/media; hidden with no pup open, or none -->
