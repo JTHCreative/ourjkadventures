@@ -1655,3 +1655,8 @@ framer fills in at the counter: it gathers what's needed to start, but nothing i
 - **The 5 to 7 weeks start once the customer approves the design** (the owner's answer), and the page says so.
 - **The day they need them by can't be sooner than 8 weeks from today** (the owner's choice): the calendar grays those
   days out and the server refuses them.
+
+## "a few more from the pack" steps aside once shipping is free (2026-12-23)
+The owner asked for the bag's suggestions to show only while the pins are still short of free ground shipping. Reaching it
+folds the section away, and dropping back under folds it out again (`slideMore` in `app.js`). A bag with no pins in it,
+only a board, still shows them. When the bag opens fresh, or with "reduce motion" on, the section is simply there or not.

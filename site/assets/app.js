@@ -331,6 +331,7 @@
   }
 
   function paintDrawer() {
+    var moreWas = lookAtMore();
     bodyEl.textContent = '';
     footEl.textContent = '';
     // keys for products we know, even ones not for sale right now, so the bag can say so
@@ -410,7 +411,7 @@
       footEl.insertBefore(summary, footEl.firstChild);
       return;
     }
-    if (!onCheckout()) paintSuggestions(bodyEl);
+    if (!onCheckout()) paintSuggestions(bodyEl, moreWas);
     if (hasPreorder()) bodyEl.appendChild(el('p', 'caption bag-note', preorderTogether()));
     // the checkout page asks where it goes, takes the payment and shows the tax. on the checkout page itself the
     // button just closes the bag, back to the page
@@ -421,6 +422,8 @@
     footEl.insertBefore(summary, footEl.firstChild);
     paintFreeShip(summary);
     paintShipping(sum, summary);
+    // last, once everything is in place, so measuring it doesn't nudge how far the bag is scrolled
+    slideMore(moreWas);
   }
 
   // the strip at the bottom of the bag: the total (with shipping once it's chosen) and one button, always in sight.
@@ -570,6 +573,47 @@
     freeShipWas = pct;
   }
 
+  // the pins (and stickers) in the bag come to enough for free ground shipping
+  function freeShipReached() {
+    var pins = bagKinds().pins;
+    return catalog.shipping.some(function (o) { return o.free_over_cents && pins >= o.free_over_cents; });
+  }
+
+  // "a few more from the pack" shows only until shipping is free (the owner's ask, 2026-12-23). crossing that line with
+  // the bag open folds it away, and dropping back under it folds it out again, like a drawer in the counter sliding shut
+  // and open. the bag is drawn afresh on every change, so this remembers the section and how far along it was. the first
+  // time the bag opens, or with "reduce motion" on, it's simply there or not
+  var MORE_MS = 550;
+  var moreBox = null;   // the section, as last drawn
+  var moreMove = null;  // its slide, while it's moving
+  function lookAtMore() {
+    if (!drawer.classList.contains('open') || !bodyEl.querySelector('.line')) return null;
+    if (!moreBox || !moreBox.isConnected) return { height: 0, opacity: 0, moving: false };
+    return { height: moreBox.offsetHeight, opacity: Number(getComputedStyle(moreBox).opacity), moving: !!moreMove };
+  }
+  function slideMore(was) {
+    // was null: there was no bag on screen to change from
+    if (!moreBox || !moreBox.isConnected || !was || calmMotion() || !moreBox.animate) return;
+    var leaving = moreBox.inert;
+    // already on its way out, or already all there
+    if (leaving ? moreMove : (was.height && !was.moving)) return;
+    // an earlier slide lets go first, so the height read here is the full one
+    moreBox.getAnimations().forEach(function (a) { a.cancel(); });
+    var there = { height: moreBox.offsetHeight + 'px', paddingTop: getComputedStyle(moreBox).paddingTop, opacity: 1 };
+    var now = { height: was.height + 'px', paddingTop: was.height ? there.paddingTop : '0px', opacity: was.opacity };
+    var box = moreBox;
+    box.style.overflow = 'hidden';
+    var move = box.animate([now, leaving ? { height: '0px', paddingTop: '0px', opacity: 0 } : there],
+      { duration: MORE_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
+    moreMove = move;
+    move.onfinish = function () {
+      if (moreMove === move) moreMove = null;
+      if (leaving) { box.remove(); return; }
+      box.style.overflow = '';
+      move.cancel(); // lets go of the fixed height
+    };
+  }
+
   // a few more pins that are in stock and not in the bag yet, each with a quick add. the owner's featured picks come
   // first, then the board's order. a pin in two sizes adds its standard size, or the size that's in stock
   var SUGGEST_MAX = 3;
@@ -577,7 +621,16 @@
     var ok = p.sizes.filter(function (sz) { return !sz.preorder && sz.stock > 0 && buyable(catalog.byKey[sz.key]); });
     return ok[0] || null;
   }
-  function paintSuggestions(into) {
+  function paintSuggestions(into, was) {
+    if (freeShipReached()) {
+      // the section as it was, on its way out: nothing in it can be pressed or read out any more
+      if (!moreBox || !was || !was.height || calmMotion() || !moreBox.animate) { moreBox = null; moreMove = null; return; }
+      if (!moreBox.inert) { moreBox.inert = true; moreMove = null; }
+      into.appendChild(moreBox);
+      return;
+    }
+    moreBox = null;
+    moreMove = null;
     var inBag = {};
     Object.keys(cart).forEach(function (k) { inBag[lineKey(k).split(':')[0]] = true; });
     var order = catalog.featured.concat(PUP_ORDER).filter(function (s, i, a) { return a.indexOf(s) === i; });
@@ -623,6 +676,7 @@
     });
     box.appendChild(list);
     into.appendChild(box);
+    moreBox = box;
   }
 
   function refreshCart(fresh) {
