@@ -42,6 +42,7 @@ Work top to bottom. Each phase ships on its own. Tick boxes as you go and add no
 - [x] Mix & match pack: a "customize" button and a pop-up to pick three pups by their drawings (2026-12-21)
 - [x] The giving and shipping card, with the shelter's logo, on the pup club pins and stickers pages (2026-12-21)
 - [x] A look through the server code: bugs fixed, shared pieces kept once, leftovers removed, no page changes (2026-12-22, see decisions)
+- [x] The bag's "a few more from the pack" folds away once ground shipping is free, and back out below it (2026-12-23, see decisions)
 - [ ] A $1 sticker envelope has no tracking, but "mark shipped" on `/admin` needs a tracking number: ask the owner how those should go out
 - [x] U.S. states and D.C. only (2026-11-09): the bag asks for the address, the server checks the state and that the zip belongs to it, and the order carries it to Square with Square's own address form off (see decisions)
 - [x] Gift option (2026-11-09): a tick and a note of up to 100 letters (200 at first), written by hand on a card. On the Square order and payment, and listed on `/admin` once paid
