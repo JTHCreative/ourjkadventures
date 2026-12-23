@@ -2,7 +2,7 @@
 // says how many pins they'd like (50 or more), and we write back to talk about the design. Like the order form a
 // framer fills in with you at the counter: it gathers everything needed to start, but nothing is bought or promised.
 //
-//   POST /api/custom-order   { name, email, company?, dog, photos: ["<base64 jpeg>", ...], style, notes, size, plating,
+//   POST /api/custom-order   { name, email, company?, dog, photos: ["<base64 jpeg>", ...], notes, size, plating,
 //                              quantity, cards, card_notes?, need_by?, zip?, rights: true, website? }
 //        -> { status: "added" | "limit" } or { error: "<the field that needs another look>" | "domain" | ... }
 //   (owner, through server/admin.js) listCustomOrders, removeCustomOrder, ownerCustomPhoto
@@ -37,7 +37,6 @@ const MAX_BODY = 7 * 1024 * 1024;    // six shrunk photos as text, and the words
 const LIST_MAX = 200;
 
 // the drop-downs, in the page's order (tests keep the page in step)
-export const STYLES = { face: 'their face, like our pup club pins', body: 'their whole body', unsure: 'not sure yet' };
 export const PIN_SIZES = { '1.25': '1.25 inches, like our pup club pins', '1.5': '1.5 inches', '2': '2 inches', unsure: 'not sure yet' };
 export const PLATINGS = { gold: 'gold', silver: 'silver', unsure: 'not sure yet' };
 
@@ -61,10 +60,9 @@ export function cleanCustomOrder(body, today = new Date().toISOString().slice(0,
   }
   v.email = cleanEmail(b.email);
   if (!v.email) return { error: 'email' };
-  if (!has(STYLES, b.style)) return { error: 'style' };
   if (!has(PIN_SIZES, b.size)) return { error: 'size' };
   if (!has(PLATINGS, b.plating)) return { error: 'plating' };
-  Object.assign(v, { style: b.style, size: b.size, plating: b.plating });
+  Object.assign(v, { size: b.size, plating: b.plating });
   if (!Number.isInteger(b.quantity) || b.quantity < MIN_PINS || b.quantity > MAX_PINS) return { error: 'quantity' };
   v.quantity = b.quantity;
   v.cards = b.cards === true;
@@ -88,7 +86,6 @@ export function customOrderLines(o, asked = new Date()) {
     ['email', o.email],
     ['company', o.company || 'none given'],
     ['dog', o.dog],
-    ['the design', STYLES[o.style] || o.style],
     ['about them, and what to get right', o.notes],
     ['how many pins', String(o.quantity)],
     ['pin size', PIN_SIZES[o.size] || o.size],

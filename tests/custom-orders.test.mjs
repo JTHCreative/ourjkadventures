@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../site/_worker.js';
 import { _resetCaches } from '../server/firebase.js';
-import { cleanCustomOrder, customOrderLines, CUSTOM_PER_DAY, MAX_CUSTOM_PHOTOS, MIN_PINS, MAX_PINS, STYLES, PIN_SIZES, PLATINGS } from '../server/custom-orders.js';
+import { cleanCustomOrder, customOrderLines, CUSTOM_PER_DAY, MAX_CUSTOM_PHOTOS, MIN_PINS, MAX_PINS, PIN_SIZES, PLATINGS } from '../server/custom-orders.js';
 import { fakeWorld, sign, env as baseEnv } from './helpers.mjs';
 
 const OWNER = 'owner@example.com';
@@ -13,7 +13,7 @@ const seg = (marker, body) => [0xff, marker, (body.length + 2) >> 8, (body.lengt
 const JPEG = Buffer.from([0xff, 0xd8, ...seg(0xe1, [...Buffer.from('Exif\0\0GPS 37.77N 122.41W')]), ...seg(0xc0, [8, 0, 200, 0, 160, 1, 1, 0x11, 0]),
   ...seg(0xda, [1, 1, 0, 0, 63, 0]), 0x12, 0x34, 0xff, 0xd9]).toString('base64');
 const BISCUIT = {
-  name: 'Juniper H.', email: 'Pup@Example.com', company: 'the corgi club', dog: 'biscuit', photos: [JPEG, JPEG], style: 'face',
+  name: 'Juniper H.', email: 'Pup@Example.com', company: 'the corgi club', dog: 'biscuit', photos: [JPEG, JPEG],
   notes: 'one floppy ear.\n<b>yellow</b> bandana!', size: '1.25', plating: 'gold', quantity: 75, cards: true, card_notes: 'her name', need_by: '', zip: '94607', rights: true, website: ''
 };
 
@@ -58,7 +58,7 @@ test('each answer is checked, and the smallest order is 50 pins', () => {
   assert.equal(bad({ quantity: MIN_PINS }), undefined);
   for (const quantity of [49, 0, -50, 50.5, '75', MAX_PINS + 1, null]) assert.equal(bad({ quantity }), 'quantity', String(quantity));
   for (const k of ['name', 'email', 'dog', 'notes']) assert.equal(bad({ [k]: ' ' }), k);
-  for (const k of ['style', 'size', 'plating']) assert.equal(bad({ [k]: 'toString' }), k);
+  for (const k of ['size', 'plating']) assert.equal(bad({ [k]: 'toString' }), k);
   assert.equal(bad({ company: undefined, card_notes: undefined, zip: undefined, need_by: undefined }), undefined, 'the optional ones');
   assert.equal(bad({ need_by: '2026-12-22' }), 'need_by');
   assert.equal(bad({ need_by: 'soon' }), 'need_by');
@@ -131,7 +131,7 @@ test('what gets turned away: no photos, too many, not a photo, a made-up email, 
 test('the page offers what the server expects, and both boards lead to it', () => {
   const read = (p) => fs.readFileSync(new URL('../site/' + p, import.meta.url), 'utf8');
   const page = read('custom-order.html');
-  for (const [name, choices] of [['style', STYLES], ['size', PIN_SIZES], ['plating', PLATINGS]]) {
+  for (const [name, choices] of [['size', PIN_SIZES], ['plating', PLATINGS]]) {
     const select = page.match(new RegExp('<select [^>]*name="' + name + '"[^>]*>([\\s\\S]*?)</select>'))[1];
     // as pairs: an object would put the number-like "2" first
     assert.deepEqual([...select.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]).sort(), Object.entries(choices).sort(), name);

@@ -1168,7 +1168,7 @@
       var body = {
         name: words('name'), email: words('email'), company: words('company'), dog: words('dog'), notes: words('notes'),
         photos: picker.value().map(function (p) { return p.jpeg; }),
-        style: f.style.value, size: f.size.value, plating: f.plating.value, quantity: quantity(),
+        size: f.size.value, plating: f.plating.value, quantity: quantity(),
         cards: f.cards.checked, card_notes: f.cards.checked ? words('card_notes') : '',
         need_by: f.need_by.value, zip: words('zip'), rights: f.rights.checked, website: f.website.value
       };
