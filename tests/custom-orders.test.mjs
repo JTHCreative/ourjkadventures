@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../site/_worker.js';
 import { _resetCaches } from '../server/firebase.js';
-import { cleanCustomOrder, customOrderLines, CUSTOM_PER_DAY, MAX_CUSTOM_PHOTOS, MIN_PINS, MAX_PINS, PIN_SIZES, PLATINGS } from '../server/custom-orders.js';
+import { cleanCustomOrder, customOrderLines, CUSTOM_PER_DAY, MAX_CUSTOM_PHOTOS, SOONEST_DAYS, MIN_PINS, MAX_PINS, PIN_SIZES, PLATINGS } from '../server/custom-orders.js';
 import { fakeWorld, sign, env as baseEnv } from './helpers.mjs';
 
 const OWNER = 'owner@example.com';
@@ -60,18 +60,18 @@ test('each answer is checked, and the smallest order is 50 pins', () => {
   for (const k of ['name', 'email', 'dog', 'notes']) assert.equal(bad({ [k]: ' ' }), k);
   for (const k of ['size', 'plating']) assert.equal(bad({ [k]: 'toString' }), k);
   assert.equal(bad({ company: undefined, card_notes: undefined, zip: undefined, need_by: undefined }), undefined, 'the optional ones');
-  assert.equal(bad({ need_by: '2026-12-22' }), 'need_by');
+  for (const need_by of ['2026-12-22', '2026-12-23', '2027-02-15']) assert.equal(bad({ need_by }), 'need_by', need_by);
+  assert.equal(bad({ need_by: '2027-02-17' }), undefined, '8 weeks from today');
   assert.equal(bad({ need_by: 'soon' }), 'need_by');
   assert.equal(bad({ zip: '9460' }), 'zip');
   assert.equal(bad({ rights: false }), 'rights');
   assert.equal(cleanCustomOrder({ ...BISCUIT, cards: false }).value.card_notes, '');
 });
 
-test('the owner reads what the cards come to, and is told when a date is sooner than we can make', () => {
-  const say = (o) => Object.fromEntries(customOrderLines(cleanCustomOrder({ ...BISCUIT, ...o }, '2026-12-23').value, new Date('2026-12-23T00:00:00Z')));
+test('the owner reads what the cards come to, and the day they need them by', () => {
+  const say = (o) => Object.fromEntries(customOrderLines(cleanCustomOrder({ ...BISCUIT, ...o }, '2026-12-23').value));
   assert.equal(say({})['custom backing cards'], 'yes, 75 cards at $1 each ($75)');
   assert.equal(say({ cards: false })['custom backing cards'], 'no');
-  assert.match(say({ need_by: '2027-01-15' })['needed by'], /sooner than our 5 to 7 weeks/);
   assert.equal(say({ need_by: '2027-04-01' })['needed by'], '2027-04-01');
 });
 
@@ -138,5 +138,6 @@ test('the page offers what the server expects, and both boards lead to it', () =
   }
   assert.ok(page.includes('min="' + MIN_PINS + '" max="' + MAX_PINS + '"'));
   assert.ok(read('assets/app.js').includes('var CUSTOM_MAX_PHOTOS = ' + MAX_CUSTOM_PHOTOS + ';'));
+  assert.ok(read('assets/app.js').includes('var CUSTOM_SOONEST_DAYS = ' + SOONEST_DAYS + ';'));
   for (const f of ['pup-club.html', 'shop.html']) assert.match(read(f), /data-pin-request>[\s\S]*href="\/custom-order"/, f);
 });

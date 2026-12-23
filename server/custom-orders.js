@@ -28,8 +28,9 @@ import { alertCustomOrder } from './owner-alerts.js';
 export const MIN_PINS = 50;
 export const MAX_PINS = 10000;
 export const CARD_DOLLARS = 1;       // a custom backing card, per pin (also in the words on site/custom-order.html)
-export const TURNAROUND = '5 to 7 weeks'; // from the day they approve the design, not the day they ask
-const SOONEST_DAYS = 7 * 7;          // a date sooner than this is flagged to the owner, never refused
+// the soonest day someone can ask for: 5 to 7 weeks to make them once they approve the design, and a little time to
+// agree on it (CUSTOM_SOONEST_DAYS in app.js too, and the words on the page)
+export const SOONEST_DAYS = 8 * 7;
 export const MAX_CUSTOM_PHOTOS = 6;
 export const CUSTOM_PER_DAY = 3;
 export const FOLDER = 'custom';
@@ -70,7 +71,9 @@ export function cleanCustomOrder(body, today = new Date().toISOString().slice(0,
   v.need_by = '';
   if (b.need_by) {
     v.need_by = cleanDate(b.need_by);
-    if (!v.need_by || v.need_by < today) return { error: 'need_by' };
+    // a day of slack: it can already be tomorrow here (UTC) while it's still today where they are
+    const soonest = new Date(Date.parse(today + 'T00:00:00Z') + (SOONEST_DAYS - 1) * 86400000).toISOString().slice(0, 10);
+    if (!v.need_by || v.need_by < soonest) return { error: 'need_by' };
   }
   v.zip = typeof b.zip === 'string' ? b.zip.trim() : '';
   if (v.zip && !/^\d{5}(-\d{4})?$/.test(v.zip)) return { error: 'zip' };
@@ -79,8 +82,7 @@ export function cleanCustomOrder(body, today = new Date().toISOString().slice(0,
 }
 
 // the answers as the owner reads them, in the email and on /admin: [[label, words], ...]
-export function customOrderLines(o, asked = new Date()) {
-  const soon = o.need_by && (new Date(o.need_by + 'T00:00:00Z') - new Date(asked)) / 86400000 < SOONEST_DAYS;
+export function customOrderLines(o) {
   return [
     ['name', o.name],
     ['email', o.email],
@@ -92,7 +94,7 @@ export function customOrderLines(o, asked = new Date()) {
     ['metal', PLATINGS[o.plating] || o.plating],
     ['custom backing cards', o.cards ? 'yes, ' + o.quantity + ' cards at $' + CARD_DOLLARS + ' each ($' + o.quantity * CARD_DOLLARS + ')' : 'no'],
     ...(o.cards ? [['on the cards', o.card_notes || 'nothing said yet']] : []),
-    ['needed by', o.need_by ? o.need_by + (soon ? ' (sooner than our ' + TURNAROUND + ')' : '') : 'no date given'],
+    ['needed by', o.need_by || 'no date given'],
     ['shipping to zip', o.zip || 'none given'],
     ['photos', 'they said the photos are theirs, or they have permission to use them']
   ];
@@ -146,7 +148,7 @@ async function addCustomOrder(env, request, body, fetchFn) {
   }
   // saved from here on: whatever goes wrong below, it's on /admin and the person is thanked
   try { await firestoreCommit(env, [{ add: ipPath, field: 'count', data: { day } }], fetchFn); } catch (e) { console.log('custom order count', e.message); }
-  await alertCustomOrder(env, new URL(request.url).origin, { id, ...o, lines: customOrderLines(o, createdAt), photos }, fetchFn);
+  await alertCustomOrder(env, new URL(request.url).origin, { id, ...o, lines: customOrderLines(o), photos }, fetchFn);
   return [{ status: 'added' }];
 }
 
@@ -158,7 +160,7 @@ export async function listCustomOrders(env, fetchFn = fetch) {
   const rows = await firestoreList(env, list(env), LIST_MAX, fetchFn);
   const orders = rows.map((d) => ({
     id: d.id, name: d.name || '', email: d.email || '', dog: d.dog || '', quantity: d.quantity || 0,
-    lines: customOrderLines(d, d.createdAt || new Date()), photos: photoIds(d.photos),
+    lines: customOrderLines(d), photos: photoIds(d.photos),
     at: d.createdAt ? new Date(d.createdAt).toISOString() : ''
   }));
   orders.sort((a, b) => b.at.localeCompare(a.at));
