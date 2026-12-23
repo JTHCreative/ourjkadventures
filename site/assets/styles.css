@@ -762,8 +762,8 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .pup-panel[hidden] { display: none; }
 /* side by side, the board holds still near the top of the screen while the pin card and reviews
    scroll past it, and lets go when they run out. Only on screens tall enough to show the whole
-   board (about 620px at most), so its bottom row is never hidden. */
-@media (min-width: 761px) and (min-height: 680px) {
+   board (about 970px with five rows of pups), so its bottom row is never hidden. */
+@media (min-width: 761px) and (min-height: 1000px) {
   .pup-frame { position: sticky; top: var(--space-5); }
 }
 .pup-sheet { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); padding: var(--space-5) var(--space-5) var(--space-5); animation: pup-in 0.28s ease both; }
@@ -993,18 +993,35 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 @media (prefers-reduced-motion: reduce) { .photo-pick-item.is-working { animation: none; opacity: 0.6; } }
 .kind-words[hidden] { display: none; }
 
-/* ---------- "don't see your pup in the pack?" under the board, and the pin request page ---------- */
-.pup-request { margin: var(--space-6) auto 0; max-width: 560px; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; }
-.pup-request[hidden] { display: none; }
+/* ---------- the two cards under the board ("don't see your pup in the pack?", "want your own pup on a pin?"), and
+   the pin request and custom order pages they lead to ---------- */
+/* side by side, together as wide as the board; stacked on a phone. the buttons line up along the bottom */
+.pup-asks { margin: var(--space-6) auto 0; max-width: 760px; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+.pup-asks[hidden] { display: none; }
+@media (max-width: 640px) { .pup-asks { grid-template-columns: 1fr; gap: var(--space-3); } }
+.pup-request { padding: var(--space-4); display: flex; flex-direction: column; align-items: center; gap: var(--space-1); text-align: center; }
 .pup-request p { margin: 0; }
-.pup-request-ask { font-size: 24px; line-height: 30px; font-weight: 500; color: var(--ink); }
-.pup-request .jka-btn { margin-top: var(--space-2); }
+.pup-request .muted { padding-bottom: var(--space-2); font-size: 17px; line-height: 24px; }
+.pup-request-ask { font-size: 21px; line-height: 27px; font-weight: 500; color: var(--ink); }
+.pup-request .jka-btn { margin-top: auto; }
 .pin-request { max-width: 560px; margin-top: var(--space-6); }
 .pin-request .form { padding: var(--space-6) var(--space-5); }
 .pin-request .form[hidden], .pin-request-thanks[hidden] { display: none; }
 .field select { width: 100%; min-height: 46px; padding: var(--space-2) var(--space-3); font-family: var(--font-serif); font-size: 18px; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--radius-sm); }
 .field select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .field textarea[aria-invalid="true"] { border-color: var(--accent-text); }
+.custom-facts { list-style: none; margin: 0 0 var(--space-4); padding: var(--space-4); display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); text-align: center; }
+.custom-facts li { display: flex; flex-direction: column; }
+.custom-facts strong { font-size: 20px; line-height: 26px; font-weight: 500; color: var(--ink); }
+.custom-facts span { font-size: 16px; line-height: 22px; color: var(--ink-muted); }
+@media (max-width: 480px) { .custom-facts { grid-template-columns: 1fr; } }
+.custom-order .title:not(:first-child) { margin-top: var(--space-4); padding-top: var(--space-5); border-top: 1px solid var(--line); }
+.custom-order .gift-tick { font-size: 18px; line-height: 25px; font-weight: 400; align-items: flex-start; }
+.custom-order .gift-tick input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; padding: 0; }
+.custom-order .photo-pick .hint { margin: 0; font-size: 16px; line-height: 22px; color: var(--ink-muted); }
+.custom-order .photo-add { width: auto; }
+.custom-order .field[hidden] { display: none; }
+.custom-order .caption { margin: 0; text-align: center; }
 .pin-request-thanks { padding: var(--space-6) var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); text-align: center; }
 .pin-request-thanks p { margin: 0; }
 .pin-request-thanks:focus { outline: none; }

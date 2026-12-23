@@ -9,7 +9,7 @@
   var CONTACT_EMAIL = 'support@ourjkadventures.com';
   var PIN_IMG = {};
   ['aussie', 'beagle', 'cavalier', 'corgi', 'dachshund', 'doodle', 'french-bulldog', 'german-shepherd', 'golden', 'husky',
-    'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'yorkie'].forEach(function (s) {
+    'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'terrier', 'yorkie'].forEach(function (s) {
     // ?v= changes whenever pin pictures are redone, so browsers don't keep showing an old one for a week (see _headers)
     PIN_IMG[s] = 'assets/img/pins/' + s + '.webp?v=9';
     // its sticker pack shows the same pup's drawing until there are photos of the packs
@@ -698,12 +698,12 @@
 
   /* ---------- the shop ---------- */
   var PUP_ORDER = ['aussie', 'beagle', 'cavalier', 'corgi', 'dachshund', 'doodle', 'french-bulldog', 'german-shepherd', 'golden',
-    'husky', 'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'yorkie'];
+    'husky', 'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'terrier', 'yorkie'];
   var PUP_BREED = {
     'aussie': 'australian shepherd', 'beagle': 'beagle', 'cavalier': 'cavalier king charles spaniel', 'corgi': 'corgi',
     'dachshund': 'dachshund', 'doodle': 'doodle', 'french-bulldog': 'french bulldog', 'german-shepherd': 'german shepherd', 'golden': 'golden retriever',
     'husky': 'siberian husky', 'pit-bull': 'pit bull', 'pomeranian': 'pomeranian', 'pug': 'pug',
-    'rottweiler': 'rottweiler', 'shiba': 'shiba inu', 'yorkie': 'yorkshire terrier'
+    'rottweiler': 'rottweiler', 'shiba': 'shiba inu', 'terrier': 'terrier', 'yorkie': 'yorkshire terrier'
   };
 
   // "$12", not "$12.00" (a price with cents keeps them)
@@ -1089,6 +1089,128 @@
       thanks.hidden = true;
       form.hidden = false;
       about.focus();
+    });
+  }
+
+  /* ---------- custom-order.html: pins of your own dog, 50 or more (server/custom-orders.js) ---------- */
+  // everything we need to start a design, sent to us as one email with the photos attached. nothing is bought here.
+  // the boxes are found by their names, which are also what the server calls them when one needs another look
+  var CUSTOM_MIN = 50;
+  var CUSTOM_MAX_PHOTOS = 6;
+  function initCustomOrder() {
+    var form = document.querySelector('[data-custom-form]');
+    if (!form) return;
+    var f = form.elements;
+    var msg = form.querySelector('[data-custom-msg]');
+    var go = form.querySelector('button[type="submit"]');
+    var thanks = document.querySelector('[data-custom-thanks]');
+    var cost = form.querySelector('[data-custom-cards-cost]');
+    var cardNotes = form.querySelector('[data-custom-card-notes]');
+    var plainCost = cost.textContent;
+    var writeUs = ' or write to us at ' + CONTACT_EMAIL + '.';
+    var picker = photoPicker('custom-photos', [], { max: CUSTOM_MAX_PHOTOS, label: 'photos of your dog. one to ' + CUSTOM_MAX_PHOTOS + '.' });
+    var tip = el('p', 'hint', 'clear, well-lit ones work best: one from the front, one from the side, and any markings you love.');
+    picker.field.insertBefore(tip, picker.field.children[1]);
+    form.querySelector('[data-custom-photos]').appendChild(picker.field);
+    var now = new Date();
+    f.need_by.min = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+
+    // whole pins only: "50", not "50.5" or "5e3"
+    function quantity() { return /^\d+$/.test(f.quantity.value.trim()) ? Number(f.quantity.value) : 0; }
+    function paintCards() {
+      cardNotes.hidden = !f.cards.checked;
+      var n = quantity();
+      cost.textContent = f.cards.checked && n >= CUSTOM_MIN ? plainCost + ' that\'s $' + n.toLocaleString('en-US') + ' for ' + n.toLocaleString('en-US') + ' pins.' : plainCost;
+    }
+    f.cards.addEventListener('change', paintCards);
+    f.quantity.addEventListener('input', paintCards);
+    paintCards();
+
+    function say(text, field) {
+      msg.textContent = text;
+      msg.hidden = !text;
+      msg.classList.remove('ok');
+      go.disabled = false;
+      if (field === picker) picker.focus();
+      else if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
+    }
+    form.addEventListener('input', function (e) { e.target.removeAttribute('aria-invalid'); });
+    var WORDS = {
+      name: 'what should we call you? 60 letters at most.',
+      email: 'that email doesn\'t look quite right. we need it to write back to you.',
+      company: 'that company name is a little long. 80 letters at most.',
+      dog: 'tell us your dog\'s name, in 80 letters or fewer.',
+      notes: 'tell us a little about your dog, in 1500 letters or fewer.',
+      quantity: 'custom orders start at 50 pins. type a whole number, up to 10,000.',
+      card_notes: 'that\'s a little long for the cards box. 500 letters at most.',
+      need_by: 'check that date. it needs to be today or later.',
+      zip: 'a zip code is five numbers, like 94607. it\'s optional, so you can leave it empty too.',
+      rights: 'please tick the box to say we can use your photos to draw from.'
+    };
+    // the first box that needs another look, in the page's order
+    function wrong(b) {
+      if (!b.name) return 'name';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) return 'email';
+      if (!b.dog) return 'dog';
+      if (picker.busy() || !b.photos.length) return 'photos';
+      if (!b.notes) return 'notes';
+      if (b.quantity < CUSTOM_MIN || b.quantity > 10000) return 'quantity';
+      if (f.need_by.validity && f.need_by.validity.badInput || (b.need_by && b.need_by < f.need_by.min)) return 'need_by';
+      if (b.zip && !/^\d{5}(-\d{4})?$/.test(b.zip)) return 'zip';
+      if (!b.rights) return 'rights';
+      return '';
+    }
+    var offered = null;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (go.disabled) return;
+      function words(k) { return f[k].value.trim(); }
+      var body = {
+        name: words('name'), email: words('email'), company: words('company'), dog: words('dog'), notes: words('notes'),
+        photos: picker.value().map(function (p) { return p.jpeg; }),
+        style: f.style.value, size: f.size.value, plating: f.plating.value, quantity: quantity(),
+        cards: f.cards.checked, card_notes: f.cards.checked ? words('card_notes') : '',
+        need_by: f.need_by.value, zip: words('zip'), rights: f.rights.checked, website: f.website.value
+      };
+      var bad = wrong(body);
+      if (bad === 'photos') { say(picker.busy() ? 'one moment, your photos are still getting ready.' : 'add at least one photo of your dog, so we know who we\'re drawing.', picker); return; }
+      if (bad) { say(WORDS[bad], f[bad]); return; }
+      var fix = body.email !== offered && suggestEmail(body.email);
+      if (fix) {
+        offered = body.email;
+        say('did you mean ' + fix + '? ');
+        var use = el('button', 'link-btn', 'yes, use that');
+        use.type = 'button';
+        use.addEventListener('click', function () {
+          f.email.value = fix;
+          offered = fix;
+          if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true }));
+        });
+        msg.appendChild(use);
+        msg.appendChild(document.createTextNode(' or press send to keep it.'));
+        return;
+      }
+      say('sending your photos. one moment.');
+      msg.classList.add('ok');
+      go.disabled = true;
+      fetch('/api/custom-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (j) {
+          if (j.status === 'added') {
+            say('');
+            document.querySelector('[data-custom-dog]').textContent = body.dog;
+            document.querySelector('[data-custom-mail]').textContent = body.email;
+            form.hidden = true;
+            thanks.hidden = false;
+            thanks.focus();
+            thanks.scrollIntoView({ block: 'center' });
+          }
+          else if (j.status === 'limit') say('we\'ve had a few requests from this connection today. try again tomorrow,' + writeUs);
+          else if (j.error === 'photo' || j.error === 'photos') say('one of the photos didn\'t come through. try a different one,' + writeUs, picker);
+          else if (j.error === 'domain') say('we couldn\'t find mail at "' + body.email.slice(body.email.lastIndexOf('@') + 1) + '". check the part after the @.', f.email);
+          else if (WORDS[j.error]) say(WORDS[j.error], f[j.error]);
+          else say('we couldn\'t send that just now. try again in a moment,' + writeUs);
+        }).catch(function () { say('we couldn\'t send that just now. try again in a moment,' + writeUs); });
     });
   }
 
@@ -1630,7 +1752,7 @@
 
   /* ---------- see in 3D ---------- */
   var MODEL_3D = {};
-  ['aussie', 'beagle', 'corgi', 'dachshund', 'doodle', 'german-shepherd', 'golden', 'husky', 'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba'].forEach(function (s) {
+  ['aussie', 'beagle', 'corgi', 'dachshund', 'doodle', 'german-shepherd', 'golden', 'husky', 'pit-bull', 'pomeranian', 'pug', 'rottweiler', 'shiba', 'terrier'].forEach(function (s) {
     // ?v= changes whenever the model files are redone: /assets/3d/ is cached as never-changing (see _headers)
     MODEL_3D[s] = 'assets/3d/' + s + '.glb?v=10';
   });
@@ -2336,11 +2458,13 @@
 
   // the photo part of a review form: the ones it has, a remove button on each, and "add photos."
   // start: [{ keep: id, src }] for photos the review already has
-  function photoPicker(id, start) {
+  // opts: { max, label } when it isn't a review's (the custom order page takes more)
+  function photoPicker(id, start, opts) {
+    var most = (opts && opts.max) || MAX_PHOTOS;
     var items = (start || []).slice();
     var working = 0;
     var field = el('div', 'field photo-pick');
-    var lab = el('p', 'photo-pick-label', 'photos, if you like. up to ' + MAX_PHOTOS + '.');
+    var lab = el('p', 'photo-pick-label', (opts && opts.label) || 'photos, if you like. up to ' + most + '.');
     lab.id = id + '-label';
     var grid = el('div', 'photo-pick-grid');
     grid.setAttribute('role', 'list');
@@ -2389,16 +2513,16 @@
         grid.appendChild(cell);
       });
       for (var k = 0; k < working; k++) grid.appendChild(el('div', 'photo-pick-item is-working', ''));
-      add.hidden = items.length + working >= MAX_PHOTOS;
+      add.hidden = items.length + working >= most;
       grid.hidden = !items.length && !working;
     }
     add.addEventListener('click', function () { input.click(); });
     input.addEventListener('change', function () {
-      var room = MAX_PHOTOS - items.length - working;
+      var room = most - items.length - working;
       var files = Array.prototype.slice.call(input.files || []);
       input.value = '';
       if (!files.length) return;
-      note.textContent = files.length > room ? 'that\'s more than ' + MAX_PHOTOS + ', so we kept the first ' + (room === 1 ? 'one.' : room + '.') : '';
+      note.textContent = files.length > room ? 'that\'s more than ' + most + ', so we kept the first ' + (room === 1 ? 'one.' : room + '.') : '';
       files.slice(0, room).forEach(function (file) {
         working++;
         shrinkPhoto(file).then(function (pic) {
@@ -2414,6 +2538,7 @@
     return {
       field: field,
       busy: function () { return working > 0; },
+      focus: function () { add.focus(); },
       refresh: paint,
       value: function () { return items.map(function (it) { return it.keep ? { keep: it.keep } : { jpeg: it.jpeg }; }); }
     };
@@ -3375,6 +3500,7 @@
     loadShop();
     initEmailPage();
     initPinRequest();
+    initCustomOrder();
     initRoom();
     initBoardMock();
     initZoom();

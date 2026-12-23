@@ -53,6 +53,9 @@
 //                            Cloudflare Web Analytics (server/visitors.js). { configured: false } until its key is set
 //   GET  /api/admin/pin-requests   pins people asked us to make (server/pin-requests.js), newest first
 //   DELETE /api/admin/pin-requests { id }  take one off the list
+//   GET  /api/admin/custom-orders  people who'd like pins of their own dog (server/custom-orders.js), newest first
+//   DELETE /api/admin/custom-orders { id }  take one off the list and delete its photos
+//   GET  /api/admin/custom-photo?id=…  one photo they sent
 //   GET  /api/admin/codes          code cards (server/codes.js): the pins that have them and every print run
 //   POST /api/admin/codes { slug, size, count, free? }  make a print run of new codes (free: cards for pins on us)
 //   GET, POST /api/admin/menu      the owner's menu groups on /admin, kept with their account (server/admin-menu.js)
@@ -85,6 +88,7 @@ import { ordersToShip, markShipped, sendMoved, orderHistory, hideOrder, hiddenHi
 import { ownerEmojiPhoto, deleteEmojiPhotos, emojiPhotoIds, sweepLeftPhotos } from './emoji-photos.js';
 import { emailConfigured } from './email.js';
 import { listRequests, removeRequest } from './pin-requests.js';
+import { listCustomOrders, removeCustomOrder, ownerCustomPhoto } from './custom-orders.js';
 import { readMenu, saveMenu } from './admin-menu.js';
 import { codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, setShipped, changeCode, unregister, collectors } from './codes.js';
 import { heardReport, PERIODS } from './heard-report.js';
@@ -434,6 +438,18 @@ export async function admin(request, env, fetchFn = fetch) {
       const out = await removeRequest(env, (await readJson(request)).id, fetchFn);
       if (out.error) return json({ error: out.error }, out.status);
       return json(await listRequests(env, fetchFn));
+    }
+
+    if (route === 'custom-orders') {
+      if (request.method === 'GET') return json(await listCustomOrders(env, fetchFn));
+      if (request.method !== 'DELETE') return json({ error: 'method' }, 405);
+      const out = await removeCustomOrder(env, (await readJson(request)).id, fetchFn);
+      if (out.error) return json({ error: out.error }, out.status);
+      return json(await listCustomOrders(env, fetchFn));
+    }
+    if (route === 'custom-photo') {
+      if (request.method !== 'GET') return json({ error: 'method' }, 405);
+      return ownerCustomPhoto(env, url.searchParams.get('id'));
     }
 
     // code cards (server/codes.js): print runs, one run's codes for the spreadsheet, and looking a card up

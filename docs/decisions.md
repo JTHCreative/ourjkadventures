@@ -1616,3 +1616,27 @@ The owner asked for the board's name under it on the living room wall, and a lit
 at the board and says to click it. The name used to show only in a bubble on hover, so the bubble came off, and so did "tap
 for a closer look." under the photo, which said the same as the card. The card is part of the board's link, says "tap" on
 touch screens, and holds still under reduced motion. It sits over the wall's next empty spot: move it when a second board hangs there.
+
+## The terrier, on the site before it's made (2026-12-23)
+The owner sent the terrier's drawing and asked for it on the board as "coming soon", with its 3D model and everything the
+other pups have. Its model comes from `scripts/svg-to-pin.py`, gold plated.
+- **It starts switched off by itself.** A new product normally starts out available, which would have said "sold out" on
+  the board. The terrier and its sticker pack are in a short list (`STARTS_OFF` in `server/interest.js`) that counts as off
+  until the owner flips the available switch, like a table card already turned to "coming soon" before the booth opens.
+- **Not a pick in the mix & match pack yet.** That pack is on sale now, so a terrier in it could be paid for before the
+  sticker exists. It joins by itself when the terrier's own sticker pack is switched on.
+- **The board has a fifth row,** so it now holds still beside an open pup only on screens tall enough to show all of it
+  (1000px, was 680px). On shorter ones it scrolls with the page, so the last row is never out of reach.
+
+## Custom orders: a form that emails us, not a checkout (2026-12-23)
+The owner asked for a card beside "request a breed" leading to a form for pins of someone's own dog: 50 pins or more,
+5 to 7 weeks, custom backing cards for $1 more a pin, and we write back to talk about the design. Like the order form a
+framer fills in at the counter: it gathers what's needed to start, but nothing is bought.
+- **It goes out as one email with the photos attached**, and replying writes to the customer. It's also kept on
+  `/admin`, so a request isn't lost if an email is. No form service, no new company, no new cost.
+- **Questions added to the owner's list**, because a design can't start or be priced without them: face or whole body,
+  breed, colors and markings, size, gold or silver, what goes on the backing cards, a date they need them by, the zip
+  code, and a tick that the photos are theirs to share. "not sure yet" is always a choice; the last few are optional.
+- **No price per pin on the page**: the owner hasn't set one. It says the price is talked over before anything is made.
+- **The 5 to 7 weeks start once the customer approves the design** (the owner's answer), and the page says so.
+- A date sooner than seven weeks from the request is allowed, and flagged to the owner in the email.

@@ -1,5 +1,5 @@
 // j+k adventures: serves the static site, each pup club pin's own page, the catalog (Square prices and stock), Square checkout links,
-// accounts, reviews, "i'm interested" votes for products not in the shop yet, pin requests, code cards (registering a pin), and the owner's /admin.
+// accounts, reviews, "i'm interested" votes for products not in the shop yet, pin requests, custom orders, code cards (registering a pin), and the owner's /admin.
 // Secrets live in Cloudflare (Settings > Variables and secrets), never in the page:
 //   SQUARE_ACCESS_TOKEN  (secret)  your Square access token
 //   SQUARE_LOCATION_ID             the Square location that takes the sale
@@ -26,6 +26,7 @@ import { APPLE_PAY_PATH, applePayFile } from '../server/apple-pay.js';
 import { interestRoute } from '../server/interest.js';
 import { notifyRoute } from '../server/notify.js';
 import { pinRequestRoute } from '../server/pin-requests.js';
+import { customOrderRoute } from '../server/custom-orders.js';
 import { emojiPhotoRoute } from '../server/emoji-photos.js';
 import { codesRoute } from '../server/codes.js';
 import { squareWebhook } from '../server/square-webhook.js';
@@ -65,6 +66,8 @@ export default {
     if (url.pathname === '/api/interest') return interestRoute(request, env, fetch, noteInterest);
     if (url.pathname === '/api/notify' || url.pathname.startsWith('/api/notify/')) return notifyRoute(request, env);
     if (url.pathname === '/api/pin-request') return pinRequestRoute(request, env);
+    // pins of someone's own dog, 50 or more (server/custom-orders.js)
+    if (url.pathname === '/api/custom-order') return customOrderRoute(request, env);
     // photos for a pin board's emojis, before the order is made (server/emoji-photos.js)
     if (url.pathname === '/api/emoji-photos') return emojiPhotoRoute(request, env);
     // code cards: registering a pin, and the pins someone has registered (server/codes.js)
