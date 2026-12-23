@@ -1634,9 +1634,11 @@ The owner asked for a card beside "request a breed" leading to a form for pins o
 framer fills in at the counter: it gathers what's needed to start, but nothing is bought.
 - **It goes out as one email with the photos attached**, and replying writes to the customer. It's also kept on
   `/admin`, so a request isn't lost if an email is. No form service, no new company, no new cost.
-- **Questions added to the owner's list**, because a design can't start or be priced without them: face or whole body,
-  breed, colors and markings, size, gold or silver, what goes on the backing cards, a date they need them by, the zip
+- **Faces only for now** (the owner, same day): the form first asked "what should the pin show?", face or whole body, and
+  no longer does.
+- **Questions added to the owner's list**, because a design can't start or be priced without them: breed, colors and markings, size, gold or silver, what goes on the backing cards, a date they need them by, the zip
   code, and a tick that the photos are theirs to share. "not sure yet" is always a choice; the last few are optional.
 - **No price per pin on the page**: the owner hasn't set one. It says the price is talked over before anything is made.
 - **The 5 to 7 weeks start once the customer approves the design** (the owner's answer), and the page says so.
-- A date sooner than seven weeks from the request is allowed, and flagged to the owner in the email.
+- **The day they need them by can't be sooner than 8 weeks from today** (the owner's choice): the calendar grays those
+  days out and the server refuses them.

@@ -1097,6 +1097,7 @@
   // the boxes are found by their names, which are also what the server calls them when one needs another look
   var CUSTOM_MIN = 50;
   var CUSTOM_MAX_PHOTOS = 6;
+  var CUSTOM_SOONEST_DAYS = 56; // 8 weeks
   function initCustomOrder() {
     var form = document.querySelector('[data-custom-form]');
     if (!form) return;
@@ -1112,7 +1113,9 @@
     var tip = el('p', 'hint', 'clear, well-lit ones work best: one from the front, one from the side, and any markings you love.');
     picker.field.insertBefore(tip, picker.field.children[1]);
     form.querySelector('[data-custom-photos]').appendChild(picker.field);
+    // the calendar grays out anything sooner than 8 weeks from today (a phone may still let you pick one: see wrong())
     var now = new Date();
+    now.setDate(now.getDate() + CUSTOM_SOONEST_DAYS);
     f.need_by.min = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
 
     // whole pins only: "50", not "50.5" or "5e3"
@@ -1143,7 +1146,7 @@
       notes: 'tell us a little about your dog, in 1500 letters or fewer.',
       quantity: 'custom orders start at 50 pins. type a whole number, up to 10,000.',
       card_notes: 'that\'s a little long for the cards box. 500 letters at most.',
-      need_by: 'check that date. it needs to be today or later.',
+      need_by: 'pick a day at least 8 weeks from today, so there\'s time to get your pins right. it\'s optional, so you can leave it empty too.',
       zip: 'a zip code is five numbers, like 94607. it\'s optional, so you can leave it empty too.',
       rights: 'please tick the box to say we can use your photos to draw from.'
     };
@@ -1168,7 +1171,7 @@
       var body = {
         name: words('name'), email: words('email'), company: words('company'), dog: words('dog'), notes: words('notes'),
         photos: picker.value().map(function (p) { return p.jpeg; }),
-        style: f.style.value, size: f.size.value, plating: f.plating.value, quantity: quantity(),
+        size: f.size.value, plating: f.plating.value, quantity: quantity(),
         cards: f.cards.checked, card_notes: f.cards.checked ? words('card_notes') : '',
         need_by: f.need_by.value, zip: words('zip'), rights: f.rights.checked, website: f.website.value
       };
