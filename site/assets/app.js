@@ -3315,6 +3315,24 @@
   // the felt behind it shows. Someone who asks for less motion, or to save data, gets a still frame and a
   // play button instead of autoplay. It loops while any of it is on screen and rests once it's scrolled
   // fully out of view, picking up again when it comes back (unless someone paused it themselves).
+  // The two headlines over it take turns while it plays, so the pause button holds the words still too.
+  var HEADLINE_MS = 10000;
+  function turnHeadlines(reel, video) {
+    var lines = Array.prototype.slice.call(reel.querySelectorAll('.reel-line'));
+    var now = 0, timer = null;
+    if (lines.length < 2) return;
+    function next() {
+      if (document.hidden) return;
+      lines.forEach(function (line) { line.classList.remove('is-leaving'); });
+      lines[now].classList.remove('is-on');
+      lines[now].classList.add('is-leaving');
+      now = (now + 1) % lines.length;
+      lines[now].classList.add('is-on');
+    }
+    // "playing" can come again each time the video loops: keep the one timer
+    video.addEventListener('playing', function () { if (!timer && !video.paused) timer = setInterval(next, HEADLINE_MS); });
+    video.addEventListener('pause', function () { clearInterval(timer); timer = null; });
+  }
   function initReel() {
     var reel = document.querySelector('.reel');
     var video = reel && reel.querySelector('.reel-video');
@@ -3342,6 +3360,7 @@
       });
     }
     addSources();
+    turnHeadlines(reel, video);
     // turning the phone sideways swaps copies, picking up at the same moment
     if (phone) {
       var swap = function () {
