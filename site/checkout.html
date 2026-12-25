@@ -67,7 +67,7 @@
       <section class="co-section" aria-labelledby="co-contact-title">
         <h2 class="co-h" id="co-contact-title">your email</h2>
         <div class="field">
-          <label for="co-email">email, for your receipt and when it ships</label>
+          <label for="co-email" data-co-email-label>email, for your receipt and when it ships</label>
           <input id="co-email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="co-email-msg co-email-hint">
           <p class="form-msg" id="co-email-msg" hidden></p>
           <p class="caption" id="co-email-hint"></p>
@@ -75,13 +75,29 @@
       </section>
 
       <section class="co-section" aria-labelledby="co-ship-to-title">
-        <h2 class="co-h" id="co-ship-to-title">where should we send it?</h2>
-        <p class="caption">we ship within the u.s. for now: all 50 states and d.c.</p>
+        <h2 class="co-h" id="co-ship-to-title" tabindex="-1" data-co-where-title>where should we send it?</h2>
+        <p class="caption" data-co-where-words>we ship within the u.s. for now: all 50 states and d.c.</p>
+        <!-- a promo code from us (server/promo-codes.js): we hand the order over ourselves, so no address and no shipping.
+             it never changes a price. only with our own card form (checkout.js) -->
+        <details class="co-code" data-co-code hidden>
+          <summary>picking it up from us? add your code</summary>
+          <div class="co-code-row">
+            <div class="field">
+              <label for="co-code">the code we gave you</label>
+              <input id="co-code" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="co-code-hint">
+            </div>
+            <button class="jka-btn jka-btn--quiet" type="button" data-co-code-add>add code</button>
+          </div>
+          <p class="caption" id="co-code-hint">for friends and family we hand an order to ourselves, so there's nothing to ship.</p>
+        </details>
+        <p class="form-msg" data-co-code-msg role="status" hidden></p>
+        <p class="caption" data-co-code-on hidden><span data-co-code-name></span> <button class="linklike" type="button" data-co-code-off>take it off</button></p>
         <div class="field">
-          <label for="co-name">name on the package</label>
+          <label for="co-name" data-co-name-label>name on the package</label>
           <input id="co-name" name="name" type="text" autocomplete="shipping name" maxlength="80" required aria-describedby="co-name-msg">
           <p class="form-msg" id="co-name-msg" hidden></p>
         </div>
+        <div class="co-address" data-co-address>
         <div class="field">
           <label for="co-line1">street address</label>
           <input id="co-line1" name="line1" type="text" autocomplete="shipping address-line1" maxlength="100" required aria-describedby="co-line1-msg">
@@ -119,9 +135,10 @@
             <p class="hint" id="co-gift-hint"></p>
           </div>
         </div>
+        </div>
       </section>
 
-      <section class="co-section" aria-labelledby="co-shipping-title">
+      <section class="co-section" aria-labelledby="co-shipping-title" data-co-shipping>
         <h2 class="co-h" id="co-shipping-title">shipping</h2>
         <fieldset class="ship co-ship">
           <legend class="sr-only">how should we send it?</legend>

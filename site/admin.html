@@ -74,7 +74,7 @@
 
       <section class="card clean admin-card" aria-labelledby="admin-orders-title">
         <h2 class="admin-title" id="admin-orders-title">orders to ship</h2>
-        <p class="caption">paid website orders that haven't gone out yet, oldest first. a gift shows its card to write: write it by hand, tuck it in, and press "card written". then type the usps tracking number and press "mark shipped": the buyer gets the "on its way" email with a tracking button, the order is marked shipped in square, and a gift's card counts as written. an order of just stickers has a "sent by stamped mail" button instead, with no tracking number needed.</p>
+        <p class="caption">paid website orders that haven't gone out yet, oldest first. a gift shows its card to write: write it by hand, tuck it in, and press "card written". then type the usps tracking number and press "mark shipped": the buyer gets the "on its way" email with a tracking button, the order is marked shipped in square, and a gift's card counts as written. an order of just stickers has a "sent by stamped mail" button instead, with no tracking number needed. an order with a promo code has a "mark handed over" button: no tracking number and no email.</p>
         <p class="body-sm" data-orders-state role="status">one moment.</p>
         <details class="order-group" data-order-group="ship" open>
           <summary class="order-summary order-group-title"><span class="order-summary-name">to ship</span><span class="caption" data-ship-count></span></summary>
@@ -98,6 +98,18 @@
             </div>
           </div>
         </details>
+      </section>
+
+      <section class="card clean admin-card" aria-labelledby="admin-promo-title">
+        <h2 class="admin-title" id="admin-promo-title">promo codes</h2>
+        <p class="caption">for friends and family you hand the order to yourself. at checkout they press "picking it up from us? add your code": then no address is asked for and there's no shipping to pay. pins stay full price, always. the order shows in "orders to ship" as pickup or drop-off, with a "mark handed over" button. a code can't go with a pin board, since those come straight from the printer.</p>
+        <form class="admin-codes-form promo-form" data-promo-form novalidate></form>
+        <p class="body-sm" data-promo-state role="status">one moment.</p>
+        <div class="admin-requests" data-promo-list></div>
+        <div class="history-removed" data-promo-hidden-wrap hidden>
+          <button class="linklike" type="button" data-promo-hidden-toggle aria-expanded="false"></button>
+          <div class="admin-requests" data-promo-hidden hidden></div>
+        </div>
       </section>
 
       <section class="card clean admin-card" aria-labelledby="admin-heard-title">

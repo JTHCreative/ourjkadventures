@@ -41,12 +41,19 @@
 //   POST /api/admin/orders   { id, stamped: true }  the same for a sticker-only order sent by stamped mail (no tracking)
 //   POST /api/admin/orders   { id, tracking }  email the buyer "on its way" with tracking, then mark it shipped in Square
 //                            (a gift's card then counts as written)
+//   POST /api/admin/orders   { id, handed: true }  a pickup or drop-off order (a promo code) was handed over: marked done in
+//                            Square, no email
 //   POST /api/admin/orders   { id, moved: true }  a pre-order whose date moved since it was paid: email the buyer the
 //                            new date and put it on the Square order (each order in the list carries moved: { from, to })
 //   GET  /api/admin/emoji-photo?id=…  one photo a buyer sent for a board's emojis (server/emoji-photos.js)
 //   DELETE /api/admin/emoji-photos { id }  delete one order's emoji photos: gone from storage, and off the Square order
 //   GET  /api/admin/gifts    paid gift orders: the note to write on the card, the buyer's email, the address it ships to
 //   POST /api/admin/gifts    { id }  the card is written: off the list
+//   GET  /api/admin/promo-codes     codes for orders we hand over ourselves: no shipping, never money off (server/promo-codes.js)
+//   POST /api/admin/promo-codes     { code, note, starts, ends, max }  make one (ends "": no end. max 0: no limit)
+//   PATCH /api/admin/promo-codes    { code, and one of: on | hidden | note, starts, ends, max }  change one
+//   DELETE /api/admin/promo-codes   { code }  delete one for good, with its list of uses
+//   GET  /api/admin/promo-codes/uses?code=…  the orders it was used on, newest first
 //   GET  /api/admin/heard-from?period=30d|90d|year|all   where buyers come from: the "how did you hear about us?"
 //                            answers on website orders, added up (server/heard-report.js), read from Square each time
 //   GET  /api/admin/visitors?period=7d|30d   visits, page views, top pages, where people came from and devices, from
@@ -93,6 +100,7 @@ import { listRequests, removeRequest } from './pin-requests.js';
 import { listCustomOrders, removeCustomOrder, ownerCustomPhoto } from './custom-orders.js';
 import { readMenu, saveMenu } from './admin-menu.js';
 import { codeCards, makeBatch, removeBatch, batchCodes, lookUp, setCancelled, setShipped, changeCode, unregister, collectors } from './codes.js';
+import { listCodes, makeCode, changeCode as changePromo, removeCode, codeUses } from './promo-codes.js';
 import { heardReport, PERIODS } from './heard-report.js';
 import { visitorReport, VISITOR_PERIODS } from './visitors.js';
 
@@ -340,6 +348,23 @@ export async function admin(request, env, fetchFn = fetch) {
       return await withProducts(result);
     }
 
+    if (route === 'promo-codes/uses') {
+      if (request.method !== 'GET') return json({ error: 'method' }, 405);
+      const out = await codeUses(env, url.searchParams.get('code'), fetchFn);
+      return out.error ? json({ error: out.error }, out.status) : json(out);
+    }
+    if (route === 'promo-codes') {
+      if (request.method === 'GET') return json(await listCodes(env, fetchFn));
+      const body = await readJson(request);
+      let out;
+      if (request.method === 'POST') out = await makeCode(env, body, fetchFn);
+      else if (request.method === 'PATCH') out = await changePromo(env, body, fetchFn);
+      else if (request.method === 'DELETE') out = await removeCode(env, body.code, fetchFn);
+      else return json({ error: 'method' }, 405);
+      if (out.error) return json({ error: out.error }, out.status);
+      return json({ ...out, ...(await listCodes(env, fetchFn)) });
+    }
+
     if (route === 'heard-from') {
       if (request.method !== 'GET') return json({ error: 'method' }, 405);
       const period = url.searchParams.get('period') || 'year';
@@ -413,7 +438,7 @@ export async function admin(request, env, fetchFn = fetch) {
         if (moved.error) return json(moved, moved.status || 400);
         return await list({ moved: body.id, emailed: moved.emailed, date: moved.date });
       }
-      const result = await markShipped(env, origin, body.id, body.tracking, fetchFn, body.stamped === true);
+      const result = await markShipped(env, origin, body.id, body.tracking, fetchFn, { stamped: body.stamped === true, handed: body.handed === true });
       if (result.error) return json(result, result.status || 400);
       // a gift's card went in the box with it: off the "cards to write" list (never blocks: the order is shipped)
       try { await giftDone(env, body.id, fetchFn); } catch (e) { console.log('gift card clear failed', e.message); }

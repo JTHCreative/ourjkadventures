@@ -14,7 +14,8 @@
 // The browser sends keys ("aussie", "aussie:large"), quantities, a shipping choice, the address, a gift note and a
 // tip choice. Prices come from Square, shipping from products.json, tax from Square. A tip is the buyer's own choice
 // on top (5, 10 or 15 percent of the items, or an amount of their own, at most TIP_MAX_CENTS); percentages are
-// worked out here from Square's prices. Never a discount: nothing here takes anything off.
+// worked out here from Square's prices. Never a discount: nothing here takes anything off. A promo code (promo_code,
+// server/promo-codes.js) only says we hand the order over ourselves: no address, and so no shipping to pay.
 
 import { productName } from './products.js';
 import { json } from './reply.js';
@@ -23,7 +24,8 @@ import { configured as firebaseConfigured, userFromRequest, firestoreGet, firest
 import { PATH } from './codes.js';
 import { getCatalog, shippingCharge } from './catalog.js';
 import { square as askSquare, stockCounts, squareMode } from './square.js';
-import { cleanShipTo, cleanGift, squareAddress, addressLine, noteGift } from './ship-to.js';
+import { cleanShipTo, cleanPickup, PICKUP, cleanGift, squareAddress, addressLine, noteGift } from './ship-to.js';
+import { checkCode, countUse } from './promo-codes.js';
 import { shopToday, whenWords } from './preorder-words.js';
 import { cleanHeardFrom } from './heard-from.js';
 import { purchaseDetails, purchaseEvent } from './meta.js';
@@ -176,7 +178,8 @@ async function useFreePin(env, uid, orderId, key) {
 // Everything every checkout shares: read the items, the shelf, shipping, the address and the gift, and put the
 // Square order together. addressNeeded: false for the quote (the summary shows before the address is typed).
 // Returns { res } (an answer to send back now) or the pieces of the order.
-async function prepare(request, env, url, body, addressNeeded, freeAllowed = true) {
+// ours: false for Square's hosted page, where a pin on us and a promo code can't be used
+async function prepare(request, env, url, body, addressNeeded, ours = true) {
   const wanted = Array.isArray(body.items) ? body.items : [];
   if (!wanted.length || wanted.length > MAX_LINES) return { res: json({ error: 'bad items' }, 400) };
 
@@ -194,16 +197,30 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   const ship = shipOptions.find((o) => o.id === shipId);
   if (!ship) return { res: json({ error: 'bad shipping' }, 400) };
 
+  // a promo code: we hand this one over ourselves (pickup or drop-off), so there's nothing to ship and no address to
+  // ask for. checked fresh every time. one we can't read right now is refused, never waved through
+  let promo = null;
+  if (body.promo_code !== undefined && body.promo_code !== null && body.promo_code !== '') {
+    if (!ours) return { res: json({ error: 'promo', reason: 'checkout' }, 400) };
+    let got;
+    try { got = firebaseConfigured(env) ? await checkCode(env, request, body.promo_code) : { error: 'unavailable', status: 503 }; } catch (e) {
+      console.log('promo code unreadable', e.message);
+      got = { error: 'unavailable', status: 503 };
+    }
+    if (got.error) return { res: json({ error: 'promo', reason: got.error }, got.status) };
+    promo = got.code;
+  }
+
   // where it goes: u.s. states and d.c. only, checked here (server/ship-to.js), never trusted from the browser.
   // the field tells the page which box needs another look
   let address = null;
   if (addressNeeded) {
-    const shipTo = cleanShipTo(body.ship_to);
+    const shipTo = promo ? cleanPickup(body.ship_to) : cleanShipTo(body.ship_to);
     if (!shipTo.ok) return { res: json({ error: 'address', field: shipTo.field, reason: shipTo.error }, 400) };
     address = shipTo.value;
   }
-  // a gift: a short note we write by hand on a card. null when it isn't one
-  const gift = addressNeeded ? cleanGift(body.gift) : null;
+  // a gift: a short note we write by hand on a card. null when it isn't one, or when we hand it over ourselves
+  const gift = addressNeeded && !promo ? cleanGift(body.gift) : null;
   if (gift && gift.error) return { res: json({ error: 'gift', reason: gift.error }, 400) };
   // "how did you hear about us?": required on every order, one of our choices (server/heard-from.js)
   // "somewhere else" needs their words too (heard_from_other); without them it's refused like no answer at all
@@ -238,6 +255,8 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
     bySig[sig] = line;
     orderLines.push(line);
   }
+  // a board is made to order and sent straight from the printer, so there's nothing for us to hand over
+  if (promo && Object.keys(qtyByKey).some((k) => catalog.byKey[k].kind === 'board')) return { res: json({ error: 'promo', reason: 'board' }, 400) };
   // each line's uid is its key with the ":" swapped for "." ("aussie.large"): Square allows only letters, numbers,
   // dots, underscores and hyphens there, and slugs never have a dot. a line with add-ons gets a number after it
   const seen = {};
@@ -278,7 +297,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   let freePin = null;
   if (body.free_pin !== undefined && body.free_pin !== null) {
     const key = body.free_pin;
-    if (!freeAllowed) return { res: json({ error: 'free_pin', reason: 'checkout' }, 400) };
+    if (!ours) return { res: json({ error: 'free_pin', reason: 'checkout' }, 400) };
     const en = typeof key === 'string' ? catalog.byKey[key] : null;
     // a pin from the shelf: not a board, and not a pre-order still being made
     if (!en || en.kind !== 'pin' || en.preorder) return { res: json({ error: 'free_pin', reason: 'pin' }, 400) };
@@ -300,7 +319,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   const dateOf = (k) => catalog.items.find((p) => p.slug === catalog.byKey[k].slug).preorder_date;
   const pinWords = (k) => 'pre-order. expected to ship ' + whenWords(dateOf(k), today);
   const shipDate = preorderKeys.length ? preorderKeys.map(dateOf).sort().pop() : null;
-  const preorderWords = preorderKeys.length ? 'pre-order: the whole order ships together ' + whenWords(shipDate, today) : '';
+  const preorderWords = preorderKeys.length ? 'pre-order: the whole order ' + (promo ? 'is ready' : 'ships') + ' together ' + whenWords(shipDate, today) : '';
 
   // pointing at the Square item (not typing a name and price) is what lets Square lower the stock count. add-ons point
   // at Square's own modifiers, so Square prices them too
@@ -322,11 +341,11 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   }
 
   // a board's shipping is in its price: worked out here, before the shipment is written
-  const charge = shippingCharge(ship, keys.map((k) => ({ kind: catalog.byKey[k].kind, price_cents: catalog.byKey[k].price_cents, qty: qtyByKey[k] })), Boolean(freePin));
+  const charge = promo ? { cents: 0, free: true } : shippingCharge(ship, keys.map((k) => ({ kind: catalog.byKey[k].kind, price_cents: catalog.byKey[k].price_cents, qty: qtyByKey[k] })), Boolean(freePin));
   const hasBoard = keys.some((k) => catalog.byKey[k].kind === 'board');
   // nothing but stickers on ground: they go by stamped mail, so the order says that instead of "ground"
-  const stamped = Boolean(ship.sticker_name) && !freePin && keys.every((k) => catalog.byKey[k].kind === 'sticker');
-  const shipWords = charge.boardsOnly ? 'board shipping, in its price' : (stamped ? ship.sticker_name : ship.name + ' shipping') + (ship.days ? ' (' + ship.days + ')' : '');
+  const stamped = !promo && Boolean(ship.sticker_name) && !freePin && keys.every((k) => catalog.byKey[k].kind === 'sticker');
+  const shipWords = promo ? PICKUP : charge.boardsOnly ? 'board shipping, in its price' : (stamped ? ship.sticker_name : ship.name + ' shipping') + (ship.days ? ' (' + ship.days + ')' : '');
   const giftWords = gift ? (gift.message ? 'gift. write on the card: "' + gift.message + '"' : 'gift. blank card, no note') : '';
   const order = { location_id: env.SQUARE_LOCATION_ID, line_items: lines };
   // the address rides on the order itself, so it shows in the Square dashboard with the order and its buyer
@@ -335,9 +354,9 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
       type: 'SHIPMENT',
       state: 'PROPOSED',
       shipment_details: {
-        recipient: { display_name: address.name, email_address: address.email, address: squareAddress(address) },
-        carrier: 'USPS',
-        shipping_type: charge.boardsOnly ? 'board' : stamped ? ship.sticker_name : ship.name,
+        recipient: { display_name: address.name, email_address: address.email, ...(promo ? {} : { address: squareAddress(address) }) },
+        ...(promo ? {} : { carrier: 'USPS' }),
+        shipping_type: promo ? PICKUP : charge.boardsOnly ? 'board' : stamped ? ship.sticker_name : ship.name,
         ...(shipDate ? { expected_shipped_at: shipDate + 'T17:00:00Z' } : {}),
         ...(gift || preorderKeys.length ? { shipping_note: [preorderWords, giftWords].filter(Boolean).join(' / ') } : {})
       }
@@ -348,6 +367,8 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (preorderKeys.length) order.metadata = { ...(order.metadata || {}), preorder: 'yes' };
   // where they heard about us, tagged on the order so we can count it later
   if (heard) order.metadata = { ...(order.metadata || {}), heard_from: heard.id, ...(heard.other ? { heard_from_other: heard.other } : {}) };
+  // which promo code it used, for /admin
+  if (promo) order.metadata = { ...(order.metadata || {}), promo_code: promo };
   if (freePin) order.metadata = { ...(order.metadata || {}), free_pin: freePin.key };
   // the emoji photos' numbers, so /admin can show them with the order
   if (allPhotos.length) order.metadata = { ...(order.metadata || {}), ...emojiPhotoMetadata(allPhotos) };
@@ -368,7 +389,9 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (orderLines.some((l) => l.picks.some((c) => c.photo) && !l.photos.length)) notes.push('names and emojis: email the buyer for a photo of up to 3');
   // the board comes from the printer on its own, its shipping already paid in its price
   if (hasBoard) notes.push('board: shipping is in its price, it ships on its own from printful');
-  if (charge.boardsOnly) {
+  if (promo) {
+    notes.push(PICKUP + ', nothing to ship (code ' + promo + ')');
+  } else if (charge.boardsOnly) {
     // nothing else to send
   } else if (charge.free) {
     notes.push('free ' + shipWords);
@@ -382,7 +405,7 @@ async function prepare(request, env, url, body, addressNeeded, freeAllowed = tru
   if (gift) notes.push(giftWords + ' ship to: ' + addressLine(address));
 
   return {
-    catalog, keys, qtyByKey, orderLines, allPhotos, order, address, gift, ship, charge, shipDate, currency, itemsCents, freePin,
+    catalog, keys, qtyByKey, orderLines, allPhotos, order, address, gift, ship, charge, shipDate, currency, itemsCents, freePin, promo,
     // Square takes at most 500 characters here; the full note and address are on the shipment too
     paymentNote: notes.length ? notes.join(' / ').slice(0, 500) : null
   };
@@ -412,8 +435,9 @@ async function keepPhotos(env, ids, orderId) {
   try { await attachEmojiPhotos(env, ids, orderId); } catch (e) { console.log('emoji photos not kept', e.message); }
 }
 
-function thankYou(url, shipDate) {
-  return url.origin + '/thank-you.html' + (shipDate ? '?preorder=' + shipDate : '');
+function thankYou(url, shipDate, promo) {
+  const says = [shipDate ? 'preorder=' + shipDate : '', promo ? 'pickup=1' : ''].filter(Boolean).join('&');
+  return url.origin + '/thank-you.html' + (says ? '?' + says : '');
 }
 
 const amountOf = (m) => (m && Number.isInteger(m.amount) ? m.amount : 0);
@@ -449,6 +473,8 @@ async function quote(request, env, url, body) {
     tax_cents: amountOf(o.total_tax_money),
     tip_cents: tip.cents,
     total_cents: total + tip.cents,
+    // the promo code that's on it, as we read it: nothing to ship
+    ...(p.promo ? { promo_code: p.promo } : {}),
     ...(p.shipDate ? { preorder_date: p.shipDate } : {}),
     // the collector's path: the pin on us that's on this order, and whether this buyer has one to use
     ...(p.freePin ? { free_pin: { key: p.freePin.key } } : {}),
@@ -537,7 +563,7 @@ async function charge(request, env, url, body, ctx, p, tip, buyer, source, attem
     ...(tip.cents ? { tip_money: { amount: tip.cents, currency: p.currency } } : {}),
     autocomplete: true,
     buyer_email_address: p.address.email,
-    shipping_address: squareAddress(p.address),
+    ...(p.promo ? {} : { shipping_address: squareAddress(p.address) }),
     ...(p.paymentNote ? { note: p.paymentNote } : {})
   });
   const payment = paid.data && paid.data.payment;
@@ -550,12 +576,14 @@ async function charge(request, env, url, body, ctx, p, tip, buyer, source, attem
     }
     return json({ error: 'square' }, 502);
   }
-  const done = thankYou(url, p.shipDate);
+  const done = thankYou(url, p.shipDate, p.promo);
   // the order's notes, all written at once so the thank-you page comes up sooner. the sale is done either way: each
   // one only logs if it can't be written
   await Promise.all([
     afterOrder(env, buyer, p.gift, order.id),
     keepPhotos(env, p.allPhotos, order.id),
+    // the promo code was used once more
+    p.promo && countUse(env, p.promo, order.id, total).then((ok) => { if (!ok) console.log('promo code use not counted', order.id); }, (e) => console.log('promo code use not counted', e.message)),
     // the pin on us is used. if this can't be written the hold goes stale by itself and their pin is still waiting,
     // which errs in the collector's favour
     p.freePin && useFreePin(env, p.freePin.uid, order.id, p.freePin.key).catch((e) => console.log('free pin not counted', e.message)),

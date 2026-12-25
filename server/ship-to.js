@@ -71,6 +71,18 @@ export function cleanShipTo(raw) {
   return { ok: true, value: { name, email, line1, line2, city, state, zip: zipOut } };
 }
 
+// pickup or drop-off (a promo code, server/promo-codes.js): nothing goes in the mail, so only who it's for and how to
+// reach them. the same shape as an address, with the address left empty
+export const PICKUP = 'pickup or drop-off';
+export function cleanPickup(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const name = line(r.name, 80);
+  if (!name) return { error: 'name', field: 'name' };
+  const email = cleanEmail(r.email);
+  if (!email) return { error: 'email', field: 'email' };
+  return { ok: true, value: { name, email, line1: '', line2: '', city: '', state: '', zip: '' } };
+}
+
 // the gift tick and its note. not a gift: null. a gift with no note is fine: a blank card
 export function cleanGift(raw) {
   if (!raw || typeof raw !== 'object' || raw.gift !== true) return null;

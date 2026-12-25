@@ -929,6 +929,12 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .admin-codes-form .field[hidden] { display: none; }
 .admin-codes-form input { text-transform: none; }
 .admin-codes-free { flex: 1 1 100%; }
+.admin-requests[hidden] { display: none; }
+.promo-form .field { flex: 1 1 210px; }
+.promo-form .promo-save { flex: 1 1 100%; }
+.promo-code.is-live { border-color: var(--accent); }
+.promo-actions { gap: var(--space-1) var(--space-4); margin-top: var(--space-1); }
+.promo-uses > summary { width: fit-content; }
 [data-collectors-list] { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
 .admin-requests { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
 .admin-request { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); border: 1.5px solid var(--line); border-radius: var(--radius-sm); }
@@ -1213,6 +1219,14 @@ main:has([data-pup-heading].sr-only) .pup-board-section { padding-top: var(--spa
 .co-main select { width: 100%; min-height: 46px; padding: var(--space-2) var(--space-3); font-family: var(--font-serif); font-size: 18px; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--radius-sm); }
 .co-main select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .co-main select[aria-invalid="true"], .co-main textarea[aria-invalid="true"], .co-main input[aria-invalid="true"] { border-color: var(--accent-text); }
+/* a promo code from us (pickup or drop-off): a quiet fold above the address, and the address steps aside once it's on */
+.co-code[hidden], .co-address[hidden] { display: none; }
+.co-code > summary { width: fit-content; color: var(--cobalt); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.co-code > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: var(--radius-sm); }
+.co-code-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin: var(--space-3) 0 var(--space-2); }
+.co-code-row .field { flex: 1 1 200px; min-width: 0; }
+.co-code-row input { text-transform: uppercase; }
+.co-address { display: flex; flex-direction: column; gap: var(--space-4); }
 .co-row3 { display: grid; grid-template-columns: 1.3fr 1.2fr 1fr; gap: var(--space-3); }
 .co-ship { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .co-ship .ship-opt { padding: var(--space-3) var(--space-4); border: 1.5px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }

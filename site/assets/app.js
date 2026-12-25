@@ -3569,6 +3569,12 @@
       preNote.textContent = 'your order has a pre-order in it, so it all ships together around ' + prettyDate(pre[1]) + ', once the pins arrive.';
       preNote.hidden = false;
     }
+    // a promo code said we hand this one over ourselves (?pickup=1): nothing is in the mail
+    if (preNote && /[?&]pickup=1(&|$)/.test(location.search)) {
+      preNote.textContent = (pre ? 'your order has a pre-order in it, so it will all be ready around ' + prettyDate(pre[1]) + '. ' : '') +
+        'we\'ll write to you to sort out when you can pick it up, or when we can drop it off.';
+      preNote.hidden = false;
+    }
     loadCart();
     buildDrawer();
     Array.prototype.forEach.call(document.querySelectorAll('[data-cart]'), function (b) {

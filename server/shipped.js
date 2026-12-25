@@ -7,6 +7,8 @@
 //   2. the order is marked shipped in Square, with the tracking number on the shipment
 // An order of nothing but stickers can go by stamped mail instead, which has no tracking number: the owner presses
 // "sent by stamped mail", and the email says it's on its way without promising tracking (canStamp, shippedEmail).
+// An order with a promo code (server/promo-codes.js) is handed over in person: "mark handed over" finishes it in Square
+// with no tracking number and no email.
 // Like writing the address on the parcel before handing it over the counter: if the counter hiccups, you hand
 // the same parcel over again, you don't write a second one.
 //
@@ -20,7 +22,7 @@ import { emailConfigured, emailsLeftToday, sendTo, escapeHtml } from './email.js
 import { emailPage, para, section, itemTable, TEXT_SIGNOFF } from './email-look.js';
 import { readShopStates } from './interest.js';
 import { shopToday, whenWords, prettyDate } from './preorder-words.js';
-import { giftMessage, recipientOf } from './ship-to.js';
+import { giftMessage, recipientOf, PICKUP } from './ship-to.js';
 import { emojiPhotoIds } from './emoji-photos.js';
 
 // what checkout calls the shipping when a bag is only stickers (`sticker_name` on ground in products.json)
@@ -116,6 +118,9 @@ export function view(o, nameLine, origin, states) {
     version: o.version,
     ...recipientOf(o),
     note: d.shipping_note || '',
+    // picked up from us or dropped off, not mailed, and the promo code that said so
+    pickup: d.shipping_type === PICKUP,
+    promo: meta.promo_code || '',
     gift: meta.gift === 'yes',
     giftNote: meta.gift === 'yes' ? giftMessage(o) : '',
     // photos the buyer sent for a board's emojis (server/emoji-photos.js), kept until the owner deletes them
@@ -127,7 +132,7 @@ export function view(o, nameLine, origin, states) {
     refunded: anyRefund(o),
     items
   };
-  order.preview = shippedEmail(order, 'TRACKING-NUMBER', origin);
+  if (!order.pickup) order.preview = shippedEmail(order, 'TRACKING-NUMBER', origin);
   if (canStamp(order)) order.stampedPreview = shippedEmail(order, null, origin);
   // a pre-order whose date moved since it was paid for: the new date and the email that tells them
   const moved = states && order.preorder ? newShipDate(o, nameLine, states) : null;
@@ -191,6 +196,8 @@ export function pastView(o, nameLine) {
     shippedAt: d.shipped_at || o.closed_at || '',
     ...recipientOf(o),
     tracking: cleanTracking(d.tracking_number) || '',
+    pickup: d.shipping_type === PICKUP,
+    promo: meta.promo_code || '',
     gift: meta.gift === 'yes',
     giftNote: meta.gift === 'yes' ? giftMessage(o) : '',
     // photos the buyer sent for a board's emojis (server/emoji-photos.js), kept until the owner deletes them
@@ -274,6 +281,7 @@ export function hello(order) {
   return order.gift || !first ? 'hi there,' : 'hi ' + first + ',';
 }
 export function whereLines(order) {
+  if (order.pickup) return [order.name].filter(Boolean);
   const a = order.address;
   return [order.name, a.line1, a.line2, a.city + ', ' + a.state + ' ' + a.zip].filter((x) => x && x.trim());
 }
@@ -335,23 +343,25 @@ export function newShipDate(o, nameLine, states) {
 export function movedEmail(order, moved, origin) {
   const today = shopToday();
   const later = moved.to > moved.from;
+  const together = order.pickup ? 'is now ready together' : 'now ships together';
+  const again = order.pickup ? "we'll write to you when it's ready to hand over." : "we'll email you again the day it's on its way.";
   const names = moved.pins.length ? listWords(moved.pins.map((n) => 'the ' + n)) : 'your pre-order';
   const subject = 'a new date for your pre-order';
   const hi = hello(order);
   const lead = later
-    ? names + (moved.pins.length > 1 ? ' are' : ' is') + ' taking a little longer than we planned, so your order now ships together ' +
+    ? names + (moved.pins.length > 1 ? ' are' : ' is') + ' taking a little longer than we planned, so your order ' + together + ' ' +
       whenWords(moved.to, today) + ' (we said ' + prettyDate(moved.from, today) + ' before). we\'re sorry for the wait, and thank you for your patience.'
-    : 'good news: ' + names + (moved.pins.length > 1 ? ' are' : ' is') + ' coming along sooner than we thought, so your order now ships together ' +
+    : 'good news: ' + names + (moved.pins.length > 1 ? ' are' : ' is') + ' coming along sooner than we thought, so your order ' + together + ' ' +
       whenWords(moved.to, today) + ' (we said ' + prettyDate(moved.from, today) + ' before).';
   const after = later
-    ? "we'll email you again the day it's on its way. if you'd rather not wait, just reply and we'll sort it out."
-    : "we'll email you again the day it's on its way.";
+    ? again + " if you'd rather not wait, just reply and we'll sort it out."
+    : again;
   const text = subject + '\n\n' + hi + '\n\n' + lead + '\n\n' + after + '\n\n' +
     "what's in your order:\n" + itemLines(order).map((l) => '- ' + l).join('\n') + '\n\n' +
     orderFooter(order) + '\n\n' + TEXT_SIGNOFF;
   const e = escapeHtml;
   const html = emailPage({
-    origin, title: subject + '.', preheader: 'your order now ships together ' + whenWords(moved.to, today) + '.',
+    origin, title: subject + '.', preheader: 'your order ' + together + ' ' + whenWords(moved.to, today) + '.',
     body: [para(e(hi)), para(e(lead)), para(e(after))],
     sections: [section("what's in your order", itemTable(order.items, origin))],
     footer: e(orderFooter(order))
@@ -384,7 +394,7 @@ export async function sendMoved(env, origin, orderId, fetchFn = fetch) {
   }
   // 2. Square: the order's expected ship date, and the words in its shipping note
   const note = (f.shipment_details || {}).shipping_note || '';
-  const newNote = note.replace(/(pre-order: the whole order ships together )around [a-z]+ \d+(, \d{4})?/, '$1' + whenWords(moved.to));
+  const newNote = note.replace(/(pre-order: the whole order (?:ships|is ready) together )around [a-z]+ \d+(, \d{4})?/, '$1' + whenWords(moved.to));
   await square(env, 'PUT', '/v2/orders/' + orderId, {
     idempotency_key: 'moved-' + orderId + '-' + moved.to,
     order: {
@@ -398,12 +408,14 @@ export async function sendMoved(env, origin, orderId, fetchFn = fetch) {
 
 /* ---------- mark shipped ---------- */
 // stamped: true when it went by stamped mail, so there's no tracking number (sticker-only orders: canStamp).
+// handed: true when we handed it over ourselves (pickup or drop-off): no number, and no email, since they have it.
 // { ok, emailed } or { error, status }
-export async function markShipped(env, origin, orderId, rawTracking, fetchFn = fetch, stamped = false) {
+export async function markShipped(env, origin, orderId, rawTracking, fetchFn = fetch, { stamped = false, handed = false } = {}) {
   if (!squareConfigured(env)) return { error: 'square not set up', status: 503 };
   if (!isOrderId(orderId)) return { error: 'bad order', status: 400 };
-  const tracking = stamped ? null : cleanTracking(rawTracking);
-  if (!stamped && !tracking) return { error: 'tracking', status: 400 };
+  const noNumber = stamped || handed;
+  const tracking = noNumber ? null : cleanTracking(rawTracking);
+  if (!noNumber && !tracking) return { error: 'tracking', status: 400 };
 
   let o = (await square(env, 'GET', '/v2/orders/' + orderId, null, fetchFn)).order;
   const f = o && shipmentOf(o);
@@ -412,12 +424,14 @@ export async function markShipped(env, origin, orderId, rawTracking, fetchFn = f
 
   const nameLine = await namer(env, origin, fetchFn);
   const order = view(o, nameLine, origin);
+  // one there's no address for can only be handed over, and one with an address can't be
+  if (handed !== order.pickup) return { error: order.pickup ? 'pickup' : 'needs tracking', status: 409 };
   if (stamped && !canStamp(order)) return { error: 'needs tracking', status: 409 };
-  const sentAs = tracking || 'stamped';
+  const sentAs = tracking || (handed ? 'handed' : 'stamped');
 
   // 1. the email, sent once per order and tracking number however many times this is pressed
   let emailed = false;
-  if (emailConfigured(env) && order.email) {
+  if (!handed && emailConfigured(env) && order.email) {
     if ((await emailsLeftToday(env, fetchFn)) < 1) return { error: 'email limit', status: 429 };
     const m = shippedEmail(order, tracking, origin);
     await sendTo(env, order.email, m, 'shipped-' + orderId + '-' + sentAs, fetchFn);
@@ -438,8 +452,8 @@ export async function markShipped(env, origin, orderId, rawTracking, fetchFn = f
           uid: f.uid,
           state: next,
           ...(done ? { shipment_details: {
-            carrier: 'USPS', shipped_at: new Date().toISOString(),
-            ...(tracking ? { tracking_number: tracking, tracking_url: trackingLink(tracking) } : { shipping_type: STAMPED })
+            ...(handed ? {} : { carrier: 'USPS' }), shipped_at: new Date().toISOString(),
+            ...(handed ? {} : tracking ? { tracking_number: tracking, tracking_url: trackingLink(tracking) } : { shipping_type: STAMPED })
           } } : {})
         }]
       }

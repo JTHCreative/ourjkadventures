@@ -1660,3 +1660,18 @@ framer fills in at the counter: it gathers what's needed to start, but nothing i
 The owner asked for the bag's suggestions to show only while the pins are still short of free ground shipping. Reaching it
 folds the section away, and dropping back under folds it out again (`slideMore` in `app.js`). A bag with no pins in it,
 only a board, still shows them. When the bag opens fresh, or with "reduce motion" on, the section is simply there or not.
+
+## Promo codes that only take the shipping off (2026-12-25)
+The owner asked for promo codes for friends and family who pick an order up or have it dropped off, with a history to manage
+like Etsy's. Checked first against "no discounts, ever", which until now ruled out promo codes by name.
+- **Why it isn't a discount:** there's no parcel, so there's no postage to pay. Pins, stickers and tax cost what they always
+  do. There's no percent or amount to fill in, so a code can't turn into a sale later by accident.
+- **A code is also the "we're handing it over" switch.** Checkout drops the address, the gift card and the shipping choice, and
+  the order gets "mark handed over" in place of a tracking number. A code that only made shipping free would have left an
+  address nobody needs and an email promising a parcel.
+- **Not with a pin board.** Boards go straight from the printer to the buyer, so they need an address.
+- **The box is a quiet fold at checkout, not in the bag,** and says who it's for, so it doesn't send shoppers hunting for codes.
+- **Hiding never leaves a code working.** Only one that's ended, used up or turned off can be hidden. Deleting is for good
+  and takes its count along; the orders stay in Square.
+- **A limit can be passed by one** if two people pay with a code's last use at the same second. It costs one postage, so it
+  isn't locked.
