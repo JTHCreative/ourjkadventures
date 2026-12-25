@@ -3316,18 +3316,24 @@
   // play button instead of autoplay. It loops while any of it is on screen and rests once it's scrolled
   // fully out of view, picking up again when it comes back (unless someone paused it themselves).
   // The two headlines over it take turns while it plays, so the pause button holds the words still too.
-  var HEADLINE_MS = 10000;
+  var HEADLINE_MS = 15000;
   function turnHeadlines(reel, video) {
     var lines = Array.prototype.slice.call(reel.querySelectorAll('.reel-line'));
     var now = 0, timer = null;
     if (lines.length < 2) return;
     function next() {
       if (document.hidden) return;
-      lines.forEach(function (line) { line.classList.remove('is-leaving'); });
-      lines[now].classList.remove('is-on');
-      lines[now].classList.add('is-leaving');
+      var going = lines[now];
       now = (now + 1) % lines.length;
-      lines[now].classList.add('is-on');
+      var coming = lines[now];
+      // it left over the top last time: put it back underneath, unseen and at once, so it always comes up from below
+      coming.style.transition = 'none';
+      coming.classList.remove('is-leaving');
+      void coming.offsetWidth;
+      coming.style.transition = '';
+      going.classList.remove('is-on');
+      going.classList.add('is-leaving');
+      coming.classList.add('is-on');
     }
     // "playing" can come again each time the video loops: keep the one timer
     video.addEventListener('playing', function () { if (!timer && !video.paused) timer = setInterval(next, HEADLINE_MS); });

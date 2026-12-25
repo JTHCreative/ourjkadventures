@@ -350,11 +350,21 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
   color: var(--on-media);
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.25);
 }
-/* the two headlines share one spot, so nothing under them moves: one lifts away, then the next rises in */
-.reel-title { display: grid; align-items: center; }
-.reel-line { grid-area: 1 / 1; opacity: 0; transform: translateY(0.22em); transition: opacity 0.6s ease, transform 0.6s ease; }
-.reel-line.is-on { opacity: 1; transform: none; transition-duration: 0.9s; transition-delay: 0.3s; }
-.reel-line.is-leaving { transform: translateY(-0.22em); }
+/* the two headlines share one spot, so nothing under them moves: they ride up together like a conveyor belt,
+   the next coming in from below right behind the last. both move at the same pace, so keep one transform time.
+   the heading is a window with soft top and bottom edges, so they never run over the words around it; the bottom one starts below the tail of the "y" */
+.reel-title {
+  display: grid;
+  align-items: center;
+  margin-top: calc(var(--space-3) - 0.2em);
+  margin-bottom: -0.3em;
+  padding: 0.2em 0 0.3em;
+  -webkit-mask-image: linear-gradient(transparent, #000 0.2em, #000 calc(100% - 0.14em), transparent);
+  mask-image: linear-gradient(transparent, #000 0.2em, #000 calc(100% - 0.14em), transparent);
+}
+.reel-line { grid-area: 1 / 1; opacity: 0; transform: translateY(115%); transition: opacity 0.9s ease-in, transform 1.2s ease-in-out; }
+.reel-line.is-on { opacity: 1; transform: none; transition: opacity 0.9s ease-out 0.2s, transform 1.2s ease-in-out; }
+.reel-line.is-leaving { transform: translateY(-115%); }
 @media (prefers-reduced-motion: reduce) { .reel-line, .reel-line.is-on { transition: none; } }
 /* the "pin" in "happiness", in the same honey as the bag's count */
 .reel-pin { color: var(--honey); }
