@@ -350,6 +350,8 @@ h1, h2, h3 { font-weight: 500; text-transform: none; }
   color: var(--on-media);
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.25);
 }
+/* the "pin" in "happiness", in the same honey as the bag's count */
+.reel-pin { color: var(--honey); }
 .reel-sub { max-width: 560px; margin: var(--space-5) auto var(--space-6); font-size: 21px; line-height: 31px; }
 /* the home page's main button, over the video: solid red, a little bigger, so it's the one thing to tap */
 .jka-btn--hero { --btn-line: var(--on-media); min-width: 220px; min-height: 52px; font-size: 19px; }
