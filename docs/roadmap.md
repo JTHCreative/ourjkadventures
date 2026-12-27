@@ -206,3 +206,5 @@ Worked in four parts on its own branch, each previewed by the owner before the n
 
 - [x] Custom orders (2026-12-23): "want your own pup on a pin?" beside a smaller "request a breed" card leads to `/custom-order`, a form that emails the owner every answer with the photos attached, and lists it on `/admin`
 - [ ] Owner: after merging, send one test custom order, check the email and its photos arrive, reply to it to see it goes to the customer, then remove it on `/admin`
+- [x] Promo codes for pickup or drop-off (2026-12-25): no address and no shipping at checkout, never money off; made and looked after in "promo codes" on `/admin`, handed over from "orders to ship"
+- [ ] Owner: after merging, make a code on `/admin`, place one small order with it, press "mark handed over", then refund it in Square

@@ -61,7 +61,10 @@ export function thanksEmail(order, origin) {
   const hi = hello(order);
   const subject = order.gift ? 'thank you for your gift order' : 'thank you for your order';
   const how = order.shipping ? 'usps ' + order.shipping : 'usps';
-  const when = order.preorder && order.expected
+  const when = order.pickup
+    ? (order.preorder && order.expected ? 'your order has a pre-order in it, so it will all be ready together ' + whenWords(order.expected.slice(0, 10), today) + '. ' : '') +
+      "there's nothing to mail on this one: we'll write to you to sort out when you can pick it up, or when we can drop it off."
+    : order.preorder && order.expected
     ? 'your order has a pre-order in it, so everything ships together ' + whenWords(order.expected.slice(0, 10), today) +
       ". we'll email you again the day it's on its way."
     : order.shipping === STAMPED
@@ -69,22 +72,23 @@ export function thanksEmail(order, origin) {
     : "we'll pack it up by hand and send it by " + how + ", and we'll email you the tracking number the day it ships.";
   const lead = order.gift
     ? 'thank you so much for your order! we got it, and your gift is in good hands.'
-    : 'thank you so much for your order! we got it, and we can\'t wait to send it your way.';
+    : 'thank you so much for your order! we got it, and we can\'t wait ' + (order.pickup ? 'to see you.' : 'to send it your way.');
   const card = order.gift
     ? (order.giftNote ? "we'll write your note on a card by hand, tuck it in, and leave the receipt out of the box."
       : "we'll tuck in a blank card and leave the receipt out of the box.")
     : '';
   const total = order.total !== null && order.total !== undefined ? 'total paid ' + money(order.total) + '. square sends the receipt with the details.' : '';
   const where = whereLines(order);
+  const whereTitle = order.pickup ? 'pickup or drop-off for' : 'going to';
   const text = subject + '\n\n' + hi + '\n\n' + lead + '\n\n' + when + (card ? '\n\n' + card : '') + '\n\n' +
     "what's in your order:\n" + itemLines(order).map((l) => '- ' + l).join('\n') + (total ? '\n' + total : '') + '\n\n' +
-    'going to:\n' + where.join('\n') + '\n\n' +
+    whereTitle + ':\n' + where.join('\n') + '\n\n' +
     (order.gift ? 'the card:\n' + (order.giftNote ? '"' + order.giftNote + '"' : 'blank, no note') + '\n\n' : '') +
     orderFooter(order) + '\n\n' +
     'thank you for supporting our little shop.\n' + TEXT_SIGNOFF;
   const sections = [
     section("what's in your order", itemTable(order.items, origin) + (total ? '<div style="margin-top:8px;font-size:15px;color:#6a645e">' + e(total) + '</div>' : '')),
-    section('going to', where.map(e).join('<br>'))
+    section(whereTitle, where.map(e).join('<br>'))
   ];
   if (order.gift) sections.push(section('the card', e(order.giftNote ? '"' + order.giftNote + '"' : 'blank, no note')));
   const html = emailPage({

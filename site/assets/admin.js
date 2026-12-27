@@ -802,6 +802,7 @@ function orderRow(o, data) {
   sum.appendChild(el('span', 'order-summary-name', 'order ' + o.number));
   const count = o.items.reduce((n, it) => n + it.qty, 0);
   const bits = [orderDay(o.date), count + (count === 1 ? ' item' : ' items')];
+  if (o.pickup) bits.push('pickup or drop-off');
   if (o.gift) bits.push('gift');
   if (o.preorder) bits.push('pre-order');
   if (o.moved) bits.push('new date to email');
@@ -822,17 +823,18 @@ function orderRow(o, data) {
   const how = [];
   // a board comes from printful on its own, its shipping in its price: only pins go out from here
   const board = o.items.some((it) => /pin board/.test(it.name));
-  if (o.shipping === 'board') how.push('just a board: printful ships it, with its shipping in its price.');
+  if (o.pickup) how.push('pickup or drop-off: nothing to mail.' + (o.promo ? ' promo code ' + o.promo + '.' : ''));
+  else if (o.shipping === 'board') how.push('just a board: printful ships it, with its shipping in its price.');
   else if (o.shipping === 'stamped mail') how.push('just stickers: stamped mail, no tracking number needed.');
   else if (o.shipping) how.push('usps ' + o.shipping + ' shipping' + (board ? ' for the pins. the board ships on its own from printful.' : '.'));
-  if (o.preorder) how.push('has a pre-order: the whole order ships together' + (o.expected ? ' around ' + orderDay(o.expected) : '') + '.');
+  if (o.preorder) how.push('has a pre-order: the whole order ' + (o.pickup ? 'is ready' : 'ships') + ' together' + (o.expected ? ' around ' + orderDay(o.expected) : '') + '.');
   body.appendChild(orderPart('what\'s in it', what, how.length ? el('p', 'caption', how.join(' ')) : null));
 
   // the collector's path: this buyer reached 6 pins, and their little extra rides along with this order
   if (o.pathGift) {
     body.appendChild(orderPart('collector\'s path',
       el('p', 'body-sm', 'this collector reached 6 pins. tuck their little extra into this order (an upgraded backing card, a mini sticker sheet).'),
-      el('p', 'caption', 'marking the order shipped counts the extra as sent.')));
+      el('p', 'caption', 'marking the order ' + (o.pickup ? 'handed over' : 'shipped') + ' counts the extra as sent.')));
   }
 
   // a pre-order whose date moved since it was paid for: tell the buyer, and the date moves on the square order too
@@ -842,6 +844,13 @@ function orderRow(o, data) {
   body.appendChild(orderPart('buyer',
     el('p', 'body-sm', (o.gift ? 'going to: ' : 'name: ') + (o.name || '')),
     el('p', 'body-sm notify-email', 'email: ' + o.email)));
+
+  // nothing to mail: no address, no tracking number, just "mark handed over"
+  if (o.pickup) {
+    body.appendChild(handOverPart(o));
+    fold.appendChild(body);
+    return fold;
+  }
 
   // where it ships, with a button to copy the address for the label
   const copy = el('button', 'jka-btn jka-btn--quiet jka-btn--sm', 'copy the address');
@@ -940,6 +949,30 @@ function orderRow(o, data) {
 
   fold.appendChild(body);
   return fold;
+}
+
+// a pickup or drop-off order (a promo code): one button once they have it. they're standing right there, so no email
+function handOverPart(o) {
+  const row = el('div', 'admin-actions');
+  const go = el('button', 'jka-btn jka-btn--sm', 'mark handed over');
+  go.type = 'button';
+  const note = el('span', 'caption');
+  note.setAttribute('role', 'status');
+  row.append(go, note);
+  go.addEventListener('click', async () => {
+    if (!confirm('mark order ' + o.number + ' handed over to ' + (o.name || o.email) + '?')) return;
+    go.disabled = true;
+    note.textContent = 'saving.';
+    try {
+      const res = await api('POST', '/api/admin/orders', { id: o.id, handed: true });
+      openOrders.delete(o.id);
+      paintOrders(res, 'order ' + o.number + ' is marked handed over.');
+    } catch (err) {
+      note.textContent = err.data && err.data.error === 'already shipped' ? 'this one is already marked handed over.' : 'that didn\'t save. try again in a moment.';
+      go.disabled = false;
+    }
+  });
+  return orderPart('hand it over', el('p', 'caption', 'write to them to sort out a time (the thank-you email says you will), then press this once they have it. it finishes the order in square and sends no email.'), row);
 }
 
 // "the date moved from dec 15 to jan 10", the button that emails it, and the email word for word
@@ -1106,7 +1139,8 @@ function historyRow(o, removed) {
   const sum = el('summary', 'order-summary');
   sum.appendChild(el('span', 'order-summary-name', 'order ' + o.number));
   const count = o.items.reduce((n, it) => n + it.qty, 0);
-  const bits = [o.shippedAt ? 'shipped ' + orderDay(o.shippedAt) : orderDay(o.date), count + (count === 1 ? ' item' : ' items')];
+  const went = o.pickup ? 'handed over ' : 'shipped ';
+  const bits = [o.shippedAt ? went + orderDay(o.shippedAt) : orderDay(o.date), count + (count === 1 ? ' item' : ' items')];
   if (o.gift) bits.push('gift');
   if (o.preorder) bits.push('pre-order');
   if (o.refundedAll) bits.push(o.shipped ? 'refunded' : 'refunded · not shipped');
@@ -1115,16 +1149,16 @@ function historyRow(o, removed) {
   fold.appendChild(sum);
   const body = el('div', 'order-body');
   body.appendChild(orderPart('order',
-    el('p', 'body-sm', 'order ' + o.number + ', placed ' + orderDay(o.date) + (o.shippedAt ? ', shipped ' + orderDay(o.shippedAt) : '') + '.'),
-    o.total !== null ? el('p', 'body-sm', 'total paid: ' + money(o.total) + (o.refundedAll ? ', refunded in full' + (o.shipped ? '.' : ' before it shipped.') : o.refunded ? ' (part of it refunded: see square).' : '.')) : null,
+    el('p', 'body-sm', 'order ' + o.number + ', placed ' + orderDay(o.date) + (o.shippedAt ? ', ' + went + orderDay(o.shippedAt) : '') + '.'),
+    o.total !== null ? el('p', 'body-sm', 'total paid: ' + money(o.total) + (o.refundedAll ? ', refunded in full' + (o.shipped ? '.' : o.pickup ? ' before it was handed over.' : ' before it shipped.') : o.refunded ? ' (part of it refunded: see square).' : '.')) : null,
     el('p', 'caption', 'square order id: ' + o.id)));
   const what = el('ul', 'order-items');
   o.items.forEach((it) => what.appendChild(el('li', null, (it.qty > 1 ? it.qty + ' × ' : '') + it.name + (it.names ? ', names to paint: "' + it.names + '"' : ''))));
-  body.appendChild(orderPart('what was in it', what, o.shipping ? el('p', 'caption', o.shipping === 'board' ? 'just a board, sent by printful.' : o.shipping === 'stamped mail' ? 'stamped mail.' : 'usps ' + o.shipping + ' shipping.') : null));
+  body.appendChild(orderPart('what was in it', what, o.shipping ? el('p', 'caption', o.pickup ? 'pickup or drop-off.' + (o.promo ? ' promo code ' + o.promo + '.' : '') : o.shipping === 'board' ? 'just a board, sent by printful.' : o.shipping === 'stamped mail' ? 'stamped mail.' : 'usps ' + o.shipping + ' shipping.') : null));
   body.appendChild(orderPart('buyer',
     el('p', 'body-sm', (o.gift ? 'went to: ' : 'name: ') + (o.name || '')),
     el('p', 'body-sm notify-email', 'email: ' + o.email)));
-  body.appendChild(orderPart(o.shipped ? 'shipped to' : 'was going to', addressLines(o.name, o.address)));
+  if (!o.pickup) body.appendChild(orderPart(o.shipped ? 'shipped to' : 'was going to', addressLines(o.name, o.address)));
   if (o.gift) body.appendChild(orderPart('gift card', el('p', 'gift-note', o.giftNote ? '\u201c' + o.giftNote + '\u201d' : 'no note: a blank card.')));
   const photos = emojiPhotosPart(o);
   if (photos) body.appendChild(photos);
@@ -1137,7 +1171,7 @@ function historyRow(o, removed) {
     const p = el('p', 'order-track', 'usps tracking: ');
     p.appendChild(a);
     body.appendChild(orderPart('tracking', p));
-  } else {
+  } else if (!o.pickup) {
     body.appendChild(orderPart('tracking', el('p', 'caption', !o.shipped ? 'not shipped, so no tracking number.'
       : o.shipping === 'stamped mail' ? 'sent by stamped mail, so no tracking number.' : 'no tracking number on this one (marked shipped in square, say).')));
   }
@@ -1559,6 +1593,189 @@ function paintRequests(data) {
 }
 async function loadRequests() {
   try { paintRequests(await api('GET', '/api/admin/pin-requests')); } catch (e) { $('[data-requests-state]').textContent = RESTING; }
+}
+
+/* ---------- promo codes: orders we hand over ourselves (server/promo-codes.js) ---------- */
+// no percent and no dollar box on purpose: a code only takes the shipping off, never a pin's price
+let promoData = null;
+let promoSeq = 0;
+const PROMO_SAYS = {
+  code: 'a code is 3 to 20 letters and numbers, like FAMILY26.',
+  taken: 'you already have that code (it may be with the hidden ones). pick another, or change that one.',
+  note: 'that note is too long. 100 letters at most.',
+  starts: 'pick the day it starts.',
+  ends: 'that last day doesn\'t look right.',
+  backwards: 'the last day is before the first one.',
+  past: 'that last day has already passed.',
+  max: 'how many orders is a whole number, or empty for no limit.',
+  'still on': 'this one still works. turn it off first, then hide it.',
+  'no such code': 'that code isn\'t there any more. reload the page.'
+};
+const promoWhy = (e) => PROMO_SAYS[e.data && e.data.error] || 'that didn\'t save. try again in a moment.';
+
+// the boxes for a new code, or for changing one (c). save(body) does the saving; an error shows under the boxes
+function promoFields(form, c, label, save, cancel) {
+  const n = ++promoSeq;
+  const add = (name, words, type, value, extra) => {
+    const f = el('div', 'field');
+    const lab = el('label', null, words);
+    const input = el('input');
+    input.id = lab.htmlFor = 'promo-' + name + '-' + n;
+    input.type = type;
+    input.value = value;
+    Object.assign(input, extra || {});
+    f.append(lab, input);
+    form.appendChild(f);
+    return input;
+  };
+  const code = c ? null : add('code', 'the code', 'text', '', { maxLength: 30, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'FAMILY26' });
+  const note = add('note', 'a note for yourself (optional)', 'text', c ? c.note : '', { maxLength: 100, autocomplete: 'off', placeholder: 'kitty\'s side' });
+  const starts = add('starts', 'first day', 'date', c ? c.starts : promoData ? promoData.today : '');
+  const ends = add('ends', 'last day (empty: no end)', 'date', c ? c.ends : '');
+  const max = add('max', 'how many orders (empty: no limit)', 'number', c && c.max ? c.max : '', { min: 1, max: 10000, step: 1, inputMode: 'numeric' });
+  const row = el('div', 'admin-actions promo-save');
+  const go = el('button', 'jka-btn jka-btn--sm', label);
+  go.type = 'submit';
+  row.appendChild(go);
+  if (cancel) {
+    const no = el('button', 'jka-btn jka-btn--quiet jka-btn--sm', 'cancel');
+    no.type = 'button';
+    no.addEventListener('click', cancel);
+    row.appendChild(no);
+  }
+  const said = el('span', 'caption');
+  said.setAttribute('role', 'status');
+  row.appendChild(said);
+  form.appendChild(row);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    // a half-typed date or number reads as empty, which would mean "no end" or "no limit": say so instead
+    if (ends.validity.badInput) { said.textContent = PROMO_SAYS.ends; return; }
+    if (max.validity.badInput || max.value === '0') { said.textContent = PROMO_SAYS.max; return; }
+    go.disabled = true;
+    said.textContent = 'saving.';
+    try {
+      await save({ code: c ? c.code : code.value, note: note.value, starts: starts.value, ends: ends.value, max: max.value ? Number(max.value) : 0 });
+    } catch (err) { said.textContent = promoWhy(err); }
+    go.disabled = false;
+  };
+  return code || note;
+}
+
+function wirePromo() {
+  const form = $('[data-promo-form]');
+  const fresh = () => {
+    form.textContent = '';
+    promoFields(form, null, 'make the code', async (body) => {
+      const res = await api('POST', '/api/admin/promo-codes', body);
+      paintPromos(res, 'code ' + res.made + ' is made.');
+      fresh();
+    });
+  };
+  // once the server has said what day it is, for "first day"
+  wirePromo.fresh = fresh;
+  $('[data-promo-hidden-toggle]').addEventListener('click', () => {
+    const box = $('[data-promo-hidden]');
+    box.hidden = !box.hidden;
+    paintPromos(promoData);
+  });
+}
+
+function promoDays(c) {
+  const day = (d) => prettyDate(d, promoData.today);
+  const begun = c.starts <= promoData.today;
+  if (!c.ends) return (begun ? 'since ' : 'from ') + day(c.starts) + ', no end date';
+  return day(c.starts) + ' to ' + day(c.ends);
+}
+const PROMO_STATUS = { live: 'on', scheduled: 'starts later', ended: 'ended', 'used up': 'used up', off: 'turned off' };
+
+function promoCard(c) {
+  const item = el('article', 'admin-request promo-code' + (c.status === 'live' ? ' is-live' : ''));
+  const head = el('p', 'admin-request-head');
+  head.append(el('strong', null, c.code), el('span', 'caption', PROMO_STATUS[c.status]));
+  item.appendChild(head);
+  if (c.note) item.appendChild(el('p', 'admin-request-about', c.note));
+  item.appendChild(el('p', 'caption', promoDays(c) + '.'));
+  item.appendChild(el('p', 'caption', (!c.uses ? 'not used yet' : 'used on ' + c.uses + (c.uses === 1 ? ' order' : ' orders')) + (c.max ? ', of ' + c.max + ' allowed' : '') +
+    (c.uses ? '. ' + money(c.cents) + ' paid in all, last on ' + requestDay(c.lastUsedAt) : '') + '.'));
+
+  const said = el('p', 'caption');
+  said.setAttribute('role', 'status');
+  const row = el('div', 'admin-actions promo-actions');
+  const button = (words, press) => {
+    const b = el('button', 'link-btn', words);
+    b.type = 'button';
+    b.setAttribute('aria-label', words + ', code ' + c.code);
+    b.addEventListener('click', () => press(b));
+    row.appendChild(b);
+    return b;
+  };
+  const send = async (b, method, body, done) => {
+    b.disabled = true;
+    try { paintPromos(await api(method, '/api/admin/promo-codes', { code: c.code, ...body }), done); } catch (e) {
+      said.textContent = promoWhy(e);
+      b.disabled = false;
+    }
+  };
+  button('change', () => {
+    const form = el('form', 'admin-codes-form promo-form');
+    form.noValidate = true;
+    const first = promoFields(form, c, 'save', async (body) => paintPromos(await api('PATCH', '/api/admin/promo-codes', body), 'code ' + c.code + ' is saved.'),
+      () => { form.replaceWith(row); row.querySelector('button').focus(); });
+    row.replaceWith(form);
+    first.focus();
+  });
+  if (c.on) button('turn off', (b) => send(b, 'PATCH', { on: false }, 'code ' + c.code + ' is turned off.'));
+  else button('turn on', (b) => send(b, 'PATCH', { on: true }, 'code ' + c.code + ' is switched back on.'));
+  // only one that has stopped working can be hidden, so none is working out of sight
+  if (c.hidden) button('show again', (b) => send(b, 'PATCH', { hidden: false }, 'code ' + c.code + ' is back in the list.'));
+  else if (c.status !== 'live' && c.status !== 'scheduled') button('hide', (b) => send(b, 'PATCH', { hidden: true }, 'code ' + c.code + ' is hidden.'));
+  button('delete', (b) => {
+    if (!confirm('delete code ' + c.code + ' for good? it stops working' + (c.uses ? ', and its count and list of orders go too. the orders stay in square' : '') + '. this can\'t be undone.')) return;
+    send(b, 'DELETE', {}, 'code ' + c.code + ' is deleted.');
+  });
+  item.append(row, said);
+
+  if (c.uses) {
+    const fold = el('details', 'promo-uses');
+    fold.appendChild(el('summary', 'link-btn', 'see the orders'));
+    const list = el('ul', 'order-items');
+    const state = el('p', 'caption', 'one moment.');
+    fold.append(state, list);
+    fold.addEventListener('toggle', async () => {
+      if (!fold.open || list.children.length) return;
+      try {
+        const res = await api('GET', '/api/admin/promo-codes/uses?code=' + encodeURIComponent(c.code));
+        list.textContent = '';
+        res.uses.forEach((u) => list.appendChild(el('li', null, 'order ' + u.number + ', ' + requestDay(u.at) + ', ' + money(u.cents))));
+        state.textContent = res.uses.length < c.uses ? 'the newest ' + res.uses.length + '. what each came to when it was paid.' : 'what each came to when it was paid.';
+      } catch (e) { state.textContent = 'these didn\'t load. close it and open it again in a moment.'; }
+    });
+    item.appendChild(fold);
+  }
+  return item;
+}
+
+function paintPromos(data, done) {
+  promoData = data;
+  const shown = data.codes.filter((c) => !c.hidden);
+  const tucked = data.codes.filter((c) => c.hidden);
+  const live = shown.filter((c) => c.status === 'live').length;
+  $('[data-promo-state]').textContent = (done ? done + ' ' : '') + (!data.codes.length ? 'no codes yet.'
+    : data.codes.length + (data.codes.length === 1 ? ' code' : ' codes') + ', ' + (live || 'none') + ' working today.');
+  const list = $('[data-promo-list]');
+  list.textContent = '';
+  shown.forEach((c) => list.appendChild(promoCard(c)));
+  const box = $('[data-promo-hidden]');
+  const toggle = $('[data-promo-hidden-toggle]');
+  $('[data-promo-hidden-wrap]').hidden = !tucked.length;
+  toggle.textContent = (box.hidden ? 'show ' : 'put away ') + tucked.length + (tucked.length === 1 ? ' hidden code' : ' hidden codes');
+  toggle.setAttribute('aria-expanded', String(!box.hidden));
+  box.textContent = '';
+  tucked.forEach((c) => box.appendChild(promoCard(c)));
+}
+async function loadPromo() {
+  try { paintPromos(await api('GET', '/api/admin/promo-codes')); wirePromo.fresh(); } catch (e) { $('[data-promo-state]').textContent = RESTING; }
 }
 
 /* ---------- custom orders: pins of someone's own dog (server/custom-orders.js) ---------- */
@@ -2755,6 +2972,8 @@ async function open() {
   loadNotify();
   loadRequests();
   loadCustomOrders();
+  wirePromo();
+  loadPromo();
   loadRestock();
   wireCodes();
   loadCodes();

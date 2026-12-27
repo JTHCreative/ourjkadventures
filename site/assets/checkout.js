@@ -56,6 +56,9 @@
   // there's one to use (free_pin_ready on the quote); the page only names which pin they'd like (a key, or null)
   var freeReady = false;
   var freeKey = null;
+  // a promo code the server said yes to (server/promo-codes.js): we hand this order over ourselves, so no address and no
+  // shipping. null without one. it never changes a price
+  var promo = null;
   var busy = false;
   // one "pay" press. kept while retrying after a dropped connection, so nothing is charged twice; new after a decline.
   // remembered in this browser for half an hour (jka_pay_attempt), so a tab closed mid-payment and opened again can
@@ -131,6 +134,7 @@
   function values() {
     var o = {};
     Object.keys(boxes).forEach(function (k) { o[k] = boxes[k].input.value.trim(); });
+    if (promo) o.promo = promo;
     o.gift = giftTick.checked;
     o.message = giftNote.value;
     return o;
@@ -154,10 +158,13 @@
     var bad = [];
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) bad.push('email');
     if (!o.name) bad.push('name');
-    if (!o.line1) bad.push('line1');
-    if (!o.city) bad.push('city');
-    if (!o.state) bad.push('state');
-    if (!/^\d{5}(-?\d{4})?$/.test(o.zip)) bad.push('zip');
+    // a promo code: nothing is mailed, so no address
+    if (!promo) {
+      if (!o.line1) bad.push('line1');
+      if (!o.city) bad.push('city');
+      if (!o.state) bad.push('state');
+      if (!/^\d{5}(-?\d{4})?$/.test(o.zip)) bad.push('zip');
+    }
     // in the order they come on the page: the question sits just before payment
     if (!o.heard) bad.push('heard');
     else if (heardNeedsWords(o.heard) && !o['heard-other']) bad.push('heard-other');
@@ -228,6 +235,82 @@
       remember();
       if (giftTick.checked) giftNote.focus();
     });
+  }
+
+  /* ---------- a promo code: pickup or drop-off ---------- */
+  var codeBox = $('[data-co-code]');
+  var codeInput = $('#co-code');
+  var codeAdd = $('[data-co-code-add]');
+  var codeMsg = $('[data-co-code-msg]');
+  var CODE_SAYS = {
+    unknown: 'we don\'t know that code. could you check the spelling?',
+    ended: 'that code has finished.',
+    'used up': 'that code has been used as many times as it can be.',
+    scheduled: 'that code hasn\'t started yet.',
+    board: 'a pin board comes straight from our printer, so a pickup code can\'t go with it. order the board on its own and use the code for the rest.',
+    limit: 'that\'s a lot of tries for one day. write to us and we\'ll sort it out: ' + J.contactEmail + '.'
+  };
+  function codeSays(words) {
+    codeMsg.textContent = words;
+    codeMsg.hidden = !words;
+  }
+  // the page with or without a code: the address, the gift card and the shipping choice step aside with one
+  function paintPromo() {
+    $('[data-co-where-title]').textContent = promo ? 'pickup or drop-off' : 'where should we send it?';
+    $('[data-co-where-words]').textContent = promo
+      ? 'no address needed. we\'ll write to you to sort out when you can pick it up, or when we can drop it off.'
+      : 'we ship within the u.s. for now: all 50 states and d.c.';
+    $('[data-co-email-label]').textContent = promo ? 'email, for your receipt and to sort out a time' : 'email, for your receipt and when it ships';
+    $('[data-co-name-label]').textContent = promo ? 'your name' : 'name on the package';
+    $('[data-co-address]').hidden = !!promo;
+    $('[data-co-shipping]').hidden = !!promo;
+    codeBox.hidden = !cardMode || !!promo;
+    $('[data-co-code-on]').hidden = !promo;
+    $('[data-co-code-name]').textContent = promo ? 'code ' + promo + ' is on.' : '';
+  }
+  // asked first, and only put on the order once the server says yes
+  function addCode() {
+    var typed = codeInput.value.trim();
+    if (!typed) { codeSays('type the code we gave you.'); codeInput.focus(); return; }
+    codeAdd.disabled = true;
+    codeSays('one moment.');
+    var ask = { items: sendItems(), shipping: J.shipChoice().id, promo_code: typed };
+    if (freeKey) ask.free_pin = freeKey;
+    post('/api/checkout/quote', ask).then(function (res) {
+      codeAdd.disabled = false;
+      if (res.r.ok && res.j.promo_code) {
+        promo = res.j.promo_code;
+        codeInput.value = '';
+        codeSays('');
+        remember();
+        repaint();
+        $('[data-co-where-title]').focus();
+        return;
+      }
+      codeSays(res.j.error === 'promo' && CODE_SAYS[res.j.reason] || 'we couldn\'t check that code just now. try again in a moment.');
+      codeInput.focus();
+    }).catch(function () {
+      codeAdd.disabled = false;
+      codeSays('we couldn\'t check that code just now. try again in a moment.');
+    });
+  }
+  codeAdd.addEventListener('click', addCode);
+  // enter in this box adds the code: it mustn't press pay
+  codeInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addCode(); } });
+  $('[data-co-code-off]').addEventListener('click', function () {
+    promo = null;
+    remember();
+    repaint();
+    $('[data-co-where-title]').focus();
+  });
+  // a code that was on has stopped working (it ended, or a board went in the bag): back to shipping, nothing charged
+  function promoRefused(j) {
+    promo = null;
+    lastQuote = null;
+    remember();
+    repaint();
+    codeSays((CODE_SAYS[j.reason] || 'we couldn\'t check your code just now.') + ' your order is set to ship for now.');
+    return null;
   }
 
   /* ---------- shipping ---------- */
@@ -377,7 +460,7 @@
   // the server's quote when it matches what's on screen; otherwise our own sums, with tax still to come
   function paintSummary() {
     var sum = itemsCents();
-    var ship = J.shipCents(J.shipChoice(), !!freeKey);
+    var ship = promo ? 0 : J.shipCents(J.shipChoice(), !!freeKey);
     var tip = tipGuess();
     var q = currentQuote();
     $('[data-co-items]').textContent = cents(q ? q.items_cents : sum);
@@ -412,7 +495,7 @@
 
   // what the quote was asked for, so an old answer never paints over a newer choice
   function quoteKey() {
-    return JSON.stringify([items(), J.shipChoice().id, cardMode ? tipAsk() : null, freeKey]);
+    return JSON.stringify([items(), J.shipChoice().id, cardMode ? tipAsk() : null, freeKey, promo]);
   }
   var quoteTimer = null;
   function askQuote() {
@@ -427,10 +510,13 @@
     var tip = cardMode ? tipAsk() : null;
     var ask = { items: sendItems(), shipping: J.shipChoice().id, tip: tip };
     if (freeKey) ask.free_pin = freeKey;
+    if (promo) ask.promo_code = promo;
     // with their sign-in ticket when they have one, so the server can say whether a pin on us is waiting
     return post('/api/checkout/quote', ask).then(function (res) {
       var r = res.r, j = res.j;
       if (j.error === 'free_pin') return freePinRefused(j);
+      // only if it's still on: a slow answer about a code already taken off says nothing now
+      if (j.error === 'promo') return promo && mine === quoteAsk ? promoRefused(j) : null;
       if (j.error === 'early') return collectorsFirst(j);
       if (j.error === 'addons') return addonsChanged(j);
       if (r.status === 409 || r.status === 403) return shelfChanged(j, r.status === 403);
@@ -549,6 +635,7 @@
       return;
     }
     paintLines();
+    paintPromo();
     paintShipping();
     paintFreePin();
     if (cardMode) paintTips();
@@ -700,10 +787,11 @@
   function order(o) {
     var out = {
       items: sendItems(), shipping: J.shipChoice().id,
-      ship_to: { name: o.name, email: o.email, line1: o.line1, line2: o.line2, city: o.city, state: o.state, zip: o.zip },
-      gift: o.gift ? { gift: true, message: o.message.trim() } : null,
+      ship_to: promo ? { name: o.name, email: o.email } : { name: o.name, email: o.email, line1: o.line1, line2: o.line2, city: o.city, state: o.state, zip: o.zip },
+      gift: o.gift && !promo ? { gift: true, message: o.message.trim() } : null,
       heard_from: o.heard
     };
+    if (promo) out.promo_code = promo;
     if (heardNeedsWords(o.heard)) out.heard_from_other = o['heard-other'];
     return out;
   }
@@ -726,6 +814,7 @@
   function handleRefusal(res, o) {
     var r = res.r, j = res.j;
     if (j.error === 'free_pin') { freePinRefused(j); showError('nothing was charged. take a look at your order, then press pay again.'); return true; }
+    if (j.error === 'promo') { promoRefused(j); showError('nothing was charged. your code didn\'t go through, so check where we should send it, then press pay again.'); $('[data-co-where-title]').focus(); return true; }
     if (j.error === 'early') { collectorsFirst(j); return true; }
     if (j.error === 'addons') { addonsChanged(j); return true; }
     if (r.status === 409 && j.error === 'total') {
@@ -819,10 +908,12 @@
         intent: 'CHARGE',
         customerInitiated: true,
         sellerKeyedIn: false,
-        billingContact: {
-          givenName: parts[0], familyName: parts.slice(1).join(' '), email: o.email,
-          addressLines: [o.line1, o.line2].filter(Boolean), city: o.city, state: o.state, postalCode: o.zip, countryCode: 'US'
-        }
+        billingContact: promo
+          ? { givenName: parts[0], familyName: parts.slice(1).join(' '), email: o.email, countryCode: 'US' }
+          : {
+            givenName: parts[0], familyName: parts.slice(1).join(' '), email: o.email,
+            addressLines: [o.line1, o.line2].filter(Boolean), city: o.city, state: o.state, postalCode: o.zip, countryCode: 'US'
+          }
       });
     });
   }
@@ -874,6 +965,8 @@
     if (!got) return;
     cardMode = !!(catalog.card && catalog.card.app_id && catalog.card.sdk);
     $('[data-co-hosted]').hidden = cardMode;
+    // a code from before a reload: the first quote checks it again
+    if (cardMode && typeof readSaved().promo === 'string') promo = readSaved().promo;
     fillForm();
     fold();
     repaint();
